@@ -150,6 +150,10 @@ export const TRADE_THEMES = [
     liquid: {
       mode: 'dark',
       base: '#060a1c',
+<<<<<<< HEAD
+=======
+      blobs: ['#7c5cff', '#22d3ee', '#ec4899'],
+>>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
       glow: '#8b7bff',
       glow2: '#22d3ee',
       pop: 'rgba(16,20,48,0.97)',
@@ -170,6 +174,10 @@ export const TRADE_THEMES = [
     liquid: {
       mode: 'dark',
       base: '#03130e',
+<<<<<<< HEAD
+=======
+      blobs: ['#10b981', '#a3e635', '#06b6d4'],
+>>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
       glow: '#34d399',
       glow2: '#a3e635',
       pop: 'rgba(5,30,23,0.97)',
@@ -190,6 +198,10 @@ export const TRADE_THEMES = [
     liquid: {
       mode: 'light',
       base: '#e9eefb',
+<<<<<<< HEAD
+=======
+      blobs: ['#93c5fd', '#f9a8d4', '#c4b5fd'],
+>>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
       glow: '#60a5fa',
       glow2: '#f472b6',
       pop: 'rgba(255,255,255,0.97)',
@@ -197,13 +209,19 @@ export const TRADE_THEMES = [
       chip: '#e3ebfc',
     },
     colors: {
+<<<<<<< HEAD
       bg: 'rgba(255,255,255,0.3)',
       surface: 'rgba(255,255,255,0.42)',
+=======
+      bg: 'rgba(255,255,255,0.38)',
+      surface: 'rgba(255,255,255,0.58)',
+>>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
       ink: '#0f172a',
       slate: 'rgba(30,41,59,0.62)',
       accent: '#2563eb',
     },
   },
+<<<<<<< HEAD
   {
     id: 'noirglass',
     name: 'Noir Glass',
@@ -251,6 +269,8 @@ export const TRADE_THEMES = [
       accent: '#0a0a0a',
     },
   },
+=======
+>>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
 ]
 
 export const DEFAULT_TRADE_THEME_ID = 'classic'
@@ -283,7 +303,11 @@ export const hasThemedBackdrop = (id) => {
 // classes the Glow Glass CSS recipe hangs off (.ta-lg / .ta-lg-dark).
 export const themeBackdropClass = (id) => {
   const t = getTradeTheme(id)
+<<<<<<< HEAD
   if (t.liquid) return `ta-lg-bg ta-lg${t.liquid.mode === 'dark' ? ' ta-lg-dark' : ''}${t.liquid.mono ? ' ta-lg-mono' : ''}`
+=======
+  if (t.liquid) return `ta-lg-bg ta-lg${t.liquid.mode === 'dark' ? ' ta-lg-dark' : ''}`
+>>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
   if (t.glass) return 'ta-liquid-bg'
   if (t.clay) return 'ta-clay-bg'
   return ''
@@ -303,6 +327,12 @@ export const tradeThemeCssVars = (id) => {
   }
   if (liquid) {
     vars['--lg-base'] = liquid.base
+<<<<<<< HEAD
+=======
+    vars['--lg-blob-1'] = liquid.blobs[0]
+    vars['--lg-blob-2'] = liquid.blobs[1]
+    vars['--lg-blob-3'] = liquid.blobs[2]
+>>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
     vars['--lg-glow'] = liquid.glow
     vars['--lg-glow-2'] = liquid.glow2
     vars['--lg-pop'] = liquid.pop
