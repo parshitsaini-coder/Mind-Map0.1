@@ -2154,3 +2154,373 @@ body {
   -webkit-backdrop-filter: none !important;
   will-change: transform, opacity;
 }
+
+/* ── Trade Analysis — "Glow Glass" themes (Aurora / Emerald / Crystal) ──
+   Full liquid glass with NO backdrop-filter blur anywhere. The material
+   is built from parts that stay sharp and cost nothing while scrolling:
+     1. a vivid colour field behind the whole overlay (.ta-lg-bg),
+     2. translucent tinted fills (the --ta-bg / --ta-surface tokens),
+     3. a diagonal sheen + bright specular rim on the top edge,
+     4. a coloured outer glow tinted by --lg-glow / --lg-glow-2.
+   Floating panels (dropdowns, modals, menus) are near-opaque instead of
+   blurred, so whatever sits underneath can never show through and collide
+   with their text. Per-theme colours come from tradeThemeCssVars(). */
+.ta-lg-bg {
+  background-color: var(--lg-base);
+  background-image: linear-gradient(160deg, color-mix(in srgb, var(--lg-base) 86%, #ffffff 14%), var(--lg-base) 60%);
+  color: var(--ta-ink);
+  --lg-rim: rgba(255, 255, 255, 0.22);
+  --lg-spec: rgba(255, 255, 255, 0.32);
+  --lg-sheen: rgba(255, 255, 255, 0.11);
+  --lg-field: rgba(255, 255, 255, 0.06);
+}
+.ta-lg:not(.ta-lg-dark) {
+  --lg-rim: rgba(255, 255, 255, 0.9);
+  --lg-spec: rgba(255, 255, 255, 1);
+  --lg-sheen: rgba(255, 255, 255, 0.5);
+  --lg-field: rgba(255, 255, 255, 0.6);
+}
+
+/* Light glass: plain white-to-base wash, no colour blobs. */
+.ta-lg-bg:not(.ta-lg-dark) {
+  background-image: linear-gradient(160deg, #ffffff, var(--lg-base) 60%);
+}
+
+/* Small tinted chips (type, timeframe, date, status, P&L) were designed
+   with dark text for light themes; on dark glass, lift them so they glow. */
+.ta-lg-dark .rounded-full:is([style^="color:"], [style*=" color:"]):not(.text-white):not(.ta-pnl-pill):not([style*="color: rgb(255"]):not([style*="color: rgb(254"]):not([style*="color: rgb(253"]):not([style*="color: rgb(250"]):not([style*="color: rgb(248"]):not([style*="color: rgb(246"]):not([style*="background-color: var(--ta-accent)"]) {
+  filter: brightness(1.9) saturate(1.25);
+}
+
+/* Rule of the theme: nothing is blurred. */
+.ta-lg [class*="backdrop-blur"],
+.ta-lg .ta-sticky-nav,
+.ta-lg .ta-glass-popover,
+.ta-lg [role="dialog"],
+.ta-lg [role="menu"],
+.ta-lg [role="listbox"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Hairlines: the dense tables/panels use the brighter glass rim. */
+.ta-lg [data-ta-density] {
+  --tad-border: color-mix(in srgb, var(--lg-rim) 70%, transparent);
+  --tad-border-strong: var(--lg-rim);
+}
+.ta-lg .border[style*="border-color: var(--ta-slate)"] {
+  border-color: var(--lg-rim) !important;
+}
+
+/* The glass panel: sheen + specular rim + coloured glow. */
+.ta-lg .ta-card-glow,
+.ta-lg .ta-pro-card {
+  background-image: linear-gradient(
+    150deg,
+    var(--lg-sheen) 0%,
+    transparent 38%,
+    transparent 62%,
+    color-mix(in srgb, var(--lg-sheen) 50%, transparent) 100%
+  );
+  border-color: var(--lg-rim) !important;
+  box-shadow:
+    inset 0 1px 0 var(--lg-spec),
+    inset 0 0 0 1px color-mix(in srgb, var(--lg-glow) 10%, transparent),
+    inset 0 -14px 24px -18px color-mix(in srgb, var(--lg-glow) 45%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--lg-glow) 16%, transparent),
+    0 12px 32px -14px color-mix(in srgb, var(--lg-glow) 55%, transparent),
+    0 0 26px -12px color-mix(in srgb, var(--lg-glow-2) 45%, transparent);
+  transition: box-shadow 0.25s ease, transform 0.2s ease, border-color 0.25s ease;
+}
+.ta-lg .ta-card-glow:hover,
+.ta-lg .ta-pro-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--lg-glow) 55%, var(--lg-rim)) !important;
+  box-shadow:
+    inset 0 1px 0 var(--lg-spec),
+    inset 0 0 0 1px color-mix(in srgb, var(--lg-glow) 22%, transparent),
+    inset 0 -16px 28px -18px color-mix(in srgb, var(--lg-glow) 60%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--lg-glow) 35%, transparent),
+    0 16px 40px -14px color-mix(in srgb, var(--lg-glow) 70%, transparent),
+    0 0 34px -8px color-mix(in srgb, var(--lg-glow-2) 55%, transparent);
+}
+.ta-lg .ta-trade-card[data-editing] {
+  border-color: var(--ta-accent) !important;
+  box-shadow:
+    inset 0 1px 0 var(--lg-spec),
+    0 0 0 1px var(--ta-accent),
+    0 0 28px -6px var(--ta-accent);
+}
+
+/* Floating layers: near-opaque glass (no blur), rim + glow. */
+.ta-lg .ta-glass-popover,
+.ta-lg .border.shadow-lg,
+.ta-lg .border.shadow-xl,
+.ta-lg .border.shadow-2xl,
+.ta-lg [role="dialog"],
+.ta-lg [role="menu"],
+.ta-lg [role="listbox"] {
+  background-color: var(--lg-pop) !important;
+  background-image: linear-gradient(160deg, var(--lg-sheen), transparent 45%);
+  border-color: var(--lg-rim) !important;
+  color: var(--ta-ink);
+  box-shadow:
+    inset 0 1px 0 var(--lg-spec),
+    0 0 0 1px color-mix(in srgb, var(--lg-glow) 22%, transparent),
+    0 18px 50px -16px color-mix(in srgb, var(--lg-glow) 55%, transparent),
+    0 0 30px -10px color-mix(in srgb, var(--lg-glow-2) 40%, transparent);
+}
+
+/* Sticky bars sit over scrolling content, so they are solid too. */
+.ta-lg .ta-sticky-nav {
+  background: var(--lg-pop);
+  box-shadow: inset 0 -1px 0 var(--lg-rim), 0 8px 20px -14px color-mix(in srgb, var(--lg-glow) 60%, transparent);
+}
+
+/* Fields: a recessed sheet of glass with a glowing focus ring. */
+.ta-lg input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+.ta-lg textarea,
+.ta-lg select {
+  background-color: var(--lg-field) !important;
+  color: var(--ta-ink);
+  border-color: var(--lg-rim) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.ta-lg input:focus,
+.ta-lg textarea:focus,
+.ta-lg select:focus {
+  border-color: var(--lg-glow) !important;
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.18),
+    0 0 0 3px color-mix(in srgb, var(--lg-glow) 25%, transparent),
+    0 0 18px -4px var(--lg-glow);
+}
+.ta-lg input::placeholder,
+.ta-lg textarea::placeholder { color: var(--ta-slate); opacity: 0.8; }
+.ta-lg-dark select option { background: var(--lg-base); color: var(--ta-ink); }
+.ta-lg-dark input[type="date"],
+.ta-lg-dark input[type="time"] { color-scheme: dark; }
+
+/* Primary buttons: a lit glass slab in the accent colour. */
+.ta-lg .ta-btn-primary {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -8px 14px -8px rgba(0, 0, 0, 0.3),
+    0 0 0 1px color-mix(in srgb, var(--lg-glow) 50%, transparent),
+    0 8px 24px -8px var(--lg-glow);
+}
+.ta-lg .ta-btn-primary:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -8px 14px -8px rgba(0, 0, 0, 0.3),
+    0 0 0 1px var(--lg-glow),
+    0 10px 32px -6px var(--lg-glow);
+}
+
+/* Header P&L / Win-rate pills — the glowing chip look. */
+.ta-lg .ta-pnl-pill {
+  --pill: var(--lg-glow);
+  border: 1px solid color-mix(in srgb, var(--pill) 60%, transparent);
+  background-color: color-mix(in srgb, var(--pill) 14%, transparent) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 60%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 0 14px -3px color-mix(in srgb, var(--pill) 70%, transparent);
+}
+.ta-lg .ta-pnl-pill[data-tone="up"] { --pill: #22c55e; color: #4ade80 !important; }
+.ta-lg .ta-pnl-pill[data-tone="down"] { --pill: #ef4444; color: #f87171 !important; }
+.ta-lg:not(.ta-lg-dark) .ta-pnl-pill[data-tone="up"] { color: #15803d !important; }
+.ta-lg:not(.ta-lg-dark) .ta-pnl-pill[data-tone="down"] { color: #b91c1c !important; }
+
+/* Dark variants: the light-theme utility tints become light-on-dark. */
+.ta-lg-dark .bg-white\/70,
+.ta-lg-dark .bg-white\/80,
+.ta-lg-dark .bg-white\/85 { background-color: var(--lg-field) !important; }
+.ta-lg-dark .bg-black\/5,
+.ta-lg-dark .hover\:bg-black\/5:hover { background-color: rgba(255, 255, 255, 0.08) !important; }
+.ta-lg-dark .bg-black\/10 { background-color: rgba(255, 255, 255, 0.12) !important; }
+.ta-lg-dark .border-black\/5 { border-color: var(--lg-rim) !important; }
+.ta-lg-dark ::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, 0.18); }
+
+/* Strategy Tester header chips pick up the rim + glow too. */
+.ta-lg .st-hd-chip.st-hd-themed {
+  box-shadow:
+    inset 0 1px 0 var(--lg-spec),
+    0 0 0 1px var(--lg-rim),
+    0 0 12px -4px color-mix(in srgb, var(--lg-glow) 70%, transparent);
+}
+
+/* Accessibility: users who ask for less transparency or more contrast get
+   solid panels and plain borders instead of the glass treatment. */
+@media (prefers-reduced-transparency: reduce) {
+  .ta-lg .ta-card-glow,
+  .ta-lg .ta-pro-card { background-color: var(--lg-pop) !important; background-image: none; }
+}
+@media (prefers-contrast: more) {
+  .ta-lg .ta-card-glow,
+  .ta-lg .ta-pro-card,
+  .ta-lg .ta-glass-popover { border-color: var(--ta-ink) !important; }
+}
+
+/* Noir Glass: accent fills are graphite, lit by a white rim so they
+   still read as bright glass on black. */
+.ta-lg-dark.ta-lg-mono .ta-btn-primary,
+.ta-lg-dark.ta-lg-mono [style*="background-color: var(--ta-accent)"],
+.ta-lg-dark.ta-lg-mono [style*="linear-gradient(135deg, var(--ta-accent)"] {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.35), 0 0 16px -4px rgba(255, 255, 255, 0.45) !important;
+}
+/* Where the accent is used as a text/icon colour, Noir shows it white. */
+.ta-lg-dark.ta-lg-mono [style*="color: var(--ta-accent)"] {
+  color: #f4f4f5 !important;
+}
+.ta-lg-dark.ta-lg-mono [style*="border-color: var(--ta-accent)"] {
+  border-color: rgba(255, 255, 255, 0.7) !important;
+}
+
+/* Monochrome glass: keep the glow neutral and a touch softer. */
+.ta-lg-mono .ta-card-glow,
+.ta-lg-mono .ta-pro-card { --lg-glow-2: transparent; }
+
+/* Ivory Glass: clear cards. A grey-to-white tonal backdrop (no colour) gives
+   the glass something to sit on; the panels add only a thin sheen, a bright
+   rim and a soft graphite shadow, so they read as glass, not white paper. */
+.ta-lg-bg.ta-lg-mono:not(.ta-lg-dark) {
+  background-image:
+    radial-gradient(60% 50% at 15% 0%, rgba(255, 255, 255, 0.9), transparent 70%),
+    radial-gradient(50% 60% at 100% 100%, rgba(24, 24, 27, 0.14), transparent 70%),
+    linear-gradient(165deg, #f4f4f5 0%, var(--lg-base) 55%, #c4c5cb 100%);
+  --lg-sheen: rgba(255, 255, 255, 0.3);
+  --lg-rim: rgba(255, 255, 255, 0.95);
+  --lg-field: rgba(255, 255, 255, 0.28);
+}
+.ta-lg-mono:not(.ta-lg-dark) .ta-card-glow,
+.ta-lg-mono:not(.ta-lg-dark) .ta-pro-card {
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 1px 0 0 rgba(255, 255, 255, 0.6),
+    inset 0 -1px 0 rgba(24, 24, 27, 0.08),
+    inset 0 -18px 30px -22px rgba(24, 24, 27, 0.25),
+    0 14px 34px -16px rgba(24, 24, 27, 0.4);
+}
+.ta-lg-mono:not(.ta-lg-dark) .ta-card-glow:hover,
+.ta-lg-mono:not(.ta-lg-dark) .ta-pro-card:hover {
+  border-color: rgba(255, 255, 255, 1) !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 1px 0 0 rgba(255, 255, 255, 0.7),
+    inset 0 -18px 30px -20px rgba(24, 24, 27, 0.3),
+    0 0 0 1px rgba(24, 24, 27, 0.12),
+    0 18px 40px -14px rgba(24, 24, 27, 0.5);
+}
+
+/* ── Glow Glass: full "glass slab" pass ──────────────────────────────────
+   Built after the apple-design material notes: a bright top edge where light
+   catches the material, a lit-from-above fill, and depth from shadow, never
+   from blur. Two pseudo-elements per panel, both pointer-events: none:
+     ::before  gradient rim — the edge is brightest top-left, dims across the
+               middle and catches light again bottom-right, like a real pane;
+     ::after   caustic line — the thin glowing strip light leaves along the
+               bottom edge of thick glass.
+   Both stay inside the border box, because trade cards use
+   content-visibility:auto (paint containment clips anything outside). */
+.ta-lg .ta-card-glow,
+.ta-lg .ta-pro-card {
+  position: relative;
+  isolation: isolate;
+  --lg-caustic: var(--lg-glow);
+}
+.ta-lg .ta-card-glow::before,
+.ta-lg .ta-pro-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(
+    140deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(255, 255, 255, 0.5) 18%,
+    rgba(255, 255, 255, 0.06) 48%,
+    rgba(255, 255, 255, 0.18) 76%,
+    rgba(255, 255, 255, 0.75) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  z-index: 2;
+  transition: opacity 0.25s ease;
+  opacity: 0.85;
+}
+.ta-lg .ta-card-glow::after,
+.ta-lg .ta-pro-card::after {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 0;
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--lg-caustic), transparent);
+  box-shadow: 0 0 8px 1px color-mix(in srgb, var(--lg-caustic) 60%, transparent);
+  opacity: 0.7;
+  pointer-events: none;
+  z-index: 2;
+  transition: opacity 0.25s ease, left 0.35s ease, right 0.35s ease;
+}
+.ta-lg .ta-card-glow:hover::before,
+.ta-lg .ta-pro-card:hover::before { opacity: 1; }
+.ta-lg .ta-card-glow:hover::after,
+.ta-lg .ta-pro-card:hover::after { opacity: 1; left: 6%; right: 6%; }
+.ta-lg .ta-card-glow,
+.ta-lg .ta-pro-card { border-color: transparent !important; }
+
+/* Ivory Glass — the reference look: a cool steel-grey pane, lit from the
+   top-left, clear through the middle, a soft white glow inside every edge,
+   two tiny specular sparkles and a white caustic along the bottom. */
+.ta-lg-bg.ta-lg-mono:not(.ta-lg-dark) {
+  background-image:
+    radial-gradient(70% 55% at 10% 0%, rgba(255, 255, 255, 0.4), transparent 70%),
+    radial-gradient(60% 60% at 100% 100%, rgba(30, 34, 44, 0.22), transparent 70%),
+    linear-gradient(165deg, #cdd1d7 0%, var(--lg-base) 50%, #8f96a0 100%);
+}
+.ta-lg-mono:not(.ta-lg-dark) .ta-card-glow,
+.ta-lg-mono:not(.ta-lg-dark) .ta-pro-card {
+  --lg-caustic: #ffffff;
+  background-image:
+    radial-gradient(circle at 93% 16%, rgba(255, 255, 255, 0.95) 0 1px, transparent 2.5px),
+    radial-gradient(circle at 62% 88%, rgba(255, 255, 255, 0.8) 0 0.8px, transparent 2px),
+    radial-gradient(120% 70% at 0% 0%, rgba(255, 255, 255, 0.4), transparent 55%),
+    linear-gradient(
+      158deg,
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.1) 34%,
+      rgba(225, 230, 240, 0.04) 60%,
+      rgba(255, 255, 255, 0.16) 100%
+    );
+  box-shadow:
+    inset 0 0 18px rgba(255, 255, 255, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -22px 32px -26px rgba(20, 24, 32, 0.28),
+    0 2px 6px -2px rgba(20, 24, 32, 0.16),
+    0 18px 38px -18px rgba(20, 24, 32, 0.5);
+}
+.ta-lg-mono:not(.ta-lg-dark) .ta-card-glow:hover,
+.ta-lg-mono:not(.ta-lg-dark) .ta-pro-card:hover {
+  box-shadow:
+    inset 0 0 22px rgba(255, 255, 255, 0.4),
+    inset 0 1px 0 #ffffff,
+    inset 0 -22px 32px -24px rgba(20, 24, 32, 0.32),
+    0 3px 8px -2px rgba(20, 24, 32, 0.18),
+    0 24px 46px -18px rgba(20, 24, 32, 0.58);
+}
+/* Little pills inside a pane (setup tags, P&L chip, image slots) become
+   frosted inner pebbles like the goal row in the reference. */
+.ta-lg-mono:not(.ta-lg-dark) .ta-trade-card .border-dashed {
+  background-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.85) !important;
+  box-shadow: inset 0 1px 0 #ffffff, 0 1px 3px rgba(20, 24, 32, 0.12);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ta-lg .ta-card-glow::before, .ta-lg .ta-pro-card::before { opacity: 1; }
+}
