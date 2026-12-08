@@ -116,6 +116,7 @@ const TradeCard = memo(function TradeCard({
   return (
     <div
       className="ta-trade-card ta-card-glow relative flex flex-col gap-2 rounded-2xl border p-2.5"
+      data-editing={isEditing || undefined}
       style={{
         backgroundColor: 'var(--ta-surface)',
         borderColor: isEditing ? 'var(--ta-accent)' : 'var(--ta-slate)',

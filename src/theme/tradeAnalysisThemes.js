@@ -136,6 +136,126 @@ export const TRADE_THEMES = [
       accent: '#252422',
     },
   },
+  // ── Glow Glass family ────────────────────────────────────────────────
+  // Three "full liquid glass" themes built WITHOUT backdrop-filter blur.
+  // The glass look comes from: a vivid colour field behind everything
+  // (.ta-lg-bg), translucent tinted fills, a bright specular rim along each
+  // panel's top edge, a diagonal sheen, and a coloured outer glow. No blur
+  // means text behind a panel never smears and scrolling stays cheap.
+  // `liquid` holds the extra tokens the CSS recipe in index.css reads
+  // (scoped to .ta-lg). `mode: 'dark'` also flips hover/field overrides.
+  {
+    id: 'auroraglass',
+    name: 'Aurora Glass',
+    liquid: {
+      mode: 'dark',
+      base: '#060a1c',
+      glow: '#8b7bff',
+      glow2: '#22d3ee',
+      pop: 'rgba(16,20,48,0.97)',
+      head: '#141a3c',
+      chip: '#1f2754',
+    },
+    colors: {
+      bg: 'rgba(255,255,255,0.06)',
+      surface: 'rgba(255,255,255,0.085)',
+      ink: '#eef2ff',
+      slate: 'rgba(199,210,254,0.68)',
+      accent: '#7c6cff',
+    },
+  },
+  {
+    id: 'emeraldglass',
+    name: 'Emerald Glass',
+    // White & grey (no green, no black): light steel backdrop, clear
+    // colourless glass cards, white rim + caustic, dark text. Same id as
+    // before so saved choices still work.
+    liquid: {
+      mode: 'light',
+      mono: true,
+      base: '#c9ced6',
+      glow: '#3f3f46',
+      glow2: '#a1a1aa',
+      pop: 'rgba(255,255,255,0.97)',
+      head: '#f6f6f7',
+      chip: '#e7e7ea',
+    },
+    colors: {
+      // nearly clear: cards are glass, not white sheets
+      bg: 'rgba(255,255,255,0.1)',
+      surface: 'rgba(255,255,255,0.14)',
+      ink: '#0a0a0a',
+      slate: 'rgba(24,24,27,0.6)',
+      accent: '#0a0a0a',
+    },
+  },
+  {
+    id: 'crystalglass',
+    name: 'Crystal Glass',
+    liquid: {
+      mode: 'light',
+      base: '#e9eefb',
+      glow: '#60a5fa',
+      glow2: '#f472b6',
+      pop: 'rgba(255,255,255,0.97)',
+      head: '#f4f7fe',
+      chip: '#e3ebfc',
+    },
+    colors: {
+      bg: 'rgba(255,255,255,0.3)',
+      surface: 'rgba(255,255,255,0.42)',
+      ink: '#0f172a',
+      slate: 'rgba(30,41,59,0.62)',
+      accent: '#2563eb',
+    },
+  },
+  {
+    id: 'noirglass',
+    name: 'Noir Glass',
+    // Black & white: black backdrop, clear glass panels, white rim + glow.
+    liquid: {
+      mode: 'dark',
+      mono: true,
+      base: '#050505',
+      glow: '#e4e4e7',
+      glow2: '#a1a1aa',
+      pop: 'rgba(14,14,14,0.97)',
+      head: '#121212',
+      chip: '#1f1f1f',
+    },
+    colors: {
+      bg: 'rgba(255,255,255,0.05)',
+      surface: 'rgba(255,255,255,0.075)',
+      ink: '#fafafa',
+      slate: 'rgba(228,228,231,0.64)',
+      // graphite, not white: every accent fill in the app has white text
+      accent: '#3f3f46',
+    },
+  },
+  {
+    id: 'ivoryglass',
+    name: 'Ivory Glass',
+    // White & black: white backdrop, frosted-white panels, black accents
+    // and a soft graphite glow.
+    liquid: {
+      mode: 'light',
+      mono: true,
+      base: '#a9afb8',
+      glow: '#3f3f46',
+      glow2: '#a1a1aa',
+      pop: 'rgba(255,255,255,0.97)',
+      head: '#f6f6f7',
+      chip: '#e7e7ea',
+    },
+    colors: {
+      // nearly clear: the cards are glass, not white sheets
+      bg: 'rgba(255,255,255,0.1)',
+      surface: 'rgba(255,255,255,0.14)',
+      ink: '#0a0a0a',
+      slate: 'rgba(24,24,27,0.6)',
+      accent: '#0a0a0a',
+    },
+  },
 ]
 
 export const DEFAULT_TRADE_THEME_ID = 'classic'
@@ -154,18 +274,45 @@ export const isGlassTheme = (id) => !!getTradeTheme(id).glass
 // in index.css) instead of the plain white page background.
 export const isClayTheme = (id) => !!getTradeTheme(id).clay
 
+// Whether a theme id is one of the blur-free "Glow Glass" themes above.
+export const isLiquidTheme = (id) => !!getTradeTheme(id).liquid
+
+// Whether the theme paints its own page backdrop (so the overlay root and
+// the content area must NOT get the plain white background).
+export const hasThemedBackdrop = (id) => {
+  const t = getTradeTheme(id)
+  return !!(t.glass || t.clay || t.liquid)
+}
+
+// Class names for the overlay root: the matching backdrop, plus the scope
+// classes the Glow Glass CSS recipe hangs off (.ta-lg / .ta-lg-dark).
+export const themeBackdropClass = (id) => {
+  const t = getTradeTheme(id)
+  if (t.liquid) return `ta-lg-bg ta-lg${t.liquid.mode === 'dark' ? ' ta-lg-dark' : ''}${t.liquid.mono ? ' ta-lg-mono' : ''}`
+  if (t.glass) return 'ta-liquid-bg'
+  if (t.clay) return 'ta-clay-bg'
+  return ''
+}
+
 // CSS custom-property overrides for a theme, ready to spread into a React
 // inline `style` object on the overlay root — cascades down to every
 // var(--ta-*) reference in the feature without touching component code.
 export const tradeThemeCssVars = (id) => {
-  const { colors } = getTradeTheme(id)
-  return {
+  const { colors, liquid } = getTradeTheme(id)
+  const vars = {
     '--ta-bg': colors.bg,
     '--ta-surface': colors.surface,
     '--ta-ink': colors.ink,
     '--ta-slate': colors.slate,
     '--ta-accent': colors.accent,
   }
+  if (liquid) {
+    vars['--lg-base'] = liquid.base
+    vars['--lg-glow'] = liquid.glow
+    vars['--lg-glow-2'] = liquid.glow2
+    vars['--lg-pop'] = liquid.pop
+  }
+  return vars
 }
 
 // ── Strategy Tester header palette ─────────────────────────────────────
@@ -211,6 +358,17 @@ export const tradeHeaderCssVars = (id) => {
       '--st-chip-1': '#ffffff',
       '--st-chip-2': '#dfe4fb',
       '--st-head-ink': headInk,
+    }
+  }
+  // Glow Glass: the sticky header sits over scrolling rows and there is no
+  // blur, so it gets a solid tone from the theme instead of a translucent one.
+  if (t.liquid) {
+    return {
+      '--st-head-bg': t.liquid.head,
+      '--st-head-bg-2': t.liquid.head,
+      '--st-chip-1': t.liquid.chip,
+      '--st-chip-2': t.liquid.chip,
+      '--st-head-ink': ink,
     }
   }
   // Themes whose accent is near-black (clay) tint with their slate instead.
