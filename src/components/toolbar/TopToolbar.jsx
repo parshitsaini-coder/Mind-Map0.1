@@ -37,6 +37,7 @@ import {
   DatabaseBackup,
 } from 'lucide-react'
 import { useState, useRef } from 'react'
+import FxBtn from './FxBtn'
 import HoverTip from './HoverTip'
 import { useMapStore } from '../../store/mapStore'
 import { useUiStore } from '../../store/uiStore'
