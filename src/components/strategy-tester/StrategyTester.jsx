@@ -2,7 +2,7 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { ArrowLeft, ChevronLeft, ChevronRight, LayoutGrid, LineChart, List, PanelRightClose, PanelRightOpen, Share2, Table2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
-import { tradeThemeCssVars, tradeHeaderCssVars, isGlassTheme, isClayTheme } from '../../theme/tradeAnalysisThemes'
+import { tradeThemeCssVars, tradeHeaderCssVars, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
 import { MONTH_NAMES } from '../../utils/strategyTesterFields'
 import StrategyTesterThemePicker from './StrategyTesterThemePicker'
 import StrategyTesterTable from './StrategyTesterTable'
@@ -180,8 +180,6 @@ export default function StrategyTester() {
   const pickedId = activeView === 'analysis' ? analysisStrategyId : tableStrategyId
   const shareStrategyId = (visible.find((st) => st.id === pickedId) || visible[0])?.id
   useStrategyShareSync(isOpen)
-  const isGlass = isGlassTheme(theme)
-  const isClay = isClayTheme(theme)
   const viewDir = activeView === 'analysis' ? 1 : -1
 
   useEffect(() => {
@@ -209,8 +207,8 @@ export default function StrategyTester() {
           transition={{ duration: 0.24, ease: EASE_OUT }}
           data-ta-theme={theme}
           data-ta-density="dense"
-          className={`fixed inset-0 z-[60] flex flex-col ${isGlass ? 'ta-liquid-bg' : isClay ? 'ta-clay-bg' : ''}`}
-          style={isGlass || isClay ? { ...tradeThemeCssVars(theme), ...tradeHeaderCssVars(theme) } : { backgroundColor: '#ffffff', ...tradeThemeCssVars(theme), ...tradeHeaderCssVars(theme) }}
+          className={`fixed inset-0 z-[60] flex flex-col ${themeBackdropClass(theme)}`}
+          style={hasThemedBackdrop(theme) ? { ...tradeThemeCssVars(theme), ...tradeHeaderCssVars(theme) } : { backgroundColor: '#ffffff', ...tradeThemeCssVars(theme), ...tradeHeaderCssVars(theme) }}
         >
           {/* Top bar */}
           <motion.div

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">TJRA</string>
+    <string name="title_activity_main">TJRA</string>
+    <string name="package_name">com.tjra.app</string>
+    <string name="custom_url_scheme">com.tjra.app</string>
+</resources>

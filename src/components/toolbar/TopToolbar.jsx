@@ -37,6 +37,7 @@ import {
   DatabaseBackup,
 } from 'lucide-react'
 import { useState, useRef } from 'react'
+import FxBtn from './FxBtn'
 import HoverTip from './HoverTip'
 import { useMapStore } from '../../store/mapStore'
 import { useUiStore } from '../../store/uiStore'
@@ -180,8 +181,8 @@ export default function TopToolbar() {
           label="Whiteboard — write text/notes anywhere, draw, then attach a note to any node"
           onClick={() => useWhiteboardStore.getState().open()}
         />
-        <IconBtn
-          icon={CandlestickChart}
+        <FxBtn
+          kind="trade"
           label="Trade Analysis — log trades with screenshots, notes & a validation checklist"
           onClick={() => useTradeAnalysisStore.getState().open()}
         />
@@ -235,8 +236,8 @@ export default function TopToolbar() {
           active={nodeLibraryOpen}
           onClick={toggleNodeLibrary}
         />
-        <IconBtn
-          icon={FlaskConical}
+        <FxBtn
+          kind="lab"
           label="Strategy Tester — a month-by-month grid to backtest and score multiple strategies side by side"
           onClick={() => useStrategyTesterStore.getState().open()}
         />
