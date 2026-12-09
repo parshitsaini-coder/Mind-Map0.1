@@ -2167,20 +2167,7 @@ body {
    with their text. Per-theme colours come from tradeThemeCssVars(). */
 .ta-lg-bg {
   background-color: var(--lg-base);
-<<<<<<< HEAD
   background-image: linear-gradient(160deg, color-mix(in srgb, var(--lg-base) 86%, #ffffff 14%), var(--lg-base) 60%);
-=======
-<<<<<<< HEAD
-  background-image: linear-gradient(160deg, color-mix(in srgb, var(--lg-base) 86%, #ffffff 14%), var(--lg-base) 60%);
-=======
-  background-image:
-    radial-gradient(60% 55% at 10% 8%, color-mix(in srgb, var(--lg-blob-1) 55%, transparent), transparent 70%),
-    radial-gradient(50% 50% at 92% 16%, color-mix(in srgb, var(--lg-blob-2) 42%, transparent), transparent 70%),
-    radial-gradient(55% 50% at 72% 98%, color-mix(in srgb, var(--lg-blob-3) 34%, transparent), transparent 70%),
-    radial-gradient(40% 45% at 4% 92%, color-mix(in srgb, var(--lg-blob-2) 26%, transparent), transparent 70%),
-    linear-gradient(160deg, color-mix(in srgb, var(--lg-base) 85%, #ffffff 15%), var(--lg-base) 55%);
->>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
->>>>>>> dc5a0cc5f8b6866aa51368d973cb736ff354e30c
   color: var(--ta-ink);
   --lg-rim: rgba(255, 255, 255, 0.22);
   --lg-spec: rgba(255, 255, 255, 0.32);
@@ -2188,10 +2175,6 @@ body {
   --lg-field: rgba(255, 255, 255, 0.06);
 }
 .ta-lg:not(.ta-lg-dark) {
-<<<<<<< HEAD
-=======
-<<<<<<< HEAD
->>>>>>> dc5a0cc5f8b6866aa51368d973cb736ff354e30c
   --lg-rim: rgba(255, 255, 255, 0.9);
   --lg-spec: rgba(255, 255, 255, 1);
   --lg-sheen: rgba(255, 255, 255, 0.5);
@@ -2209,17 +2192,6 @@ body {
   filter: brightness(1.9) saturate(1.25);
 }
 
-<<<<<<< HEAD
-=======
-=======
-  --lg-rim: rgba(255, 255, 255, 0.85);
-  --lg-spec: rgba(255, 255, 255, 0.95);
-  --lg-sheen: rgba(255, 255, 255, 0.55);
-  --lg-field: rgba(255, 255, 255, 0.6);
-}
-
->>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
->>>>>>> dc5a0cc5f8b6866aa51368d973cb736ff354e30c
 /* Rule of the theme: nothing is blurred. */
 .ta-lg [class*="backdrop-blur"],
 .ta-lg .ta-sticky-nav,
@@ -2389,10 +2361,6 @@ body {
   .ta-lg .ta-pro-card,
   .ta-lg .ta-glass-popover { border-color: var(--ta-ink) !important; }
 }
-<<<<<<< HEAD
-=======
-<<<<<<< HEAD
->>>>>>> dc5a0cc5f8b6866aa51368d973cb736ff354e30c
 
 /* Noir Glass: accent fills are graphite, lit by a white rim so they
    still read as bright glass on black. */
@@ -2556,8 +2524,66 @@ body {
 @media (prefers-reduced-transparency: reduce) {
   .ta-lg .ta-card-glow::before, .ta-lg .ta-pro-card::before { opacity: 1; }
 }
-<<<<<<< HEAD
-=======
-=======
->>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
->>>>>>> dc5a0cc5f8b6866aa51368d973cb736ff354e30c
+
+/* ── Trade Analysis: scroll performance pass (phone / tablet / PC) ─────────
+   Goal: while scrolling, the browser should only move already-painted layers.
+   1. data-scrolling (set by useScrollingFlag) freezes hover, transitions and
+      looping backdrop animations, so cards passing under the pointer or finger
+      never trigger restyles and repaints.
+   2. Scrollers get momentum scrolling, no scroll chaining and paint
+      containment, so scrolling never relayouts the rest of the page.
+   3. On touch / small screens the costly glass layers (mask-composite rim,
+      wide blurred glow shadows, lift on hover) become one cheap inset rim and
+      a single small shadow. Desktop with a mouse keeps the full look. */
+.ta-scroll-area,
+.ta-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.ta-scroll-area {
+  contain: layout paint;
+  will-change: scroll-position;
+  -webkit-tap-highlight-color: transparent;
+}
+.ta-scroll { scroll-behavior: auto; }
+
+[data-scrolling="1"] .ta-card-glow,
+[data-scrolling="1"] .ta-pro-card,
+[data-scrolling="1"] .ta-trade-card,
+[data-scrolling="1"] .ta-thumb {
+  pointer-events: none;
+  transition: none !important;
+}
+[data-scrolling="1"] .ta-card-glow::before,
+[data-scrolling="1"] .ta-card-glow::after,
+[data-scrolling="1"] .ta-pro-card::before,
+[data-scrolling="1"] .ta-pro-card::after { transition: none !important; }
+[data-scrolling="1"].ta-liquid-bg,
+[data-scrolling="1"].ta-clay-bg,
+[data-scrolling="1"] .ta-liquid-bg,
+[data-scrolling="1"] .ta-clay-bg { animation-play-state: paused !important; }
+
+@media (hover: none), (max-width: 1024px) {
+  .ta-trade-card:hover,
+  .ta-lg .ta-card-glow:hover,
+  .ta-lg .ta-pro-card:hover { transform: none; }
+  .ta-lg .ta-card-glow::before,
+  .ta-lg .ta-pro-card::before { display: none; }
+  .ta-lg .ta-card-glow,
+  .ta-lg .ta-pro-card {
+    border-color: var(--lg-rim) !important;
+    transition: none;
+    box-shadow:
+      inset 0 1px 0 var(--lg-spec),
+      inset 0 0 14px rgba(255, 255, 255, 0.12),
+      0 8px 16px -12px rgba(0, 0, 0, 0.45) !important;
+  }
+  .ta-lg .ta-card-glow:hover,
+  .ta-lg .ta-pro-card:hover {
+    box-shadow:
+      inset 0 1px 0 var(--lg-spec),
+      inset 0 0 14px rgba(255, 255, 255, 0.12),
+      0 8px 16px -12px rgba(0, 0, 0, 0.45) !important;
+  }
+}

@@ -150,13 +150,6 @@ export const TRADE_THEMES = [
     liquid: {
       mode: 'dark',
       base: '#060a1c',
-<<<<<<< HEAD
-=======
-<<<<<<< HEAD
-=======
-      blobs: ['#7c5cff', '#22d3ee', '#ec4899'],
->>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
->>>>>>> dc5a0cc5f8b6866aa51368d973cb736ff354e30c
       glow: '#8b7bff',
       glow2: '#22d3ee',
       pop: 'rgba(16,20,48,0.97)',
@@ -174,14 +167,11 @@ export const TRADE_THEMES = [
   {
     id: 'emeraldglass',
     name: 'Emerald Glass',
-<<<<<<< HEAD
-    // White & grey (no green, no black): light steel backdrop, clear
-    // colourless glass cards, white rim + caustic, dark text. Same id as
-    // before so saved choices still work.
     liquid: {
       mode: 'light',
       mono: true,
       base: '#c9ced6',
+      blobs: ['#ffffff', '#e4e4e7', '#a1a1aa'],
       glow: '#3f3f46',
       glow2: '#a1a1aa',
       pop: 'rgba(255,255,255,0.97)',
@@ -189,33 +179,11 @@ export const TRADE_THEMES = [
       chip: '#e7e7ea',
     },
     colors: {
-      // nearly clear: cards are glass, not white sheets
       bg: 'rgba(255,255,255,0.1)',
       surface: 'rgba(255,255,255,0.14)',
       ink: '#0a0a0a',
       slate: 'rgba(24,24,27,0.6)',
       accent: '#0a0a0a',
-=======
-    liquid: {
-      mode: 'dark',
-      base: '#03130e',
-<<<<<<< HEAD
-=======
-      blobs: ['#10b981', '#a3e635', '#06b6d4'],
->>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
-      glow: '#34d399',
-      glow2: '#a3e635',
-      pop: 'rgba(5,30,23,0.97)',
-      head: '#0b2a20',
-      chip: '#12392c',
-    },
-    colors: {
-      bg: 'rgba(255,255,255,0.055)',
-      surface: 'rgba(255,255,255,0.08)',
-      ink: '#ecfdf5',
-      slate: 'rgba(187,247,208,0.66)',
-      accent: '#059669',
->>>>>>> dc5a0cc5f8b6866aa51368d973cb736ff354e30c
     },
   },
   {
@@ -224,13 +192,6 @@ export const TRADE_THEMES = [
     liquid: {
       mode: 'light',
       base: '#e9eefb',
-<<<<<<< HEAD
-=======
-<<<<<<< HEAD
-=======
-      blobs: ['#93c5fd', '#f9a8d4', '#c4b5fd'],
->>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
->>>>>>> dc5a0cc5f8b6866aa51368d973cb736ff354e30c
       glow: '#60a5fa',
       glow2: '#f472b6',
       pop: 'rgba(255,255,255,0.97)',
@@ -238,27 +199,13 @@ export const TRADE_THEMES = [
       chip: '#e3ebfc',
     },
     colors: {
-<<<<<<< HEAD
       bg: 'rgba(255,255,255,0.3)',
       surface: 'rgba(255,255,255,0.42)',
-=======
-<<<<<<< HEAD
-      bg: 'rgba(255,255,255,0.3)',
-      surface: 'rgba(255,255,255,0.42)',
-=======
-      bg: 'rgba(255,255,255,0.38)',
-      surface: 'rgba(255,255,255,0.58)',
->>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
->>>>>>> dc5a0cc5f8b6866aa51368d973cb736ff354e30c
       ink: '#0f172a',
       slate: 'rgba(30,41,59,0.62)',
       accent: '#2563eb',
     },
   },
-<<<<<<< HEAD
-=======
-<<<<<<< HEAD
->>>>>>> dc5a0cc5f8b6866aa51368d973cb736ff354e30c
   {
     id: 'noirglass',
     name: 'Noir Glass',
@@ -306,11 +253,6 @@ export const TRADE_THEMES = [
       accent: '#0a0a0a',
     },
   },
-<<<<<<< HEAD
-=======
-=======
->>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
->>>>>>> dc5a0cc5f8b6866aa51368d973cb736ff354e30c
 ]
 
 export const DEFAULT_TRADE_THEME_ID = 'classic'
@@ -343,15 +285,7 @@ export const hasThemedBackdrop = (id) => {
 // classes the Glow Glass CSS recipe hangs off (.ta-lg / .ta-lg-dark).
 export const themeBackdropClass = (id) => {
   const t = getTradeTheme(id)
-<<<<<<< HEAD
   if (t.liquid) return `ta-lg-bg ta-lg${t.liquid.mode === 'dark' ? ' ta-lg-dark' : ''}${t.liquid.mono ? ' ta-lg-mono' : ''}`
-=======
-<<<<<<< HEAD
-  if (t.liquid) return `ta-lg-bg ta-lg${t.liquid.mode === 'dark' ? ' ta-lg-dark' : ''}${t.liquid.mono ? ' ta-lg-mono' : ''}`
-=======
-  if (t.liquid) return `ta-lg-bg ta-lg${t.liquid.mode === 'dark' ? ' ta-lg-dark' : ''}`
->>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
->>>>>>> dc5a0cc5f8b6866aa51368d973cb736ff354e30c
   if (t.glass) return 'ta-liquid-bg'
   if (t.clay) return 'ta-clay-bg'
   return ''
@@ -371,15 +305,6 @@ export const tradeThemeCssVars = (id) => {
   }
   if (liquid) {
     vars['--lg-base'] = liquid.base
-<<<<<<< HEAD
-=======
-<<<<<<< HEAD
-=======
-    vars['--lg-blob-1'] = liquid.blobs[0]
-    vars['--lg-blob-2'] = liquid.blobs[1]
-    vars['--lg-blob-3'] = liquid.blobs[2]
->>>>>>> 7c1c40c5c0d062059e20a2dc7b3d29a015d974e7
->>>>>>> dc5a0cc5f8b6866aa51368d973cb736ff354e30c
     vars['--lg-glow'] = liquid.glow
     vars['--lg-glow-2'] = liquid.glow2
     vars['--lg-pop'] = liquid.pop
