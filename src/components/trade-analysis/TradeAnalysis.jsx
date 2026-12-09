@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { applyFilters } from '../../utils/tradeFilters'
 import { useTradeAnalysisStore } from '../../store/tradeAnalysisStore'
 import { useIsMobile } from '../../hooks/useIsMobile'
+import { useScrollingFlag } from '../../hooks/useScrollingFlag'
 import TradeForm from './TradeForm'
 import TradesTable from './TradesTable'
 import TradeCards from './TradeCards'
@@ -16,7 +17,7 @@ import ThemePicker from './ThemePicker'
 import ToolbarIconButton, { ToolbarIconSwitch } from './ToolbarIconButton'
 import AnalysisTab from './analysis/AnalysisTab'
 import DeepAnalysis from './DeepAnalysis'
-import { tradeThemeCssVars, isGlassTheme, isClayTheme } from '../../theme/tradeAnalysisThemes'
+import { tradeThemeCssVars, isGlassTheme, isLiquidTheme, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
 import { getKpis } from '../../utils/tradeAnalytics'
 import { splitTradesByCurrency } from '../../utils/currency'
 import { generateTradeReport } from '../../utils/generateTradeReport'
@@ -114,7 +115,8 @@ function PnlPill({ label, symbol, groupTrades, delay = 0 }) {
       whileHover={{ scale: 1.06, y: -1 }}
       transition={{ type: 'spring', stiffness: 420, damping: 20, delay }}
       title={tradesWithPnl ? `${label} P&L across ${tradesWithPnl} logged trade${tradesWithPnl === 1 ? '' : 's'}` : `No ${label} P&L logged yet`}
-      className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shadow-sm"
+      data-tone={pnlPositive ? 'up' : pnlNegative ? 'down' : 'flat'}
+      className="ta-pnl-pill flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shadow-sm"
       style={
         pnlPositive
           ? { backgroundColor: 'rgba(22,163,74,0.14)', color: '#16a34a' }
@@ -159,7 +161,8 @@ function StatsPills({ trades }) {
         whileHover={{ scale: 1.06, y: -1 }}
         transition={{ type: 'spring', stiffness: 420, damping: 20, delay: 0.03 }}
         title="Win rate across resolved trades (Target Hit vs SL Hit)"
-        className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shadow-sm"
+        data-tone="flat"
+        className="ta-pnl-pill flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shadow-sm"
         style={{ backgroundColor: 'var(--ta-bg)', color: 'var(--ta-ink)' }}
       >
         <motion.span
@@ -191,6 +194,7 @@ function StatsPills({ trades }) {
 // which keep standard green/red trading semantics.
 export default function TradeAnalysis() {
   const isOpen = useTradeAnalysisStore((s) => s.isOpen)
+  useScrollingFlag(isOpen)
   const sidebarOpen = useTradeAnalysisStore((s) => s.sidebarOpen)
   const filters = useTradeAnalysisStore((s) => s.filters)
   const theme = useTradeAnalysisStore((s) => s.theme)
@@ -208,7 +212,7 @@ export default function TradeAnalysis() {
   const [shareModalOpen, setShareModalOpen] = useState(false)
   const activeFilterCount = countActiveFilters(filters)
   const isGlass = isGlassTheme(theme)
-  const isClay = isClayTheme(theme)
+  const isLiquid = isLiquidTheme(theme)
   const isMobile = useIsMobile()
   const hasAutoCollapsed = useRef(false)
   // Where Deep Analysis's Back button returns to (Table or Analysis).
@@ -313,8 +317,8 @@ export default function TradeAnalysis() {
           exit={{ opacity: 0, scale: 0.98 }}
           transition={{ duration: 0.18, ease: 'easeOut' }}
           data-ta-theme={theme}
-          className={`fixed inset-0 z-[60] flex flex-col ${isGlass ? 'ta-liquid-bg' : isClay ? 'ta-clay-bg' : ''}`}
-          style={isGlass || isClay ? { ...tradeThemeCssVars(theme) } : { backgroundColor: '#ffffff', ...tradeThemeCssVars(theme) }}
+          className={`fixed inset-0 z-[60] flex flex-col ${themeBackdropClass(theme)}`}
+          style={hasThemedBackdrop(theme) ? { ...tradeThemeCssVars(theme) } : { backgroundColor: '#ffffff', ...tradeThemeCssVars(theme) }}
         >
           {/* Top bar */}
           {isDeep ? (
@@ -437,7 +441,7 @@ export default function TradeAnalysis() {
               replaces the form+table layout entirely with the read-only
               dashboard — it has no left form, so it just fills the row. */}
           {isDeep ? (
-            <div className="relative flex min-h-0 flex-1 p-2" style={isGlass ? undefined : { backgroundColor: '#ffffff' }}>
+            <div className="relative flex min-h-0 flex-1 p-2" style={isGlass || isLiquid ? undefined : { backgroundColor: '#ffffff' }}>
               <div
                 className="min-w-0 flex-1 overflow-hidden rounded-2xl border shadow-sm"
                 style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'var(--ta-surface)' }}
@@ -450,7 +454,7 @@ export default function TradeAnalysis() {
               <AnalysisTab />
             </div>
           ) : (
-          <div className="relative flex min-h-0 flex-1 gap-2 p-2" style={isGlass ? undefined : { backgroundColor: '#ffffff' }}>
+          <div className="relative flex min-h-0 flex-1 gap-2 p-2" style={isGlass || isLiquid ? undefined : { backgroundColor: '#ffffff' }}>
             {/* Left panel — "New Trade" form (Step 3). Collapsible shell
                 from Step 2; TradeForm.jsx owns the actual fields. */}
             <motion.aside

@@ -15,7 +15,7 @@ import {
   CalendarClock,
 } from 'lucide-react'
 import { fetchTradeShare, registerTradeShareView, fetchTradeShareViewCount } from '../../lib/tradeShare'
-import { tradeThemeCssVars, isGlassTheme, isClayTheme } from '../../theme/tradeAnalysisThemes'
+import { tradeThemeCssVars, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
 import { splitTradesByCurrency, formatSignedAmount, CURRENCY_GROUP_LABEL } from '../../utils/currency'
 import ViewerTradeCard from './ViewerTradeCard'
 import ShareAnalysisWidgets from './ShareAnalysisWidgets'
@@ -285,8 +285,6 @@ export default function TradeShareView({ shareId }) {
 
   const { theme_name: theme, expires_at: expiresAt } = state.data
   const themeName = theme || 'classic'
-  const isGlass = isGlassTheme(themeName)
-  const isClay = isClayTheme(themeName)
 
   return (
     <AnimatePresence mode="wait">
@@ -296,8 +294,8 @@ export default function TradeShareView({ shareId }) {
         animate={{ opacity: 1 }}
         transition={{ duration: 0.45, ease: 'easeOut' }}
         data-ta-theme={themeName}
-        className={`min-h-screen w-screen ${isGlass ? 'ta-liquid-bg' : isClay ? 'ta-clay-bg' : ''}`}
-        style={isGlass || isClay ? { ...tradeThemeCssVars(themeName) } : { backgroundColor: '#ffffff', ...tradeThemeCssVars(themeName) }}
+        className={`min-h-screen w-screen ${themeBackdropClass(themeName)}`}
+        style={hasThemedBackdrop(themeName) ? { ...tradeThemeCssVars(themeName) } : { backgroundColor: '#ffffff', ...tradeThemeCssVars(themeName) }}
       >
         {/* Top bar — mirrors the editor's own top bar closely enough to
             read as "the same product", but strips every interactive control

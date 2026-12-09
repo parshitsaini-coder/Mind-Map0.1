@@ -21,7 +21,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import { fetchStrategyShare, registerStrategyShareView } from '../../lib/strategyShare'
-import { tradeThemeCssVars, tradeHeaderCssVars, isGlassTheme, isClayTheme } from '../../theme/tradeAnalysisThemes'
+import { tradeThemeCssVars, tradeHeaderCssVars, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
 import {
   MONTH_NAMES,
   WEEKDAY_SHORT,
@@ -252,9 +252,6 @@ export default function StrategyShareView({ shareId }) {
     )
   }
   if (state.status === 'error') return <ErrorScreen kind={state.error} onRetry={() => { setState({ status: 'loading' }); load(true) }} />
-
-  const isGlass = isGlassTheme(theme)
-  const isClay = isClayTheme(theme)
   const accent = 'var(--ta-accent)'
 
   return (
@@ -262,8 +259,8 @@ export default function StrategyShareView({ shareId }) {
       <div
         data-ta-theme={theme}
         data-ta-density="dense"
-        className={`flex h-screen w-screen flex-col ${isGlass ? 'ta-liquid-bg' : isClay ? 'ta-clay-bg' : ''}`}
-        style={isGlass || isClay ? { ...tradeThemeCssVars(theme), ...tradeHeaderCssVars(theme) } : { backgroundColor: '#ffffff', ...tradeThemeCssVars(theme), ...tradeHeaderCssVars(theme) }}
+        className={`flex h-screen w-screen flex-col ${themeBackdropClass(theme)}`}
+        style={hasThemedBackdrop(theme) ? { ...tradeThemeCssVars(theme), ...tradeHeaderCssVars(theme) } : { backgroundColor: '#ffffff', ...tradeThemeCssVars(theme), ...tradeHeaderCssVars(theme) }}
       >
         {/* Header */}
         <motion.header
