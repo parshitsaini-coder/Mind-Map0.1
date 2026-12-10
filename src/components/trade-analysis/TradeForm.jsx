@@ -44,19 +44,43 @@ const LOCKABLE_PAIRS = ['XAUUSD']
 
 const todayISO = () => new Date().toISOString().slice(0, 10)
 
-const blankForm = (locked = {}, lockedType = null) => ({
-  name: '',
-  date: todayISO(),
-  instrumentType: lockedType && locked[lockedType] ? lockedType : 'Equity',
-  pair: (lockedType && locked[lockedType] ? locked[lockedType] : locked.Equity) || '',
-  timeframe: '15m',
-  setupTypes: [],
-  direction: 'Buy',
-  price: '',
-  pnl: '',
-  notes: '',
-  validationRuleIds: [],
-})
+// The picks the user makes (type, time frame, direction, setup types) stay
+// selected after adding a trade, after closing the form and after a reload.
+const STICKY_KEY = 'ta-form-sticky'
+const readSticky = () => {
+  try {
+    return JSON.parse(localStorage.getItem(STICKY_KEY)) || {}
+  } catch {
+    return {}
+  }
+}
+const saveSticky = (f) => {
+  try {
+    localStorage.setItem(
+      STICKY_KEY,
+      JSON.stringify({ instrumentType: f.instrumentType, timeframe: f.timeframe, direction: f.direction, setupTypes: f.setupTypes })
+    )
+  } catch {
+    /* storage unavailable — selections just won't persist */
+  }
+}
+
+const blankForm = (locked = {}, lockedType = null, sticky = readSticky()) => {
+  const type = lockedType && locked[lockedType] ? lockedType : sticky.instrumentType || 'Equity'
+  return {
+    name: '',
+    date: todayISO(),
+    instrumentType: type,
+    pair: locked[type] || '',
+    timeframe: sticky.timeframe || '15m',
+    setupTypes: Array.isArray(sticky.setupTypes) ? sticky.setupTypes : [],
+    direction: sticky.direction || 'Buy',
+    price: '',
+    pnl: '',
+    notes: '',
+    validationRuleIds: [],
+  }
+}
 
 // Step 8 — turns a stored trade back into this form's field shape when
 // Edit is clicked on a table row.
@@ -158,6 +182,12 @@ export default function TradeForm({ mode = 'sidebar', onAdded }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingTradeId])
 
+  // Remember the picks as they are made (sidebar "New Trade" form only).
+  useEffect(() => {
+    if (mode === 'sidebar') saveSticky(form)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.instrumentType, form.timeframe, form.direction, form.setupTypes])
+
   const fileInputRef = useRef(null)
   const [pasteMenuPos, setPasteMenuPos] = useState(null)
   const dropZoneRef = useRef(null)
@@ -254,7 +284,8 @@ export default function TradeForm({ mode = 'sidebar', onAdded }) {
   }
 
   const resetForm = () => {
-    setForm(blankForm(...lockArgs()))
+    const [lk, lt] = lockArgs()
+    setForm(blankForm(lk, lt, mode === 'sidebar' ? { instrumentType: form.instrumentType, timeframe: form.timeframe, direction: form.direction, setupTypes: form.setupTypes } : {}))
     setPairQuery('')
     clearScreenshot()
     setExistingScreenshot(null)

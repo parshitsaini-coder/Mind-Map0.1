@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion'
 import { ArrowLeft, SlidersHorizontal, Settings, ChevronLeft, ChevronRight, Table2, LineChart, Wallet, Target, List, LayoutGrid, FileDown, Loader2, Share2, ScanSearch } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { applyFilters } from '../../utils/tradeFilters'
@@ -7,6 +7,7 @@ import { useIsMobile } from '../../hooks/useIsMobile'
 import { useScrollingFlag } from '../../hooks/useScrollingFlag'
 import { useIsCompact } from '../../hooks/useIsCompact'
 import { Plus as FabPlus, X as FabClose } from 'lucide-react'
+import ThemePortal from './ThemePortal'
 import TradeForm from './TradeForm'
 import TradesTable from './TradesTable'
 import TradeCards from './TradeCards'
@@ -27,6 +28,7 @@ import { useUiStore } from '../../store/uiStore'
 
 const SIDEBAR_WIDTH = 230
 const SIDEBAR_SPRING = { type: 'spring', stiffness: 340, damping: 32 }
+const SHEET_SPRING = { type: 'spring', stiffness: 520, damping: 44, mass: 0.8 }
 
 // Step 1 of trade-analysis-analytics-master-prompt.md — Table/Analysis
 // segmented toggle for the top bar. Sits between the title and the
@@ -218,6 +220,8 @@ export default function TradeAnalysis() {
   const isMobile = useIsMobile()
   const isCompact = useIsCompact()
   const [formOpen, setFormOpen] = useState(false)
+  const sheetDrag = useDragControls()
+  const reduceMotion = useReducedMotion()
   useEffect(() => {
     if (!isCompact) setFormOpen(false)
   }, [isCompact])
@@ -521,20 +525,20 @@ export default function TradeAnalysis() {
               {entriesView === 'cards' ? <TradeCards /> : <TradesTable />}
             </motion.div>
             {isCompact && (
-              <>
+              <ThemePortal>
                 <AnimatePresence>
                   {!formOpen && (
                     <motion.button
                       key="ta-fab"
                       type="button"
                       onClick={() => setFormOpen(true)}
-                      initial={{ scale: 0.6, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      exit={{ scale: 0.6, opacity: 0 }}
-                      whileTap={{ scale: 0.92 }}
-                      transition={SIDEBAR_SPRING}
+                      initial={{ scale: 0.5, opacity: 0, y: 24 }}
+                      animate={{ scale: 1, opacity: 1, y: 0 }}
+                      exit={{ scale: 0.5, opacity: 0 }}
+                      whileTap={{ scale: 0.9 }}
+                      transition={SHEET_SPRING}
                       aria-label="New trade"
-                      className="fixed right-4 z-[60] flex items-center gap-1.5 rounded-full px-4 py-3 text-sm font-semibold shadow-xl"
+                      className="ta-fab fixed right-4 z-[60] flex items-center gap-1.5 rounded-full px-4 py-3 text-sm font-semibold shadow-xl"
                       style={{
                         bottom: 'max(16px, env(safe-area-inset-bottom))',
                         backgroundColor: 'var(--ta-accent)',
@@ -542,7 +546,13 @@ export default function TradeAnalysis() {
                         border: '1px solid rgba(255,255,255,0.35)',
                       }}
                     >
-                      <FabPlus size={18} />
+                      <motion.span
+                        className="flex"
+                        animate={reduceMotion ? undefined : { rotate: [0, 90, 90, 0] }}
+                        transition={{ duration: 3.2, repeat: Infinity, repeatDelay: 2.4, ease: 'easeInOut', times: [0, 0.2, 0.8, 1] }}
+                      >
+                        <FabPlus size={18} />
+                      </motion.span>
                       New Trade
                     </motion.button>
                   )}
@@ -551,37 +561,81 @@ export default function TradeAnalysis() {
                   {formOpen && (
                     <motion.div
                       key="ta-form-sheet"
-                      initial={{ y: '100%' }}
-                      animate={{ y: 0 }}
-                      exit={{ y: '100%' }}
-                      transition={SIDEBAR_SPRING}
-                      className="fixed inset-0 z-[70] flex flex-col"
+                      initial={reduceMotion ? { opacity: 0 } : { y: '100%' }}
+                      animate={reduceMotion ? { opacity: 1 } : { y: 0 }}
+                      exit={reduceMotion ? { opacity: 0 } : { y: '100%' }}
+                      transition={SHEET_SPRING}
+                      drag={reduceMotion ? false : 'y'}
+                      dragControls={sheetDrag}
+                      dragListener={false}
+                      dragConstraints={{ top: 0, bottom: 0 }}
+                      dragElastic={{ top: 0, bottom: 0.7 }}
+                      onDragEnd={(_, info) => {
+                        if (info.offset.y > 140 || info.velocity.y > 700) setFormOpen(false)
+                      }}
+                      className={`ta-sheet fixed inset-0 z-[70] flex flex-col ${hasThemedBackdrop(theme) ? themeBackdropClass(theme) : ''}`}
                       style={{
-                        background: 'var(--lg-base, var(--ta-bg))',
+                        width: '100vw',
+                        height: '100dvh',
+                        background: hasThemedBackdrop(theme) ? undefined : 'var(--ta-bg)',
                         paddingTop: 'env(safe-area-inset-top)',
                         paddingBottom: 'env(safe-area-inset-bottom)',
+                        willChange: 'transform',
                       }}
                     >
-                      <div className="flex shrink-0 items-center justify-end px-3 pt-2">
-                        <button
+                      <div
+                        className="flex shrink-0 cursor-grab touch-none items-center justify-between px-4 pb-2 pt-2.5"
+                        onPointerDown={(e) => sheetDrag.start(e)}
+                        style={{ borderBottom: '1px solid color-mix(in srgb, var(--ta-ink) 12%, transparent)' }}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <motion.span
+                            initial={{ scale: 0.4, rotate: -90, opacity: 0 }}
+                            animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                            transition={{ ...SHEET_SPRING, delay: 0.1 }}
+                            className="flex h-8 w-8 items-center justify-center rounded-xl"
+                            style={{ backgroundColor: 'var(--ta-accent)', color: '#fff' }}
+                          >
+                            <FabPlus size={16} />
+                          </motion.span>
+                          <motion.div
+                            initial={{ opacity: 0, x: -8 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ ...SHEET_SPRING, delay: 0.14 }}
+                          >
+                            <p className="text-sm font-bold leading-tight" style={{ color: 'var(--ta-ink)' }}>New Trade</p>
+                            <p className="text-[10px] leading-tight" style={{ color: 'var(--ta-slate)' }}>Fill the details, then tap Add</p>
+                          </motion.div>
+                        </div>
+                        <motion.button
                           type="button"
+                          onPointerDown={(e) => e.stopPropagation()}
                           onClick={() => setFormOpen(false)}
                           aria-label="Close"
+                          whileHover={{ rotate: 90 }}
+                          whileTap={{ scale: 0.86 }}
+                          transition={SHEET_SPRING}
                           className="flex h-9 w-9 items-center justify-center rounded-full border"
-                          style={{ borderColor: 'var(--ta-slate)', color: 'var(--ta-ink)' }}
+                          style={{ borderColor: 'color-mix(in srgb, var(--ta-ink) 25%, transparent)', color: 'var(--ta-ink)' }}
                         >
                           <FabClose size={18} />
-                        </button>
+                        </motion.button>
                       </div>
-                      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4">
-                        <div className="mx-auto w-full max-w-[560px]">
+                      <motion.div
+                        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-3"
+                        initial={{ opacity: 0, y: 18 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ ...SHEET_SPRING, delay: 0.08 }}
+                        style={{ WebkitOverflowScrolling: 'touch' }}
+                      >
+                        <div className="mx-auto w-full max-w-[640px]">
                           <TradeForm onAdded={() => setFormOpen(false)} />
                         </div>
-                      </div>
+                      </motion.div>
                     </motion.div>
                   )}
                 </AnimatePresence>
-              </>
+              </ThemePortal>
             )}
 
           </div>

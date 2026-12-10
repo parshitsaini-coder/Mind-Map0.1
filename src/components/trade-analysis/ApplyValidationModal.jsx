@@ -1,4 +1,5 @@
-import { memo, useMemo } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ListChecks, X, Check, Flame, BarChart3, PartyPopper } from 'lucide-react'
 import { useTradeAnalysisStore } from '../../store/tradeAnalysisStore'
@@ -67,9 +68,13 @@ const RuleRow = memo(function RuleRow({ rule, checked, onToggle }) {
   return (
     <motion.div
       variants={rowVariants}
-      whileHover={{ backgroundColor: 'color-mix(in srgb, var(--ta-accent) 8%, var(--ta-surface))' }}
+      whileHover={{ backgroundColor: 'color-mix(in srgb, var(--ta-accent) 10%, var(--lg-pop, var(--ta-surface)))' }}
       className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[10px] transition-colors"
-      style={{ backgroundColor: rule.color || 'var(--ta-surface)', color: 'var(--ta-ink)' }}
+      style={{
+        backgroundColor: rule.color || 'color-mix(in srgb, var(--ta-ink) 6%, var(--lg-pop, var(--ta-surface)))',
+        boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--ta-ink) 12%, transparent)',
+        color: 'var(--ta-ink)',
+      }}
     >
       <motion.button
         type="button"
@@ -82,7 +87,7 @@ const RuleRow = memo(function RuleRow({ rule, checked, onToggle }) {
           animate={
             checked
               ? { backgroundColor: 'var(--ta-accent)', borderColor: 'var(--ta-accent)' }
-              : { backgroundColor: 'rgba(0,0,0,0)', borderColor: 'var(--ta-slate)' }
+              : { backgroundColor: 'rgba(255,255,255,0.7)', borderColor: 'color-mix(in srgb, var(--ta-ink) 50%, transparent)' }
           }
           transition={{ duration: 0.12 }}
         >
@@ -199,6 +204,16 @@ export default function ApplyValidationModal({ open, onClose, checkedIds, onTogg
   const rules = useTradeAnalysisStore((s) => s.validationRules)
   const isMobile = useIsMobile()
 
+  // The popup is a full-screen layer, so it is mounted on the Trade Analysis
+  // root (the element that carries the theme variables) instead of inside
+  // the form/card that opened it — a transformed parent (the sliding side
+  // panel, an animated card) would otherwise squeeze it into its own box.
+  const markerRef = useRef(null)
+  const [host, setHost] = useState(null)
+  useLayoutEffect(() => {
+    setHost(markerRef.current?.closest('[data-ta-theme]') || document.body)
+  }, [])
+
   const grouped = useMemo(() => {
     const sortedCategories = [...categories].sort((a, b) => a.order - b.order)
     return sortedCategories
@@ -235,7 +250,7 @@ export default function ApplyValidationModal({ open, onClose, checkedIds, onTogg
   // popup we only ever offer currently-active rules, same as the old
   // inline list did.
 
-  return (
+  const node = (
     <AnimatePresence>
       {open && (
         <motion.div
@@ -252,8 +267,8 @@ export default function ApplyValidationModal({ open, onClose, checkedIds, onTogg
             exit={{ opacity: 0, scale: 0.94, y: 10 }}
             transition={{ type: 'spring', stiffness: 340, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border shadow-2xl"
-            style={{ backgroundColor: 'var(--ta-surface)', borderColor: 'var(--ta-slate)' }}
+            className="ta-glass-popover avm-panel flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border shadow-2xl"
+            style={{ backgroundColor: 'var(--lg-pop, var(--ta-surface))', borderColor: 'var(--ta-slate)' }}
           >
             <div className="flex shrink-0 items-center justify-between border-b px-3 py-2" style={{ borderColor: 'var(--ta-slate)' }}>
               <p className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--ta-ink)' }}>
@@ -355,5 +370,12 @@ export default function ApplyValidationModal({ open, onClose, checkedIds, onTogg
         </motion.div>
       )}
     </AnimatePresence>
+  )
+
+  return (
+    <>
+      <span ref={markerRef} hidden />
+      {host ? createPortal(node, host) : null}
+    </>
   )
 }
