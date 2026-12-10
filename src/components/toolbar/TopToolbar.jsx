@@ -29,16 +29,14 @@ import {
   LayoutDashboard,
   Sparkles,
   PenSquare,
-  CandlestickChart,
   ListChecks,
   LibraryBig,
-  FlaskConical,
   Activity,
   DatabaseBackup,
 } from 'lucide-react'
 import { useState, useRef } from 'react'
-import FxBtn from './FxBtn'
 import HoverTip from './HoverTip'
+import FxBtn from './FxBtn'
 import { useMapStore } from '../../store/mapStore'
 import { useUiStore } from '../../store/uiStore'
 import { useWhiteboardStore } from '../../store/whiteboardStore'

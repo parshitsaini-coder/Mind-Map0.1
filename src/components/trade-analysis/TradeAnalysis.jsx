@@ -5,6 +5,8 @@ import { applyFilters } from '../../utils/tradeFilters'
 import { useTradeAnalysisStore } from '../../store/tradeAnalysisStore'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { useScrollingFlag } from '../../hooks/useScrollingFlag'
+import { useIsCompact } from '../../hooks/useIsCompact'
+import { Plus as FabPlus, X as FabClose } from 'lucide-react'
 import TradeForm from './TradeForm'
 import TradesTable from './TradesTable'
 import TradeCards from './TradeCards'
@@ -214,6 +216,19 @@ export default function TradeAnalysis() {
   const isGlass = isGlassTheme(theme)
   const isLiquid = isLiquidTheme(theme)
   const isMobile = useIsMobile()
+  const isCompact = useIsCompact()
+  const [formOpen, setFormOpen] = useState(false)
+  useEffect(() => {
+    if (!isCompact) setFormOpen(false)
+  }, [isCompact])
+  useEffect(() => {
+    if (!formOpen) return undefined
+    const onKey = (e) => {
+      if (e.key === 'Escape') setFormOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [formOpen])
   const hasAutoCollapsed = useRef(false)
   // Where Deep Analysis's Back button returns to (Table or Analysis).
   const prevViewRef = useRef('table')
@@ -455,7 +470,8 @@ export default function TradeAnalysis() {
             </div>
           ) : (
           <div className="relative flex min-h-0 flex-1 gap-2 p-2" style={isGlass || isLiquid ? undefined : { backgroundColor: '#ffffff' }}>
-            {/* Left panel — "New Trade" form (Step 3). Collapsible shell
+            {!isCompact && (<>
+{/* Left panel — "New Trade" form (Step 3). Collapsible shell
                 from Step 2; TradeForm.jsx owns the actual fields. */}
             <motion.aside
               animate={{ width: sidebarOpen ? SIDEBAR_WIDTH : 0, marginRight: sidebarOpen ? 0 : -8 }}
@@ -494,6 +510,7 @@ export default function TradeAnalysis() {
               {sidebarOpen ? <ChevronLeft size={13} /> : <ChevronRight size={13} />}
             </motion.button>
 
+            </>)}
             {/* Right panel — entries table (Step 6). */}
             <motion.div
               whileHover={{ borderColor: '#eb5e28' }}
@@ -503,6 +520,70 @@ export default function TradeAnalysis() {
             >
               {entriesView === 'cards' ? <TradeCards /> : <TradesTable />}
             </motion.div>
+            {isCompact && (
+              <>
+                <AnimatePresence>
+                  {!formOpen && (
+                    <motion.button
+                      key="ta-fab"
+                      type="button"
+                      onClick={() => setFormOpen(true)}
+                      initial={{ scale: 0.6, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0.6, opacity: 0 }}
+                      whileTap={{ scale: 0.92 }}
+                      transition={SIDEBAR_SPRING}
+                      aria-label="New trade"
+                      className="fixed right-4 z-[60] flex items-center gap-1.5 rounded-full px-4 py-3 text-sm font-semibold shadow-xl"
+                      style={{
+                        bottom: 'max(16px, env(safe-area-inset-bottom))',
+                        backgroundColor: 'var(--ta-accent)',
+                        color: '#fff',
+                        border: '1px solid rgba(255,255,255,0.35)',
+                      }}
+                    >
+                      <FabPlus size={18} />
+                      New Trade
+                    </motion.button>
+                  )}
+                </AnimatePresence>
+                <AnimatePresence>
+                  {formOpen && (
+                    <motion.div
+                      key="ta-form-sheet"
+                      initial={{ y: '100%' }}
+                      animate={{ y: 0 }}
+                      exit={{ y: '100%' }}
+                      transition={SIDEBAR_SPRING}
+                      className="fixed inset-0 z-[70] flex flex-col"
+                      style={{
+                        background: 'var(--lg-base, var(--ta-bg))',
+                        paddingTop: 'env(safe-area-inset-top)',
+                        paddingBottom: 'env(safe-area-inset-bottom)',
+                      }}
+                    >
+                      <div className="flex shrink-0 items-center justify-end px-3 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setFormOpen(false)}
+                          aria-label="Close"
+                          className="flex h-9 w-9 items-center justify-center rounded-full border"
+                          style={{ borderColor: 'var(--ta-slate)', color: 'var(--ta-ink)' }}
+                        >
+                          <FabClose size={18} />
+                        </button>
+                      </div>
+                      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4">
+                        <div className="mx-auto w-full max-w-[560px]">
+                          <TradeForm onAdded={() => setFormOpen(false)} />
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </>
+            )}
+
           </div>
           )}
         </motion.div>

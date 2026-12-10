@@ -72,10 +72,10 @@ export function detectUsernameBox(url) {
 }
 
 // Bakes the blur INTO the pixels (so "Copy image" / "Save image as" give the
-// masked picture, not the original). Resolves { url, box } — url is a blob:
-// URL — or null when the canvas can't be read (cross-origin) and the caller
+// masked picture, not the original). Resolves { url } — a blob: URL — or
+// { url, plain: true } when requireDetect found nothing to hide, or null when the canvas can't be read (cross-origin) and the caller
 // has to fall back to a CSS overlay.
-export function maskedImage(url) {
+export function maskedImage(url, { requireDetect = false } = {}) {
   return new Promise((resolve) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
@@ -90,6 +90,12 @@ export function maskedImage(url) {
         ctx.drawImage(img, 0, 0)
         const bandH = Math.min(H, Math.max(8, Math.round(W * 0.03)))
         const r = usernameBoxFromPixels(ctx.getImageData(0, 0, W, bandH).data, W, H)
+        // Owner's app: only blur when a username row was actually found, so
+        // ordinary (non-TradingView) images are left untouched.
+        if (!r && requireDetect) {
+          resolve({ url, plain: true })
+          return
+        }
         const b = r
           ? { x: r.x * W, y: r.y * H, w: Math.min(r.w, 0.3) * W, h: r.h * H }
           : { x: 0, y: 0, w: W * 0.08, h: H * 0.036 }

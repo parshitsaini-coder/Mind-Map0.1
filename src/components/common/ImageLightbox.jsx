@@ -86,21 +86,26 @@ export default function ImageLightbox({ blurCorner = false }) {
   const close = useUiStore((s) => s.closeImageLightbox)
   const reduceMotion = useReducedMotion()
 
-  // Viewer pages: the username is blurred into the actual pixels so even
-  // right-click → Copy/Save gives the masked image. If the image host
-  // blocks canvas reads, `masked.failed` → CSS overlay + no context menu.
+  // The TradingView username (top-left of a screenshot) is blurred into the
+  // actual pixels, so zoom / loupe / download / right-click-copy can never
+  // show it. Viewer pages (`blurCorner`) always mask; in the owner's app we
+  // mask when a TradingView-style username row is detected and leave every
+  // other image (plain node images) alone.
+  // masked: null = still checking, { url } = masked copy, { plain } = nothing
+  // to hide, { failed } = canvas can't be read (cross-origin).
   const [masked, setMasked] = useState(null)
   useEffect(() => {
     setMasked(null)
-    if (!url || !blurCorner) return
+    if (!url) return
     let alive = true
     let made = null
-    maskedImage(url).then((m) => {
-      if (!alive) {
-        if (m) URL.revokeObjectURL(m.url)
+    maskedImage(url, { requireDetect: !blurCorner }).then((m) => {
+      if (m && !m.plain && !alive) {
+        URL.revokeObjectURL(m.url)
         return
       }
-      made = m
+      if (!alive) return
+      if (m && !m.plain) made = m
       setMasked(m || { failed: true })
     })
     return () => {
@@ -109,8 +114,10 @@ export default function ImageLightbox({ blurCorner = false }) {
     }
   }, [url, blurCorner])
 
-  const unsafe = blurCorner && (!masked || masked.failed) // CSS-overlay (or still masking)
-  const src = blurCorner && masked && !masked.failed ? masked.url : url
+  // CSS-overlay fallback (or still masking) on viewer pages: zoom is capped
+  // and loupe / minimap / download are off so hidden text can't be enlarged.
+  const unsafe = blurCorner && (!masked || masked.failed)
+  const src = masked && masked.url && !masked.plain && !masked.failed ? masked.url : url
 
   // ── view state (motion values: no React re-render per frame) ──────────────
   const x = useMotionValue(0)
@@ -148,7 +155,12 @@ export default function ImageLightbox({ blurCorner = false }) {
       mv.set(to)
       return
     }
-    anims.current.push(animate(mv, to, opts))
+    anims.current.push(animate(mv, to, { ...opts, onComplete: () => snapPx(mv) }))
+  }
+  const snapPx = (mv) => {
+    if (mv !== x && mv !== y) return
+    const dpr = window.devicePixelRatio || 1
+    mv.set(Math.round(mv.get() * dpr) / dpr)
   }
 
   // ── geometry ──────────────────────────────────────────────────────────────
@@ -262,6 +274,7 @@ export default function ImageLightbox({ blurCorner = false }) {
       }
       anims.current.push(
         animate(mv, mv.get(), {
+          onComplete: () => snapPx(mv),
           type: 'inertia',
           velocity: v,
           min: -max,
@@ -662,6 +675,8 @@ export default function ImageLightbox({ blurCorner = false }) {
     }
   }
 
+  // displayed pixels per source pixel
+  const magnification = d0 && natural.current.w ? (sNow * d0.w) / natural.current.w : 1
   const filter = invert ? 'invert(1) hue-rotate(180deg)' : undefined
 
   return (
@@ -694,8 +709,7 @@ export default function ImageLightbox({ blurCorner = false }) {
                 scale,
                 rotate,
                 lineHeight: 0,
-                willChange: 'transform',
-                visibility: ready || !blurCorner || masked ? 'visible' : 'hidden',
+                visibility: 'visible',
               }}
             >
               <img
@@ -707,8 +721,9 @@ export default function ImageLightbox({ blurCorner = false }) {
                 style={{
                   maxHeight: 'calc(100dvh - 120px)',
                   maxWidth: 'calc(100vw - 32px)',
-                  visibility: blurCorner && !masked ? 'hidden' : 'visible',
+                  visibility: !masked ? 'hidden' : 'visible',
                   filter,
+                  imageRendering: magnification > 3 ? 'pixelated' : 'auto',
                 }}
                 className="block rounded-md object-contain"
               />

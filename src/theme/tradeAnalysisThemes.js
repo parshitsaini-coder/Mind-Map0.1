@@ -167,11 +167,13 @@ export const TRADE_THEMES = [
   {
     id: 'emeraldglass',
     name: 'Emerald Glass',
+    // White & grey (no green, no black): light steel backdrop, clear
+    // colourless glass cards, white rim + caustic, dark text. Same id as
+    // before so saved choices still work.
     liquid: {
       mode: 'light',
       mono: true,
       base: '#c9ced6',
-      blobs: ['#ffffff', '#e4e4e7', '#a1a1aa'],
       glow: '#3f3f46',
       glow2: '#a1a1aa',
       pop: 'rgba(255,255,255,0.97)',
@@ -179,6 +181,7 @@ export const TRADE_THEMES = [
       chip: '#e7e7ea',
     },
     colors: {
+      // nearly clear: cards are glass, not white sheets
       bg: 'rgba(255,255,255,0.1)',
       surface: 'rgba(255,255,255,0.14)',
       ink: '#0a0a0a',

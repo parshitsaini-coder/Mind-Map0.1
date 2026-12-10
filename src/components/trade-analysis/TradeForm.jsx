@@ -81,7 +81,7 @@ const formFromTrade = (trade) => ({
 // it prefills from the store's `editingTradeId` and saves via
 // `updateTrade`; the sidebar copy ignores `editingTradeId` entirely so it
 // stays a blank "New Trade" form no matter what's being edited elsewhere.
-export default function TradeForm({ mode = 'sidebar' }) {
+export default function TradeForm({ mode = 'sidebar', onAdded }) {
   const validationRules = useTradeAnalysisStore((s) => s.validationRules)
   const activeRules = useMemo(() => validationRules.filter((r) => r.active), [validationRules])
   const globalEditingTradeId = useTradeAnalysisStore((s) => s.editingTradeId)
@@ -321,6 +321,7 @@ export default function TradeForm({ mode = 'sidebar' }) {
           resultImageHosted: null,
         })
         useUiStore.getState().showToast('Trade added')
+        onAdded?.()
       }
 
       resetForm()
