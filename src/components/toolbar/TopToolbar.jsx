@@ -35,6 +35,7 @@ import {
   DatabaseBackup,
 } from 'lucide-react'
 import { useState, useRef } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import HoverTip from './HoverTip'
 import FxBtn from './FxBtn'
 import { useMapStore } from '../../store/mapStore'
@@ -49,26 +50,58 @@ import { useProjectsStore } from '../../store/projectsStore'
 import { exportMapAsPng, exportMapAsPdf } from '../../utils/exportImage'
 import { downloadMapBackup, readMapBackup } from '../../utils/exportImportBackup'
 
-const IconBtn = ({ icon: Icon, label, onClick, active }) => (
-  <button
-    onClick={onClick}
-    data-tip={label}
-    aria-label={label}
-    className={`flex shrink-0 items-center justify-center rounded-md p-1 transition-colors ${
-      active ? 'bg-[var(--color-accent)]' : 'hover:bg-[var(--color-sage)]'
-    }`}
-  >
-    <MotionIcon
-      name={Icon.displayName || Icon.name}
-      size={13}
-      color="var(--color-ink)"
-      interactive
-      trigger="hover"
-      animation="nudge"
-      animationDuration={180}
-    />
-  </button>
-)
+const FX_SPRING = { type: 'spring', stiffness: 520, damping: 26, mass: 0.6 }
+
+// Every toolbar icon now shares the Strategy Tester look: soft grey glass
+// tile, black icon, breathing halo, spring hover/press, tilt on hover and a
+// ring on click. `plain` keeps the old flat style (right-hand cluster).
+const IconBtn = ({ icon: Icon, label, onClick, active, plain }) => {
+  const reduce = useReducedMotion()
+  const [burst, setBurst] = useState(0)
+  if (plain) {
+    return (
+      <button
+        onClick={onClick}
+        data-tip={label}
+        aria-label={label}
+        className={`flex shrink-0 items-center justify-center rounded-md p-1 transition-colors ${
+          active ? 'bg-[var(--color-accent)]' : 'hover:bg-[var(--color-sage)]'
+        }`}
+      >
+        <MotionIcon
+          name={Icon.displayName || Icon.name}
+          size={13}
+          color="var(--color-ink)"
+          interactive
+          trigger="hover"
+          animation="nudge"
+          animationDuration={180}
+        />
+      </button>
+    )
+  }
+  return (
+    <motion.button
+      type="button"
+      data-tip={label}
+      aria-label={label}
+      data-kind="mono"
+      data-active={active ? '1' : undefined}
+      className="fx-btn"
+      onClick={(e) => {
+        if (!reduce) setBurst((n) => n + 1)
+        onClick?.(e)
+      }}
+      whileHover={reduce ? undefined : { scale: 1.14, y: -1 }}
+      whileTap={reduce ? undefined : { scale: 0.88 }}
+      transition={FX_SPRING}
+    >
+      <span className="fx-glow" aria-hidden="true" style={{ animationDelay: `${-(label.length % 7) * 0.45}s` }} />
+      <Icon size={14} strokeWidth={2.1} color="#0a0a0a" className="fx-icon" aria-hidden="true" />
+      {burst > 0 && <span key={burst} className="fx-ring" aria-hidden="true" />}
+    </motion.button>
+  )
+}
 
 export default function TopToolbar() {
   const addFloatingNode = useMapStore((s) => s.addFloatingNode)
@@ -252,13 +285,13 @@ export default function TopToolbar() {
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
-        <IconBtn icon={Search} label="Search & replace" active={searchOpen} onClick={toggleSearch} />
-        <IconBtn icon={Undo2} label="Undo (Ctrl+Z)" onClick={undo} />
-        <IconBtn icon={Redo2} label="Redo (Ctrl+Y)" onClick={redo} />
+        <IconBtn plain icon={Search} label="Search & replace" active={searchOpen} onClick={toggleSearch} />
+        <IconBtn plain icon={Undo2} label="Undo (Ctrl+Z)" onClick={undo} />
+        <IconBtn plain icon={Redo2} label="Redo (Ctrl+Y)" onClick={redo} />
         <div className="mx-0.5 hidden h-4 w-px sm:block" style={{ backgroundColor: 'var(--color-sage)' }} />
-        <IconBtn icon={Focus} label="Focus mode" active={focusMode} onClick={toggleFocusMode} />
-        <IconBtn icon={PlayCircle} label="Presentation mode" onClick={togglePresentationMode} />
-        <IconBtn
+        <IconBtn plain icon={Focus} label="Focus mode" active={focusMode} onClick={toggleFocusMode} />
+        <IconBtn plain icon={PlayCircle} label="Presentation mode" onClick={togglePresentationMode} />
+        <IconBtn plain
           icon={authUser ? UserCheck : User}
           label={authUser ? `Signed in as ${authUser.name} — click for account` : 'Sign up / Log in to save online'}
           active={!!authUser}

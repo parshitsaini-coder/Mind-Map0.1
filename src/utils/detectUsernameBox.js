@@ -27,7 +27,9 @@ export function usernameBoxFromPixels(data, W, H) {
   for (let x = 0; x < maxX; x++) for (let y = y0; y <= y1; y++) if (diff(x, y) > 110) { inkCol[x] = 1; break }
   const start = inkCol.indexOf(1)
   if (start < 0) return null
-  const gapMin = Math.max(3, Math.round(W * 0.0032))
+  // A word gap scales with the TEXT height (not the image width), so the
+  // blur stops after the username and never swallows "created with …".
+  const gapMin = Math.max(2, Math.round((y1 - y0 + 1) * 0.26))
   let end = start
   let gap = 0
   for (let x = start; x < maxX; x++) {
