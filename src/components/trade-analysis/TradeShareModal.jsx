@@ -109,6 +109,9 @@ export default function TradeShareModal({ open, onClose }) {
   const [endingId, setEndingId] = useState(null)
   const [expiryValue, setExpiryValue] = useState('7d')
   const [hideValidation, setHideValidation] = useState(false)
+  // Chart images: the TradingView username is blurred for viewers unless the
+  // owner switches this off for the link (default: blurred).
+  const [blurName, setBlurName] = useState(true)
   const [busy, setBusy] = useState(false)
 
   const validationRuleOptions = useMemo(
@@ -186,7 +189,7 @@ export default function TradeShareModal({ open, onClose }) {
       userId: authUser.id,
       trades: shareTrades,
       validationRules: referencedValidationRules,
-      filters: { pair, instrumentType: types, timeframe, direction, status, validationRuleId, dateFrom, dateTo, hideValidation },
+      filters: { pair, instrumentType: types, timeframe, direction, status, validationRuleId, dateFrom, dateTo, hideValidation, blurChartName: blurName },
       themeName: theme,
       expiryValue,
       summary,
@@ -552,6 +555,38 @@ export default function TradeShareModal({ open, onClose }) {
                     {hideValidation
                       ? 'Hidden — viewers won\u2019t see validation rule badges or the checklist score on any card.'
                       : 'Visible — viewers will see validation rule badges and the checklist score on each card.'}
+                  </p>
+                </motion.div>
+
+                {/* Chart username blur */}
+                <motion.div variants={rise} className="flex flex-col gap-1.5 rounded-xl border p-3" style={{ borderColor: blurName ? '#111' : 'var(--ta-slate)' }}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: 'var(--ta-ink)' }}>
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.span key={blurName ? 'on' : 'off'} initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={SPRING} className="flex">
+                          {blurName ? <EyeOff size={13} /> : <Eye size={13} style={{ color: 'var(--ta-slate)' }} />}
+                        </motion.span>
+                      </AnimatePresence>
+                      Blur username on chart images
+                    </span>
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.9 }}
+                      onClick={() => setBlurName((v) => !v)}
+                      role="switch"
+                      aria-checked={blurName}
+                      title={blurName ? 'Username is blurred — tap to show it' : 'Username is shown — tap to blur it'}
+                      className="relative flex h-5 w-9 shrink-0 items-center rounded-full p-0.5"
+                      animate={{ backgroundColor: blurName ? '#111111' : '#b8ad8d' }}
+                      transition={{ duration: 0.2 }}
+                    >
+                      <motion.span layout transition={{ type: 'spring', stiffness: 500, damping: 30 }} className="h-4 w-4 rounded-full shadow" style={{ backgroundColor: '#fbf5e4', marginLeft: blurName ? 'auto' : 0 }} />
+                    </motion.button>
+                  </div>
+                  <p className="text-[9.5px] leading-snug" style={{ color: 'var(--ta-slate)' }}>
+                    {blurName
+                      ? 'Blurred — the TradingView username in the top-left of chart screenshots is hidden for viewers, even when they zoom.'
+                      : 'Shown — viewers will see the chart screenshots exactly as uploaded, including the TradingView username.'}
                   </p>
                 </motion.div>
 

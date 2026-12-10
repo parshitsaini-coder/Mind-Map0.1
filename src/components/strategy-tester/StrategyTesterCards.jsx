@@ -14,6 +14,7 @@ import {
 } from '../../utils/strategyTesterFields'
 import FieldCell from './FieldCell'
 import CardAdjustPopup from './CardAdjustPopup'
+import { StrategySwitcher } from './StrategyTesterTable'
 
 // Card alternative to StrategyTesterTable — same data, same store actions and
 // the very same editable FieldCell widgets, laid out as one card per day
@@ -34,9 +35,15 @@ export default function StrategyTesterCards() {
   const [hideEmpty, setHideEmpty] = useState(false)
   const [adjustOpen, setAdjustOpen] = useState(false)
 
+  // One strategy at a time — the same pick as the List view's strategy bar
+  // (they share `tableStrategyId`), so each day card shows that strategy's
+  // fields only.
+  const tableStrategyId = useStrategyTesterStore((s) => s.tableStrategyId)
+  const shownStrategies = useMemo(() => strategies.filter((st) => !st.hidden), [strategies])
+  const activeStrategy = shownStrategies.find((st) => st.id === tableStrategyId) || shownStrategies[0]
   const visibleStrategies = useMemo(
-    () => strategies.filter((st) => !st.hidden && st.fields.length > 0),
-    [strategies]
+    () => (activeStrategy && activeStrategy.fields.length > 0 ? [activeStrategy] : []),
+    [activeStrategy]
   )
 
   const today = new Date()
@@ -60,6 +67,7 @@ export default function StrategyTesterCards() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-1.5">
+      <StrategySwitcher strategies={shownStrategies} activeId={activeStrategy?.id} />
       <div className="flex shrink-0 items-center justify-between gap-2 px-0.5">
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-semibold" style={{ color: 'var(--ta-slate)' }}>

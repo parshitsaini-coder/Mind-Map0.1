@@ -22,6 +22,7 @@ import { beginColumnDrag } from './columnDrag'
 import { EASE_OUT } from './motionBits'
 import SelectOptionsPopup from './SelectOptionsPopup'
 import WeekdayFilterPopup from './WeekdayFilterPopup'
+import MonthPickerPopup from './MonthPickerPopup'
 import DateRowMenu from './DateRowMenu'
 import TableFilter from './TableFilter'
 import { categoriesOf, rowHasOption } from '../../utils/strategyBreakdown'
@@ -282,7 +283,7 @@ const TableRow = memo(function TableRow({ strategy: st, dk, baseKey, id, n, day,
 })
 
 // One-strategy-at-a-time picker above the grid.
-function StrategySwitcher({ strategies, activeId, filterNode }) {
+export function StrategySwitcher({ strategies, activeId, filterNode }) {
   if (strategies.length === 0) return null
   return (
     <div
@@ -487,6 +488,7 @@ export default function StrategyTesterTable() {
   const showAddStrategy = useStrategyTesterStore((s) => s.showAddStrategy)
   const visibleWeekdays = useStrategyTesterStore((s) => s.visibleWeekdays) || [0, 1, 2, 3, 4, 5, 6]
   const [dateMenuAt, setDateMenuAt] = useState(null)
+  const [monthPickAt, setMonthPickAt] = useState(null)
   const [rowMenu, setRowMenu] = useState(null) // { x, y, dk, id|null, label }
   const dateColWidth = useStrategyTesterStore((s) => s.dateColWidth) || DEFAULT_DATE_WIDTH
   const scrollerRef = useRef(null)
@@ -601,8 +603,13 @@ export default function StrategyTesterTable() {
                 e.preventDefault()
                 setDateMenuAt({ x: e.clientX, y: e.clientY })
               }}
-              title="Right-click to choose which days to show"
-              className="st-th-corner min-w-[64px] text-left align-middle"
+              onClick={(e) => {
+                if (e.target.closest('[data-st-resizer], .st-resizer')) return
+                const r = e.currentTarget.getBoundingClientRect()
+                setMonthPickAt({ x: r.left, y: r.bottom + 4 })
+              }}
+              title="Click to choose the month · Right-click to choose which days to show"
+              className="st-th-corner min-w-[64px] cursor-pointer text-left align-middle"
             >
               <div className="st-corner">
                 <span className="st-hd-chip st-hd-themed st-hd-in st-corner-chip" style={{ '--i': 0, '--c1': DATE_HEADER_COLORS[0], '--c2': DATE_HEADER_COLORS[1] }}>
@@ -627,6 +634,9 @@ export default function StrategyTesterTable() {
               </div>
               <AnimatePresence>
                 {dateMenuAt && <WeekdayFilterPopup x={dateMenuAt.x} y={dateMenuAt.y} onClose={() => setDateMenuAt(null)} />}
+              </AnimatePresence>
+              <AnimatePresence>
+                {monthPickAt && <MonthPickerPopup x={monthPickAt.x} y={monthPickAt.y} onClose={() => setMonthPickAt(null)} />}
               </AnimatePresence>
               <ColResizer
                 colId="date"

@@ -516,7 +516,7 @@ export default function TradeShareView({ shareId }) {
         </div>
         )}
 
-        <ImageLightbox blurCorner />
+        <ImageLightbox blurCorner={state.data?.filters?.blurChartName !== false} unmasked={state.data?.filters?.blurChartName === false} />
       </motion.div>
     </AnimatePresence>
   )

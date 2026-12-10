@@ -80,7 +80,7 @@ const SHORTCUTS = [
   ['Esc', 'Close'],
 ]
 
-export default function ImageLightbox({ blurCorner = false }) {
+export default function ImageLightbox({ blurCorner = false, unmasked = false }) {
   const url = useUiStore((s) => s.imageLightboxUrl)
   const onRemove = useUiStore((s) => s.imageLightboxOnRemove)
   const close = useUiStore((s) => s.closeImageLightbox)
@@ -97,6 +97,11 @@ export default function ImageLightbox({ blurCorner = false }) {
   useEffect(() => {
     setMasked(null)
     if (!url) return
+    // The owner chose to show the chart exactly as uploaded (share option).
+    if (unmasked) {
+      setMasked({ plain: true, url })
+      return
+    }
     let alive = true
     let made = null
     maskedImage(url, { requireDetect: !blurCorner }).then((m) => {
@@ -112,7 +117,7 @@ export default function ImageLightbox({ blurCorner = false }) {
       alive = false
       if (made) URL.revokeObjectURL(made.url)
     }
-  }, [url, blurCorner])
+  }, [url, blurCorner, unmasked])
 
   // CSS-overlay fallback (or still masking) on viewer pages: zoom is capped
   // and loupe / minimap / download are off so hidden text can't be enlarged.
