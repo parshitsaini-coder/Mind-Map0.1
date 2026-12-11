@@ -9,6 +9,10 @@ import { DayDetailPopup } from '../strategy-tester/StrategyCalendar'
 const EASE = [0.23, 1, 0.32, 1]
 const SL = '#dc2626'
 const TP = '#16a34a'
+// Deeper shades for the numbers printed inside the day boxes, so they stay readable on glass themes.
+const SL_DARK = '#7f1d1d'
+const TP_DARK = '#14532d'
+const AMBER_DARK = '#78350f'
 const SPAN = 4 // months shown at once
 
 // Wrapper variants: month cards rise in one after another, then every day cell
@@ -29,9 +33,9 @@ const idxToYm = (idx) => [Math.floor(idx / 12), idx % 12]
 // level = amber, logged but no SL/Target picked = accent.
 function tone(t) {
   if (!t.entries) return null
-  if (t.hasSl && t.target > t.sl) return { fg: TP, bg: 'rgba(22,163,74,0.17)' }
-  if (t.hasSl && t.sl > t.target) return { fg: SL, bg: 'rgba(220,38,38,0.15)' }
-  if (t.hasSl && t.sl === t.target && t.sl > 0) return { fg: '#d97706', bg: 'rgba(217,119,6,0.16)' }
+  if (t.hasSl && t.target > t.sl) return { fg: TP_DARK, bg: 'rgba(22,163,74,0.30)' }
+  if (t.hasSl && t.sl > t.target) return { fg: SL_DARK, bg: 'rgba(220,38,38,0.28)' }
+  if (t.hasSl && t.sl === t.target && t.sl > 0) return { fg: AMBER_DARK, bg: 'rgba(217,119,6,0.30)' }
   return { fg: 'var(--ta-accent)', bg: 'color-mix(in srgb, var(--ta-accent) 13%, transparent)' }
 }
 
@@ -161,18 +165,18 @@ function MonthCard({ i, strategy, strategyEntries, idx, selected, onOpen }) {
                   transition={{ duration: 1.6, repeat: Infinity, ease: 'easeOut' }}
                 />
               )}
-              <span className="text-[10px] font-bold leading-none 2xl:text-[12px]" style={{ color: t ? t.fg : 'var(--ta-ink)', opacity: t ? 1 : 0.5 }}>
+              <span className="text-[10px] font-extrabold leading-none 2xl:text-[12px]" style={{ color: t ? t.fg : 'var(--ta-ink)', opacity: t ? 1 : 0.5 }}>
                 {day}
               </span>
               {totals.entries > 0 && (
-                <span className="absolute right-[3px] top-[2px] text-[7px] font-bold leading-none tabular-nums" style={{ color: 'var(--ta-slate)' }}>
+                <span className="absolute right-[3px] top-[2px] text-[8px] font-extrabold leading-none tabular-nums" style={{ color: '#1f1f1f' }}>
                   {totals.entries}
                 </span>
               )}
               {totals.hasSl && (totals.sl > 0 || totals.target > 0) && (
-                <span className="flex items-center gap-[4px] text-[9px] font-extrabold 2xl:text-[12px] leading-none tabular-nums">
-                  {totals.sl > 0 && <span style={{ color: SL }}>{totals.sl}</span>}
-                  {totals.target > 0 && <span style={{ color: TP }}>{totals.target}</span>}
+                <span className="flex items-center gap-[5px] text-[11px] font-black 2xl:text-[14px] leading-none tabular-nums">
+                  {totals.sl > 0 && <span style={{ color: SL_DARK }}>{totals.sl}</span>}
+                  {totals.target > 0 && <span style={{ color: TP_DARK }}>{totals.target}</span>}
                 </span>
               )}
             </motion.button>
@@ -272,8 +276,8 @@ export default function ShareMonthsCalendar({ strategy, entries, year, month }) 
       )}
 
       <p className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[8.5px]" style={{ color: 'var(--ta-slate)' }}>
-        <span><b style={{ color: SL }}>n</b> SL</span>
-        <span><b style={{ color: TP }}>n</b> Target</span>
+        <span><b style={{ color: SL_DARK }}>n</b> SL</span>
+        <span><b style={{ color: TP_DARK }}>n</b> Target</span>
         <span>small number top-right = entries that day</span>
         <span>tap a day for details</span>
       </p>

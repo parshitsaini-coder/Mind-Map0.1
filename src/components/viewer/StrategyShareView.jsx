@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import {
+  Camera,
   Table2,
   LineChart,
   ChevronLeft,
@@ -176,15 +177,15 @@ function markViewed(id) {
 
 // Same strategy title as the owner's Table header — the name pill (letters rise
 // in one by one) plus the green BUY / red SELL chart thumbnails — read-only.
-// Click a thumbnail to open it in the zoom viewer. Slots without an image are
-// left out (a viewer can't upload).
+// Click a thumbnail to open it in the zoom viewer. A side with no image still
+// shows its dashed BUY / SELL chip (like the owner's header), just not clickable.
 const SIDE_SLOTS = [
   { key: 'buyImage', label: 'Buy', tag: 'B', c: '#16a34a', c2: '#4ade80' },
   { key: 'sellImage', label: 'Sell', tag: 'S', c: '#dc2626', c2: '#f87171' },
 ]
 function ShareStrategyTitle({ name, strategy }) {
   const text = name || 'Strategy'
-  const slots = SIDE_SLOTS.filter((s) => strategy?.[s.key])
+  const slots = SIDE_SLOTS
   return (
     <motion.div
       initial={{ opacity: 0, x: -14, scale: 0.94 }}
@@ -216,26 +217,30 @@ function ShareStrategyTitle({ name, strategy }) {
           transition={{ duration: 0.7, delay: 0.5, ease: EASE }}
         />
       </h1>
-      {slots.map((side, i) => (
-        <motion.button
-          key={side.key}
-          type="button"
-          data-side={side.label.toLowerCase()}
-          title={`${side.label} chart — click to view`}
-          aria-label={`View ${side.label} image`}
-          onClick={() => useUiStore.getState().openImageLightbox(strategy[side.key])}
-          initial={{ opacity: 0, scale: 0.4, rotate: i ? 10 : -10 }}
-          animate={{ opacity: 1, scale: 1, rotate: 0 }}
-          transition={{ type: 'spring', stiffness: 520, damping: 22, delay: 0.25 + i * 0.1 }}
-          whileHover={{ scale: 1.14, y: -1 }}
-          whileTap={{ scale: 0.9 }}
-          className="st-side is-set"
-          style={{ '--sc': side.c, '--sc2': side.c2, height: 26, width: 44 }}
-        >
-          <img src={strategy[side.key]} alt={`${side.label} chart`} draggable={false} className="st-side-img" />
-          <span className="st-side-tag">{side.tag}</span>
-        </motion.button>
-      ))}
+      {slots.map((side, i) => {
+        const img = strategy?.[side.key]
+        return (
+          <motion.button
+            key={side.key}
+            type="button"
+            data-side={side.label.toLowerCase()}
+            title={img ? `${side.label} chart — click to view` : `No ${side.label} chart added`}
+            aria-label={img ? `View ${side.label} image` : `${side.label} chart not added`}
+            onClick={img ? () => useUiStore.getState().openImageLightbox(img) : undefined}
+            disabled={!img}
+            initial={{ opacity: 0, scale: 0.4, rotate: i ? 10 : -10 }}
+            animate={{ opacity: 1, scale: 1, rotate: 0 }}
+            transition={{ type: 'spring', stiffness: 520, damping: 22, delay: 0.25 + i * 0.1 }}
+            whileHover={img ? { scale: 1.14, y: -1 } : { scale: 1.06 }}
+            whileTap={img ? { scale: 0.9 } : undefined}
+            className={`st-side ${img ? 'is-set' : ''}`}
+            style={{ '--sc': side.c, '--sc2': side.c2, height: 26, ...(img ? { width: 44 } : { minWidth: 44, cursor: 'default' }) }}
+          >
+            {img ? <img src={img} alt={`${side.label} chart`} draggable={false} className="st-side-img" /> : <Camera size={12} strokeWidth={2.4} />}
+            <span className="st-side-tag">{img ? side.tag : side.label}</span>
+          </motion.button>
+        )
+      })}
     </motion.div>
   )
 }
