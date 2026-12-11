@@ -60,13 +60,13 @@ export function Tap({ children, className = '', style, onClick, ripple = 'rgba(2
 }
 
 // Multi-select chip: fills with a spring, a check pops in.
-export function Chip({ active, onClick, children, color = 'var(--ta-accent)' }) {
+export function Chip({ active, onClick, children, color = 'var(--ta-accent)', compact = false }) {
   return (
     <Tap
       onClick={onClick}
       hover={1.04}
       ripple="rgba(128,128,128,0.25)"
-      className="rounded-lg border py-1.5 text-[10px] font-semibold"
+      className={`rounded-lg border font-semibold ${compact ? 'py-1 text-[9.5px]' : 'py-1.5 text-[10px]'}`}
       style={{ borderColor: active ? color : 'var(--ta-slate)', color: active ? '#fffcf2' : 'var(--ta-ink)' }}
     >
       <motion.span

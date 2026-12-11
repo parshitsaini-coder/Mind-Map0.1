@@ -195,7 +195,7 @@ export default function StrategyTesterCards() {
                               className={`st-tile flex min-h-[38px] flex-col items-stretch rounded-md border px-1 pb-0.5 pt-0.5 ${has ? 'is-filled' : ''}`}
                               style={{ '--ti': ti, '--tc': c1, borderColor: 'var(--tad-border)', gridColumn: `span ${w}`, height: h || undefined }}
                             >
-                              <span className="st-tile-label truncate text-center text-[7.5px] font-bold uppercase tracking-wide" style={{ color: c1 }}>
+                              <span className="st-tile-label truncate text-center text-[7.5px] font-bold uppercase tracking-wide">
                                 {f.label}
                               </span>
                               <div className="flex min-h-[22px] flex-1 items-center justify-center">

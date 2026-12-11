@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { stagger, rise, SPRING, AnimatedNumber, Tap, Chip, SectionLabel } from './motionKit'
-import { X, Share2, Link2, Copy, Square, SlidersHorizontal, Layers, Clock3, ArrowLeftRight, CheckCircle2, ShieldCheck, Eraser, ChevronDown, Check, Loader2, Eye, EyeOff, CalendarRange, Sparkles, TrendingUp, TrendingDown, AlertTriangle, Timer } from 'lucide-react'
+import { X, Share2, Link2, Copy, Square, SlidersHorizontal, Layers, Clock3, ArrowLeftRight, CheckCircle2, ShieldCheck, Target, Eraser, ChevronDown, Check, Loader2, Eye, EyeOff, CalendarRange, Sparkles, TrendingUp, TrendingDown, AlertTriangle, Timer } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { INDIAN_STOCKS, FOREX_PAIRS, COMMODITIES, INDICES } from '../../data/instruments'
 import { applyFilters } from '../../utils/tradeFilters'
@@ -13,6 +13,7 @@ import { useUiStore } from '../../store/uiStore'
 import { useTradeShareStore } from '../../store/tradeShareStore'
 import { tradeShareUrl, LIVE_EXPIRY_OPTIONS } from '../../lib/tradeShare'
 import { isSupabaseConfigured } from '../../lib/supabaseClient'
+import { tradeThemeCssVars, themeBackdropClass } from '../../theme/tradeAnalysisThemes'
 
 const INSTRUMENT_TYPES = ['Equity', 'Forex', 'Commodity', 'Index']
 const TIMEFRAMES = ['1m', '3m', '5m', '15m', '30m', '60m', '75m', '2h', '3h', '4h', '1D', '1W', '1M']
@@ -32,7 +33,7 @@ async function copyToClipboard(url) {
 // A short one-line description of what's being shared, shown next to a
 // created link in "Your active links" so it's obvious which is which
 // without decoding the filters again.
-function describeFilters({ types, pair, timeframe, direction, status, validationRuleId, dateFrom, dateTo, presetId }) {
+function describeFilters({ types, pair, timeframe, direction, status, setupType = [], validationRuleId, dateFrom, dateTo, presetId }) {
   const bits = []
   if (types.length) bits.push(types.join('/'))
   else bits.push('All types')
@@ -40,6 +41,7 @@ function describeFilters({ types, pair, timeframe, direction, status, validation
   if (timeframe.length) bits.push(timeframe.join('/'))
   if (direction.length) bits.push(direction.join('/'))
   if (status.length) bits.push(status.join('/'))
+  if (setupType.length) bits.push(setupType.length === 1 ? setupType[0] : `${setupType.length} setups`)
   if (validationRuleId.length) bits.push(`${validationRuleId.length} rule${validationRuleId.length === 1 ? '' : 's'}`)
   if (presetId !== 'all') {
     const preset = DATE_RANGE_PRESETS.find((p) => p.id === presetId)
@@ -61,6 +63,7 @@ export default function TradeShareModal({ open, onClose }) {
   const validationRules = useTradeAnalysisStore((s) => s.validationRules)
   const validationCategories = useTradeAnalysisStore((s) => s.validationCategories)
   const theme = useTradeAnalysisStore((s) => s.theme)
+  const setupOptions = useTradeAnalysisStore((s) => s.setupTypes)
   const authUser = useAuthStore((s) => s.user)
   const toggleAuthModal = useUiStore((s) => s.toggleAuthModal)
   const showToast = useUiStore((s) => s.showToast)
@@ -103,6 +106,7 @@ export default function TradeShareModal({ open, onClose }) {
   const [timeframe, setTimeframe] = useState([])
   const [direction, setDirection] = useState([])
   const [status, setStatus] = useState([])
+  const [setupType, setSetupType] = useState([])
   const [validationRuleId, setValidationRuleId] = useState([])
   const [moreOpen, setMoreOpen] = useState(false)
   const [copiedId, setCopiedId] = useState(null)
@@ -145,14 +149,14 @@ export default function TradeShareModal({ open, onClose }) {
   const toggleArr = (setter) => (v) => setter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v]))
 
   const filteredTrades = useMemo(
-    () => applyFilters(trades, { pair, instrumentType: types, timeframe, direction, status, validationRuleId, dateFrom, dateTo }),
-    [trades, pair, types, timeframe, direction, status, validationRuleId, dateFrom, dateTo]
+    () => applyFilters(trades, { pair, instrumentType: types, timeframe, direction, status, setupType, validationRuleId, dateFrom, dateTo }),
+    [trades, pair, types, timeframe, direction, status, setupType, validationRuleId, dateFrom, dateTo]
   )
 
-  const extraActiveCount = [pair, timeframe, direction, status, validationRuleId].filter((a) => a.length > 0).length
+  const extraActiveCount = [pair, timeframe, direction, status, setupType, validationRuleId].filter((a) => a.length > 0).length
 
   const fieldLabelCls = 'text-[10px] font-medium uppercase tracking-wide flex items-center gap-1'
-  const inputCls = 'w-full rounded-md border bg-white/70 px-2 py-1.5 text-[11px] outline-none transition-colors focus:ring-1'
+  const inputCls = 'w-full rounded-md border bg-white/70 px-2 py-1 text-[10.5px] outline-none transition-colors focus:ring-1'
 
   // Only the validation rules any filtered trade actually references get
   // embedded — same "denormalized snapshot, nothing extra" convention as
@@ -184,12 +188,12 @@ export default function TradeShareModal({ open, onClose }) {
       return
     }
     setBusy(true)
-    const summary = describeFilters({ types, pair, timeframe, direction, status, validationRuleId, dateFrom, dateTo, presetId })
+    const summary = describeFilters({ types, pair, timeframe, direction, status, setupType, validationRuleId, dateFrom, dateTo, presetId })
     const result = await createLink({
       userId: authUser.id,
       trades: shareTrades,
       validationRules: referencedValidationRules,
-      filters: { pair, instrumentType: types, timeframe, direction, status, validationRuleId, dateFrom, dateTo, hideValidation, blurChartName: blurName },
+      filters: { pair, instrumentType: types, timeframe, direction, status, setupType, validationRuleId, dateFrom, dateTo, hideValidation, blurChartName: blurName },
       themeName: theme,
       expiryValue,
       summary,
@@ -230,18 +234,13 @@ export default function TradeShareModal({ open, onClose }) {
       setter(e.target.value)
       setPresetId('custom')
     },
-    className: `${inputCls} !rounded-lg !py-2 hover:shadow-sm focus:!shadow-md`,
+    className: `${inputCls} !rounded-md !py-1 hover:shadow-sm focus:!shadow-md`,
     style: { borderColor: value ? 'var(--ta-accent)' : 'var(--ta-slate)', color: 'var(--ta-ink)' },
   })
 
-  // Black & cream palette, scoped to this popup (the nested dropdowns inherit it).
-  const palette = {
-    '--ta-accent': '#111111',
-    '--ta-ink': '#16130d',
-    '--ta-slate': '#8a8068',
-    '--ta-bg': '#efe5cc',
-    '--ta-surface': '#fbf5e4',
-  }
+  // Only the liquid-glass scope classes (not the page-background ones), so the
+  // popup picks up the theme's glass tokens without repainting its backdrop.
+  const scopeClass = themeBackdropClass(theme).split(' ').filter((c) => c.startsWith('ta-lg') && c !== 'ta-lg-bg').join(' ')
 
   return (
     <AnimatePresence>
@@ -251,8 +250,11 @@ export default function TradeShareModal({ open, onClose }) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-[80] flex items-center justify-center p-4 backdrop-blur-md"
-          style={{ background: 'radial-gradient(ellipse at 50% 30%, rgba(40,32,20,0.5), rgba(5,4,2,0.75))' }}
+          // This popup sits outside the Trade Analysis root, so it re-applies the
+          // theme variables itself — that is what makes it follow the theme.
+          data-ta-theme={theme}
+          className={`${scopeClass} fixed inset-0 z-[80] flex items-center justify-center p-4 backdrop-blur-md`}
+          style={{ background: 'radial-gradient(ellipse at 50% 30%, rgba(40,32,20,0.5), rgba(5,4,2,0.75))', ...tradeThemeCssVars(theme) }}
           onClick={onClose}
         >
           <motion.div
@@ -261,23 +263,22 @@ export default function TradeShareModal({ open, onClose }) {
             exit={{ opacity: 0, scale: 0.94, y: 12 }}
             transition={{ type: 'spring', stiffness: 340, damping: 26 }}
             onClick={(e) => e.stopPropagation()}
-            style={palette}
-            className="relative w-full max-w-[420px] overflow-clip rounded-[18px] p-[1.5px] shadow-[0_30px_80px_rgba(0,0,0,0.6)]"
+            className="relative w-full max-w-[372px] overflow-clip rounded-[16px] p-[1.5px] shadow-[0_30px_80px_rgba(0,0,0,0.6)]"
           >
             <motion.div
               aria-hidden
               className="pointer-events-none absolute left-1/2 top-1/2 aspect-square w-[160%] -translate-x-1/2 -translate-y-1/2"
-              style={{ background: 'conic-gradient(from 0deg, transparent 0 60%, #111 78%, #f3e7c4 92%, transparent 100%)' }}
+              style={{ background: 'conic-gradient(from 0deg, transparent 0 60%, var(--ta-accent) 78%, rgba(255,255,255,0.9) 92%, transparent 100%)' }}
               animate={{ rotate: 360 }}
               transition={{ duration: busy ? 1.6 : 7, repeat: Infinity, ease: 'linear' }}
             />
-            <div className="relative flex max-h-[88vh] flex-col overflow-hidden rounded-[17px]" style={{ backgroundColor: 'var(--ta-surface)' }}>
+            <div className="relative flex max-h-[88vh] flex-col overflow-hidden rounded-[15px]" style={{ backgroundColor: 'var(--lg-pop, var(--ta-surface))', color: 'var(--ta-ink)' }}>
               {/* Header — black with cream text */}
-              <div className="relative flex shrink-0 items-center gap-2.5 overflow-hidden px-4 py-3" style={{ background: 'linear-gradient(135deg, #0b0b0b, #2a2620)' }}>
+              <div className="relative flex shrink-0 items-center gap-2 overflow-hidden px-3.5 py-2.5" style={{ background: 'linear-gradient(135deg, var(--ta-accent), color-mix(in srgb, var(--ta-accent) 72%, #000))' }}>
                 <motion.span
                   aria-hidden
                   className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full"
-                  style={{ background: 'radial-gradient(circle, rgba(243,231,196,0.35), transparent 70%)' }}
+                  style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.35), transparent 70%)' }}
                   animate={{ scale: [1, 1.25, 1], opacity: [0.6, 1, 0.6] }}
                   transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
                 />
@@ -285,17 +286,17 @@ export default function TradeShareModal({ open, onClose }) {
                   initial={{ rotate: -90, scale: 0 }}
                   animate={{ rotate: 0, scale: 1 }}
                   transition={{ type: 'spring', stiffness: 300, damping: 14, delay: 0.1 }}
-                  className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl shadow-md"
-                  style={{ background: 'linear-gradient(135deg, #f6ecd0, #e2d3a8)' }}
+                  className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg shadow-md"
+                  style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.95), rgba(255,255,255,0.78))' }}
                 >
-                  <Share2 size={15} color="#111" />
+                  <Share2 size={14} color="var(--ta-accent)" />
                 </motion.span>
                 <div className="relative min-w-0 flex-1">
-                  <p className="flex items-center gap-1 text-[13px] font-bold leading-tight" style={{ color: '#f6ecd0' }}>
+                  <p className="flex items-center gap-1 text-[12px] font-bold leading-tight" style={{ color: '#fffcf2' }}>
                     Share trades
                     <Sparkles size={11} />
                   </p>
-                  <p className="truncate text-[10px] leading-tight" style={{ color: '#b9ad8c' }}>
+                  <p className="truncate text-[10px] leading-tight" style={{ color: 'rgba(255,255,255,0.72)' }}>
                     Choose what a view-only link shows
                   </p>
                 </div>
@@ -305,18 +306,18 @@ export default function TradeShareModal({ open, onClose }) {
                   transition={SPRING}
                   onClick={onClose}
                   className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg hover:bg-white/10"
-                  style={{ color: '#f6ecd0' }}
+                  style={{ color: '#fffcf2' }}
                   aria-label="Close"
                 >
                   <X size={15} />
                 </motion.button>
               </div>
 
-              <motion.div variants={stagger} initial="hidden" animate="show" className="ta-scroll flex flex-col gap-3.5 overflow-y-auto px-4 py-3.5">
+              <motion.div variants={stagger} initial="hidden" animate="show" className="ta-scroll flex flex-col gap-2.5 overflow-y-auto px-3.5 py-3">
                 {/* Date range */}
                 <motion.div variants={rise} className="flex flex-col gap-1.5">
                   <SectionLabel icon={CalendarRange}>Date range</SectionLabel>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-3 gap-1">
                     {DATE_RANGE_PRESETS.map((p) => {
                       const active = presetId === p.id
                       return (
@@ -324,15 +325,15 @@ export default function TradeShareModal({ open, onClose }) {
                           key={p.id}
                           onClick={() => applyPreset(p)}
                           ripple="rgba(128,128,128,0.25)"
-                          className="rounded-lg border py-2 text-[10.5px] font-semibold"
-                          style={{ borderColor: active ? '#111' : 'var(--ta-slate)', color: active ? '#fbf5e4' : 'var(--ta-ink)' }}
+                          className="rounded-md border py-1.5 text-[9.5px] font-semibold"
+                          style={{ borderColor: active ? 'var(--ta-accent)' : 'var(--ta-slate)', color: active ? '#fffcf2' : 'var(--ta-ink)' }}
                         >
                           {active && (
                             <motion.span
                               layoutId="sh-preset-thumb"
                               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                               className="absolute inset-0 rounded-[7px]"
-                              style={{ background: 'linear-gradient(135deg, #0b0b0b, #34302a)', boxShadow: '0 4px 14px rgba(0,0,0,0.35)' }}
+                              style={{ background: 'linear-gradient(135deg, var(--ta-accent), color-mix(in srgb, var(--ta-accent) 72%, #000))', boxShadow: '0 4px 14px rgba(0,0,0,0.35)' }}
                             />
                           )}
                           <span className="relative z-10">{p.label}</span>
@@ -365,11 +366,11 @@ export default function TradeShareModal({ open, onClose }) {
                 {/* Type */}
                 <motion.div variants={rise} className="flex flex-col gap-1.5">
                   <SectionLabel icon={Layers}>Type</SectionLabel>
-                  <div className="grid grid-cols-5 gap-1.5">
+                  <div className="grid grid-cols-5 gap-1">
                     {['All', ...INSTRUMENT_TYPES].map((t) => {
                       const isAll = t === 'All'
                       return (
-                        <Chip key={t} active={isAll ? types.length === 0 : types.includes(t)} onClick={() => (isAll ? setTypes([]) : toggleType(t))}>
+                        <Chip compact key={t} active={isAll ? types.length === 0 : types.includes(t)} onClick={() => (isAll ? setTypes([]) : toggleType(t))}>
                           {t}
                         </Chip>
                       )
@@ -383,8 +384,8 @@ export default function TradeShareModal({ open, onClose }) {
                     onClick={() => setMoreOpen((o) => !o)}
                     hover={1.01}
                     ripple="rgba(128,128,128,0.2)"
-                    className="rounded-lg border px-3 py-2 text-[11px] font-semibold"
-                    style={moreOpen ? { borderColor: '#111', color: 'var(--ta-ink)', backgroundColor: 'rgba(17,17,17,0.07)' } : { borderColor: 'var(--ta-slate)', color: 'var(--ta-ink)' }}
+                    className="rounded-lg border px-2.5 py-1.5 text-[10.5px] font-semibold"
+                    style={moreOpen ? { borderColor: 'var(--ta-accent)', color: 'var(--ta-ink)', backgroundColor: 'color-mix(in srgb, var(--ta-accent) 9%, transparent)' } : { borderColor: 'var(--ta-slate)', color: 'var(--ta-ink)' }}
                   >
                     <span className="flex w-full items-center justify-between">
                       <span className="flex items-center gap-1.5">
@@ -399,7 +400,7 @@ export default function TradeShareModal({ open, onClose }) {
                               exit={{ scale: 0 }}
                               transition={{ type: 'spring', stiffness: 600, damping: 16 }}
                               className="flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none"
-                              style={{ backgroundColor: '#111', color: '#fbf5e4' }}
+                              style={{ backgroundColor: 'var(--ta-accent)', color: '#fffcf2' }}
                             >
                               {extraActiveCount}
                             </motion.span>
@@ -419,7 +420,7 @@ export default function TradeShareModal({ open, onClose }) {
                   >
                     <div className="overflow-hidden">
                       <div className="pt-3" aria-hidden={!moreOpen}>
-                        <div className="flex flex-col gap-3 rounded-xl border p-3" style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'color-mix(in srgb, var(--ta-bg) 55%, transparent)' }}>
+                        <div className="flex flex-col gap-2.5 rounded-xl border p-2.5" style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'color-mix(in srgb, var(--ta-bg) 55%, transparent)' }}>
                           <div className="grid grid-cols-2 gap-2.5">
                             <label className="flex flex-col gap-1">
                               <span className={fieldLabelCls} style={{ color: 'var(--ta-slate)' }}><Layers size={9} />Pair</span>
@@ -436,9 +437,9 @@ export default function TradeShareModal({ open, onClose }) {
                             <div className="grid grid-cols-3 gap-1.5">
                               {['All', 'Buy', 'Sell'].map((d) => {
                                 const isAll = d === 'All'
-                                const color = d === 'Buy' ? '#15803d' : d === 'Sell' ? '#b91c1c' : '#111111'
+                                const color = d === 'Buy' ? '#15803d' : d === 'Sell' ? '#b91c1c' : 'var(--ta-accent)'
                                 return (
-                                  <Chip key={d} color={color} active={isAll ? direction.length === 0 : direction.includes(d)} onClick={() => (isAll ? setDirection([]) : toggleDirection(d))}>
+                                  <Chip compact key={d} color={color} active={isAll ? direction.length === 0 : direction.includes(d)} onClick={() => (isAll ? setDirection([]) : toggleDirection(d))}>
                                     {d === 'Buy' && <TrendingUp size={10} />}
                                     {d === 'Sell' && <TrendingDown size={10} />}
                                     {d}
@@ -447,6 +448,11 @@ export default function TradeShareModal({ open, onClose }) {
                               })}
                             </div>
                           </div>
+
+                          <label className="flex flex-col gap-1">
+                            <span className={fieldLabelCls} style={{ color: 'var(--ta-slate)' }}><Target size={9} />Setup type</span>
+                            <AnimatedMultiSelect values={setupType} onToggle={toggleArr(setSetupType)} inputCls={inputCls} placeholder={setupOptions.length === 0 ? 'No setup types yet' : 'All setup types'} disabled={setupOptions.length === 0} floating={false} options={setupOptions.map((n) => ({ value: n, label: n }))} />
+                          </label>
 
                           <div className="grid grid-cols-2 gap-2.5">
                             <label className="flex flex-col gap-1">
@@ -472,6 +478,7 @@ export default function TradeShareModal({ open, onClose }) {
                                   setTimeframe([])
                                   setDirection([])
                                   setStatus([])
+                                  setSetupType([])
                                   setValidationRuleId([])
                                 }}
                                 className="flex items-center gap-1 self-start text-[10.5px] font-medium underline-offset-2 hover:underline"
@@ -489,10 +496,10 @@ export default function TradeShareModal({ open, onClose }) {
                 </motion.div>
 
                 {/* Match meter */}
-                <motion.div variants={rise} className="flex flex-col gap-1.5 rounded-xl border px-3 py-2.5" style={{ borderColor: empty ? '#b91c1c' : 'var(--ta-slate)', backgroundColor: 'color-mix(in srgb, var(--ta-bg) 45%, transparent)' }}>
+                <motion.div variants={rise} className="flex flex-col gap-1.5 rounded-xl border px-2.5 py-2" style={{ borderColor: empty ? '#b91c1c' : 'var(--ta-slate)', backgroundColor: 'color-mix(in srgb, var(--ta-bg) 45%, transparent)' }}>
                   <div className="flex items-center justify-between text-[11px]" style={{ color: 'var(--ta-ink)' }}>
                     <span>
-                      <b className="text-[14px]" style={{ color: empty ? '#b91c1c' : '#111' }}>
+                      <b className="text-[14px]" style={{ color: empty ? '#b91c1c' : 'var(--ta-accent)' }}>
                         <AnimatedNumber value={filteredTrades.length} />
                       </b>{' '}
                       of {trades.length} trade{trades.length === 1 ? '' : 's'} will be shared
@@ -502,13 +509,13 @@ export default function TradeShareModal({ open, onClose }) {
                       <AnimatedNumber value={pct} />%
                     </span>
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: 'rgba(17,17,17,0.12)' }}>
+                  <div className="h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: 'color-mix(in srgb, var(--ta-accent) 15%, transparent)' }}>
                     <motion.div
                       className="h-full rounded-full"
                       initial={false}
                       animate={{ width: `${pct}%` }}
                       transition={{ type: 'spring', stiffness: 160, damping: 22 }}
-                      style={{ background: empty ? '#b91c1c' : 'linear-gradient(90deg, #111, #4a4337)' }}
+                      style={{ background: empty ? '#b91c1c' : 'linear-gradient(90deg, var(--ta-accent), color-mix(in srgb, var(--ta-accent) 55%, #fff))' }}
                     />
                   </div>
                   <AnimatePresence>
@@ -527,9 +534,9 @@ export default function TradeShareModal({ open, onClose }) {
                 </motion.div>
 
                 {/* Validation visibility */}
-                <motion.div variants={rise} className="flex flex-col gap-1.5 rounded-xl border p-3" style={{ borderColor: hideValidation ? 'var(--ta-slate)' : '#111' }}>
+                <motion.div variants={rise} className="flex flex-col gap-1 rounded-xl border p-2.5" style={{ borderColor: hideValidation ? 'var(--ta-slate)' : 'var(--ta-accent)' }}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: 'var(--ta-ink)' }}>
+                    <span className="flex items-center gap-1.5 text-[10.5px] font-semibold" style={{ color: 'var(--ta-ink)' }}>
                       <AnimatePresence mode="wait" initial={false}>
                         <motion.span key={hideValidation ? 'off' : 'on'} initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={SPRING} className="flex">
                           {hideValidation ? <EyeOff size={13} style={{ color: 'var(--ta-slate)' }} /> : <Eye size={13} />}
@@ -545,13 +552,13 @@ export default function TradeShareModal({ open, onClose }) {
                       aria-checked={!hideValidation}
                       title={hideValidation ? 'Hidden from viewers — tap to show' : 'Visible to viewers — tap to hide'}
                       className="relative flex h-5 w-9 shrink-0 items-center rounded-full p-0.5"
-                      animate={{ backgroundColor: hideValidation ? '#b8ad8d' : '#111111' }}
+                      animate={{ backgroundColor: hideValidation ? 'color-mix(in srgb, var(--ta-slate) 60%, transparent)' : 'var(--ta-accent)' }}
                       transition={{ duration: 0.2 }}
                     >
-                      <motion.span layout transition={{ type: 'spring', stiffness: 500, damping: 30 }} className="h-4 w-4 rounded-full shadow" style={{ backgroundColor: '#fbf5e4', marginLeft: hideValidation ? 0 : 'auto' }} />
+                      <motion.span layout transition={{ type: 'spring', stiffness: 500, damping: 30 }} className="h-4 w-4 rounded-full shadow" style={{ backgroundColor: '#fffcf2', marginLeft: hideValidation ? 0 : 'auto' }} />
                     </motion.button>
                   </div>
-                  <p className="text-[9.5px] leading-snug" style={{ color: 'var(--ta-slate)' }}>
+                  <p className="text-[9px] leading-snug" style={{ color: 'var(--ta-slate)' }}>
                     {hideValidation
                       ? 'Hidden — viewers won\u2019t see validation rule badges or the checklist score on any card.'
                       : 'Visible — viewers will see validation rule badges and the checklist score on each card.'}
@@ -559,9 +566,9 @@ export default function TradeShareModal({ open, onClose }) {
                 </motion.div>
 
                 {/* Chart username blur */}
-                <motion.div variants={rise} className="flex flex-col gap-1.5 rounded-xl border p-3" style={{ borderColor: blurName ? '#111' : 'var(--ta-slate)' }}>
+                <motion.div variants={rise} className="flex flex-col gap-1 rounded-xl border p-2.5" style={{ borderColor: blurName ? 'var(--ta-accent)' : 'var(--ta-slate)' }}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: 'var(--ta-ink)' }}>
+                    <span className="flex items-center gap-1.5 text-[10.5px] font-semibold" style={{ color: 'var(--ta-ink)' }}>
                       <AnimatePresence mode="wait" initial={false}>
                         <motion.span key={blurName ? 'on' : 'off'} initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={SPRING} className="flex">
                           {blurName ? <EyeOff size={13} /> : <Eye size={13} style={{ color: 'var(--ta-slate)' }} />}
@@ -577,13 +584,13 @@ export default function TradeShareModal({ open, onClose }) {
                       aria-checked={blurName}
                       title={blurName ? 'Username is blurred — tap to show it' : 'Username is shown — tap to blur it'}
                       className="relative flex h-5 w-9 shrink-0 items-center rounded-full p-0.5"
-                      animate={{ backgroundColor: blurName ? '#111111' : '#b8ad8d' }}
+                      animate={{ backgroundColor: blurName ? 'var(--ta-accent)' : 'color-mix(in srgb, var(--ta-slate) 60%, transparent)' }}
                       transition={{ duration: 0.2 }}
                     >
-                      <motion.span layout transition={{ type: 'spring', stiffness: 500, damping: 30 }} className="h-4 w-4 rounded-full shadow" style={{ backgroundColor: '#fbf5e4', marginLeft: blurName ? 'auto' : 0 }} />
+                      <motion.span layout transition={{ type: 'spring', stiffness: 500, damping: 30 }} className="h-4 w-4 rounded-full shadow" style={{ backgroundColor: '#fffcf2', marginLeft: blurName ? 'auto' : 0 }} />
                     </motion.button>
                   </div>
-                  <p className="text-[9.5px] leading-snug" style={{ color: 'var(--ta-slate)' }}>
+                  <p className="text-[9px] leading-snug" style={{ color: 'var(--ta-slate)' }}>
                     {blurName
                       ? 'Blurred — the TradingView username in the top-left of chart screenshots is hidden for viewers, even when they zoom.'
                       : 'Shown — viewers will see the chart screenshots exactly as uploaded, including the TradingView username.'}
@@ -597,7 +604,7 @@ export default function TradeShareModal({ open, onClose }) {
                     value={expiryValue}
                     onChange={setExpiryValue}
                     options={LIVE_EXPIRY_OPTIONS}
-                    inputCls="w-full rounded-lg border bg-[var(--ta-surface)] px-2 py-2 text-[11px] outline-none transition-colors focus:ring-1"
+                    inputCls="w-full rounded-lg border bg-[var(--ta-surface)] px-2 py-1.5 text-[10.5px] outline-none transition-colors focus:ring-1"
                   />
                 </motion.div>
 
@@ -619,7 +626,7 @@ export default function TradeShareModal({ open, onClose }) {
                         }}
                         ripple="rgba(128,128,128,0.25)"
                         className="rounded-xl border py-2 text-[11.5px] font-semibold"
-                        style={{ borderColor: '#111', color: 'var(--ta-ink)' }}
+                        style={{ borderColor: 'var(--ta-accent)', color: 'var(--ta-ink)' }}
                       >
                         Log in / sign up
                       </Tap>
@@ -630,14 +637,14 @@ export default function TradeShareModal({ open, onClose }) {
                       disabled={busy || empty}
                       hover={1.03}
                       title={empty ? 'No trades match this selection' : undefined}
-                      className="rounded-xl py-2.5 text-[12px] font-bold disabled:cursor-not-allowed disabled:opacity-50"
-                      style={{ background: 'linear-gradient(135deg, #0b0b0b, #34302a)', color: '#f6ecd0', boxShadow: empty ? 'none' : '0 8px 22px rgba(0,0,0,0.4), 0 0 0 1px rgba(246,236,208,0.12) inset' }}
+                      className="rounded-xl py-2 text-[11.5px] font-bold disabled:cursor-not-allowed disabled:opacity-50"
+                      style={{ background: 'linear-gradient(135deg, var(--ta-accent), color-mix(in srgb, var(--ta-accent) 72%, #000))', color: '#fffcf2', boxShadow: empty ? 'none' : '0 8px 22px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.12) inset' }}
                     >
                       {!empty && !busy && (
                         <motion.span
                           aria-hidden
                           className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 skew-x-[-20deg]"
-                          style={{ background: 'linear-gradient(90deg, transparent, rgba(246,236,208,0.3), transparent)' }}
+                          style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent)' }}
                           animate={{ x: ['0%', '480%'] }}
                           transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 2.2, ease: 'easeInOut' }}
                         />
@@ -661,7 +668,7 @@ export default function TradeShareModal({ open, onClose }) {
                   onClick={handleSyncNow}
                   disabled={syncing}
                   className="shrink-0 rounded px-2.5 py-1 text-[10px] font-semibold disabled:opacity-50"
-                  style={{ backgroundColor: '#111', color: '#f6ecd0' }}
+                  style={{ backgroundColor: 'var(--ta-accent)', color: '#fffcf2' }}
                 >
                   {syncing ? 'Syncing…' : 'Sync now'}
                 </motion.button>
@@ -710,7 +717,7 @@ export default function TradeShareModal({ open, onClose }) {
                             className="flex flex-1 items-center justify-center gap-1 overflow-hidden rounded py-1 text-[10px] font-medium transition-colors"
                             style={
                               copiedId === link.id
-                                ? { backgroundColor: '#111', color: '#f6ecd0' }
+                                ? { backgroundColor: 'var(--ta-accent)', color: '#fffcf2' }
                                 : { backgroundColor: 'var(--ta-bg)', color: 'var(--ta-ink)' }
                             }
                           >

@@ -2027,14 +2027,56 @@ body {
   }
 }
 .st-tile-label {
+  /* Theme text colour: black on light themes, white on dark ones (--ta-ink).
+     The field's own colour survives as a small dot + a sweep on hover. */
+  position: relative;
+  color: var(--ta-ink);
   transition: letter-spacing 0.2s var(--ease-out), opacity 0.2s ease;
-  opacity: 0.85;
+  opacity: 0.9;
+}
+.st-tile-label::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 3px;
+  border-radius: 999px;
+  vertical-align: 0.5px;
+  background: var(--tc);
+  transform: scale(0.8);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.28s ease;
 }
 .st-tile:hover .st-tile-label,
 .st-tile:focus-within .st-tile-label,
 .st-tile.is-filled .st-tile-label {
   opacity: 1;
   letter-spacing: 0.06em;
+}
+.st-tile:hover .st-tile-label::before,
+.st-tile:focus-within .st-tile-label::before { transform: scale(1.25); }
+.st-tile.is-filled .st-tile-label::before {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tc) 25%, transparent), 0 0 6px var(--tc);
+  animation: stTileDot 2.6s ease-in-out infinite;
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  @media (hover: hover) and (pointer: fine) {
+    .st-tile:hover .st-tile-label,
+    .st-tile:focus-within .st-tile-label {
+      background-image: linear-gradient(100deg, var(--ta-ink) 38%, var(--tc) 50%, var(--ta-ink) 62%);
+      background-size: 280% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: stTileSweep 0.9s ease-out 1 both;
+    }
+  }
+}
+@keyframes stTileSweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes stTileDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .st-tile-label::before { animation: none !important; }
+  .st-tile:hover .st-tile-label, .st-tile:focus-within .st-tile-label { animation: none !important; background-image: none; -webkit-text-fill-color: currentColor; }
 }
 @media (prefers-reduced-motion: reduce) {
   .st-card,
