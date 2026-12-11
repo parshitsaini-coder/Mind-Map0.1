@@ -15,7 +15,9 @@
     <title>mindmap-app</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="boot" style="position:fixed;inset:0;background:#06080c;display:flex;align-items:center;justify-content:center"><i style="width:10px;height:10px;border-radius:50%;background:#f6c453;box-shadow:0 0 22px #f6c453;animation:bootp 1s ease-in-out infinite alternate"></i></div></div>
+    <style>@keyframes bootp{from{transform:scale(.6);opacity:.4}to{transform:scale(1.3);opacity:1}}</style>
+    <script>if(!/[?&]strategyShare=/.test(location.search)){var b=document.getElementById('boot');if(b)b.remove()}</script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -19,7 +19,6 @@ import {
   ExternalLink,
   Star,
   Check,
-  Loader2,
 } from 'lucide-react'
 import { fetchStrategyShare, registerStrategyShareView } from '../../lib/strategyShare'
 import { tradeThemeCssVars, tradeHeaderCssVars, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
@@ -39,6 +38,7 @@ import ShareMonthsCalendar from './ShareMonthsCalendar'
 import { Card, Grid, Stat, HBar, SectionHeader, fmtPct, CountUp } from '../trade-analysis/analysis/primitives'
 import { useUiStore } from '../../store/uiStore'
 import ImageLightbox from '../common/ImageLightbox'
+import ShareLoader from './ShareLoader'
 import { useScrollingFlag } from '../../hooks/useScrollingFlag'
 import { usePerfGovernor } from '../../hooks/usePerfGovernor'
 
@@ -77,14 +77,14 @@ function ReadOnlyCell({ field, value }) {
   const dash = <span style={{ color: 'var(--ta-slate)', opacity: 0.5 }}>—</span>
   const empty = value == null || value === '' || (Array.isArray(value) && value.length === 0)
   const tag = (label, color) => (
-    <span className="rounded-[3px] px-1.5 py-[1px] text-[8.5px] font-bold" style={{ backgroundColor: color, color: '#fffcf2' }}>
+    <span className="ssv-tag rounded-[3px] px-1.5 py-[1px] text-[8.5px] font-bold" style={{ backgroundColor: color, color: '#fffcf2', '--tg': color }}>
       {label}
     </span>
   )
   switch (field.type) {
     case 'image':
       return value ? (
-        <button type="button" onClick={() => useUiStore.getState().openImageLightbox(value)} className="h-6 w-9 overflow-hidden rounded-[3px] border" style={{ borderColor: 'var(--tad-border)' }}>
+        <button type="button" onClick={() => useUiStore.getState().openImageLightbox(value)} className="ssv-thumb h-6 w-9 overflow-hidden rounded-[3px] border" style={{ borderColor: 'var(--tad-border)' }}>
           <img src={value} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />
         </button>
       ) : (
@@ -108,7 +108,7 @@ function ReadOnlyCell({ field, value }) {
       return (
         <span className="flex flex-wrap justify-center gap-0.5">
           {opts.map((o) => (
-            <span key={o.id} className="rounded-[4px] px-1.5 py-[1px] text-[9px] font-semibold" style={{ backgroundColor: `${o.color}26`, color: o.color, ...optionTextStyle(o) }}>
+            <span key={o.id} className="ssv-chip rounded-[4px] px-1.5 py-[1px] text-[9px] font-semibold" style={{ backgroundColor: `${o.color}26`, color: o.color, ...optionTextStyle(o) }}>
               {o.label}
             </span>
           ))}
@@ -327,8 +327,19 @@ function WinRateChip({ pct, wins, losses, label }) {
 // One read-only row. Memoised and animated with CSS only (first 12 rows), so
 // a month of rows costs no JS animation and re-renders only when its data does.
 const ShareRow = memo(function ShareRow({ i, day, wd, n, row, fields }) {
+  // Win / loss accent on the date cell (SL = loss, Target = win).
+  let res
+  for (const f of fields) {
+    const v = row?.[f.id]
+    if (f.type === 'sltarget') {
+      const k = typeof v === 'string' ? v : v?.sl ? 'sl' : v?.target ? 'target' : null
+      if (k) res = k === 'target' ? 'win' : 'loss'
+    } else if (f.type === 'outcome' && !res) {
+      res = v === 'win' ? 'win' : v === 'loss' ? 'loss' : undefined
+    }
+  }
   return (
-    <tr className="ssv-row-in" style={{ '--i': i }}>
+    <tr className="ssv-row-in ssv-reveal" style={{ '--i': i }} data-res={res}>
       <td className="ssv-date px-2 py-1">
         <span className="flex items-center gap-1">
           <b className="w-4 text-right text-[11px]">{day}</b>
@@ -386,6 +397,13 @@ export default function StrategyShareView({ shareId }) {
   const [filterOpen, setFilterOpen] = useState(false)
   // Freeze hover / transitions / looping animations while scrolling.
   useScrollingFlag(true)
+  // Keep the intro on screen long enough for its animation to read as a
+  // deliberate moment, not a flash, even when the data arrives instantly.
+  const [minDone, setMinDone] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setMinDone(true), 1100)
+    return () => clearTimeout(t)
+  }, [])
   usePerfGovernor(true)
 
   const load = async (initial) => {
@@ -482,16 +500,22 @@ export default function StrategyShareView({ shareId }) {
   })()
 
   if (state.status === 'loading') {
+    // Same element positions as the ready return below, so the loader is the
+    // SAME instance when the data lands and can play its exit animation.
     return (
-      <div className="flex h-dvh w-full items-center justify-center bg-[#ecebe4]">
-        <Loader2 className="animate-spin text-[#242423]/50" />
-      </div>
+      <>
+        {null}
+        <AnimatePresence>
+          <ShareLoader key="share-loader" ready={false} />
+        </AnimatePresence>
+      </>
     )
   }
   if (state.status === 'error') return <ErrorScreen kind={state.error} onRetry={() => { setState({ status: 'loading' }); load(true) }} />
   const accent = 'var(--ta-accent)'
 
   return (
+    <>
     <MotionConfig reducedMotion="user">
       <div
         data-ta-theme={theme}
@@ -648,14 +672,15 @@ export default function StrategyShareView({ shareId }) {
                 </AnimatePresence>
 
                 <div className="ssv-scroller ta-scroll min-h-0 flex-1 rounded-xl border" style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'var(--ta-surface)' }}>
+                  <div className="ssv-progress" aria-hidden="true"><i /></div>
                   <table className="ssv-table">
                     <thead>
                       <tr>
                         <th className="ssv-date w-[84px] px-2 py-1.5 text-left text-[9px] font-bold uppercase tracking-wide">
                           Date
                         </th>
-                        {strategy.fields.map((f) => (
-                          <th key={f.id} className="px-2 py-1.5 text-center text-[9px] font-bold uppercase tracking-wide" style={{ minWidth: Math.max(60, Math.min(defaultFieldWidth(f.type), 220)) }}>
+                        {strategy.fields.map((f, fi) => (
+                          <th key={f.id} className="ssv-th px-2 py-1.5 text-center text-[9px] font-bold uppercase tracking-wide" style={{ minWidth: Math.max(60, Math.min(defaultFieldWidth(f.type), 220)), '--i': fi }}>
                             {f.label}
                           </th>
                         ))}
@@ -706,5 +731,7 @@ export default function StrategyShareView({ shareId }) {
         <ImageLightbox blurCorner={state.row?.payload?.blurChartName !== false} unmasked={state.row?.payload?.blurChartName === false} />
       </div>
     </MotionConfig>
+    <AnimatePresence>{minDone ? null : <ShareLoader key="share-loader" ready />}</AnimatePresence>
+    </>
   )
 }
