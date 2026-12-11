@@ -41,11 +41,12 @@ export default function SlTargetCell({ value, onChange, label }) {
 
   return (
     <div ref={rootRef} className="relative flex h-full w-full items-center justify-center">
-      <button
+      <motion.button
         type="button"
+        whileTap={{ scale: 0.94 }}
         onClick={() => setOpen((o) => !o)}
         title={label}
-        className="st-press flex h-full w-full items-center justify-center px-0.5"
+        className="flex h-full w-full items-center justify-center px-0.5"
         style={{ opacity: cur || legacyText ? 1 : 0.55 }}
       >
         {cur ? (
@@ -65,7 +66,7 @@ export default function SlTargetCell({ value, onChange, label }) {
             —
           </span>
         )}
-      </button>
+      </motion.button>
 
       <AnimatePresence>
         {open && (

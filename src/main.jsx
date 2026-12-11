@@ -1,27 +1,13 @@
-import { StrictMode, Suspense, lazy } from 'react'
+import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import './perf-mobile.css'
+import App from './App.jsx'
+import SharedMapView from './components/viewer/SharedMapView.jsx'
+import LiveMapView from './components/viewer/LiveMapView.jsx'
+import TradeShareView from './components/viewer/TradeShareView.jsx'
+import StrategyShareView from './components/viewer/StrategyShareView.jsx'
 import { decodeMapFromParam } from './utils/exportShareLink.js'
-
-// Each entry point is its own chunk. A shared link used to download the WHOLE
-// app (editor, terminal, whiteboard … ~2.5 MB) just to show one read-only
-// page; now a visitor only fetches the viewer they actually open.
-const App = lazy(() => import('./App.jsx'))
-const SharedMapView = lazy(() => import('./components/viewer/SharedMapView.jsx'))
-const LiveMapView = lazy(() => import('./components/viewer/LiveMapView.jsx'))
-const TradeShareView = lazy(() => import('./components/viewer/TradeShareView.jsx'))
-const StrategyShareView = lazy(() => import('./components/viewer/StrategyShareView.jsx'))
-const InstallPrompt = lazy(() => import('./components/common/InstallPrompt.jsx'))
-
-// Plain CSS spinner — no JS animation library needed before the chunk lands.
-function Boot() {
-  return (
-    <div style={{ display: 'flex', height: '100dvh', width: '100%', alignItems: 'center', justifyContent: 'center', background: '#ecebe4' }}>
-      <div className="boot-spin" />
-    </div>
-  )
-}
+import InstallPrompt from './components/common/InstallPrompt.jsx'
 
 // Section — shared-link routing. A URL like `...?map=<encoded>` (one-time,
 // produced by the Share modal's "One-time" tab), `...?live=<id>` (produced
@@ -84,9 +70,7 @@ function Root() {
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <Suspense fallback={<Boot />}>
-      <Root />
-    </Suspense>
+    <Root />
   </StrictMode>,
 )
 

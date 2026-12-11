@@ -2751,15 +2751,10 @@ body {
 
 [data-scrolling="1"] .st-scroller,
 [data-scrolling="1"] .st-cards-scroll { pointer-events: none; }
-[data-scrolling="1"] .st-scroller *,
-[data-scrolling="1"] .st-scroller *::before,
-[data-scrolling="1"] .st-scroller *::after,
-[data-scrolling="1"] .st-cards-scroll *,
-[data-scrolling="1"] .st-cards-scroll *::before,
-[data-scrolling="1"] .st-cards-scroll *::after {
-  transition: none !important;
-  animation-play-state: paused !important;
-}
+/* (the old `.st-scroller *` freeze rule was removed: a universal selector makes
+   the browser re-match styles for EVERY cell when the flag flips, which is
+   itself a dropped frame at 120 Hz. pointer-events:none above already stops
+   hover, and the targeted rules in the 120 Hz pass below cover the rest.) */
 
 @media (hover: none), (max-width: 1024px) {
   .st-row-in,
@@ -2794,3 +2789,162 @@ body {
 .ta-lg .ilb-root .border.shadow-lg {
   background-color: rgba(0, 0, 0, 0.6) !important;
 }
+
+
+/* ═════════════════════════════════════════════════════════════════════════
+   120 Hz SCROLL PASS — Strategy Tester table + shared-link view
+   Rules of the road:
+   1. Scrolling must stay on the compositor: no main-thread work per frame.
+   2. Nothing repaints while a finger / wheel moves the content.
+   3. Phones (hover:none) get the lean look; mouse + big screen keep it.
+   ═════════════════════════════════════════════════════════════════════════ */
+
+/* One scroller per table, own compositor layer, no scroll-chaining, no
+   scroll anchoring jumps, pan on both axes handled by the browser. */
+.st-scroller,
+.ssv-scroller {
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scroll-behavior: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  scrollbar-gutter: auto;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+.ssv-scroller { contain: layout paint; }
+
+/* Sticky header / date column: opaque, own layer, no transition while moving. */
+.st-th-corner, .st-th-group, .st-th-field, .st-td-date,
+.ssv-table thead th, .ssv-table .ssv-date {
+  backface-visibility: hidden;
+}
+[data-scrolling="1"] .st-th-corner,
+[data-scrolling="1"] .st-th-group,
+[data-scrolling="1"] .st-th-field,
+[data-scrolling="1"] .st-td-date,
+[data-scrolling="1"] .st-table td,
+[data-scrolling="1"] .ssv-table th,
+[data-scrolling="1"] .ssv-table td { transition: none !important; }
+[data-scrolling="1"] .st-table tbody tr.st-today .st-td-date::after,
+[data-scrolling="1"] .ssv-glow,
+[data-scrolling="1"] .ssv-pulse,
+[data-scrolling="1"] .ssv-ping { animation-play-state: paused !important; }
+
+/* The table body: rows are cheap boxes, the browser can skip nothing, so keep
+   each row's paint isolated from its neighbours. */
+.st-table tbody tr,
+.ssv-table tbody tr { contain: layout style; }
+
+/* Phones / tablets: no looping animations, no hover restyle, no blur. */
+@media (hover: none), (max-width: 1024px) {
+  .st-table tbody tr.st-today .st-td-date::after { animation: none; opacity: 0.1; }
+  .ssv-glow, .ssv-pulse, .ssv-ping { animation: none !important; }
+  .ssv-glow { opacity: 0 !important; }
+  .st-scroller .ta-sticky-nav,
+  .ssv-scroller .ta-sticky-nav { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .st-th-field, .st-th-corner, .st-td-date { transition: none; }
+}
+
+/* ── Shared-link view (read-only table) ─────────────────────────────────── */
+.ssv-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.ssv-table th, .ssv-table td { border-bottom: 1px solid color-mix(in srgb, var(--ta-slate) 30%, transparent); }
+.ssv-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background-color: var(--ta-bg);
+  box-shadow: 0 1px 0 0 color-mix(in srgb, var(--ta-slate) 40%, transparent);
+}
+.ssv-table .ssv-date {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background-color: var(--ta-surface);
+  box-shadow: 1px 0 0 0 color-mix(in srgb, var(--ta-slate) 28%, transparent);
+}
+.ssv-table thead th.ssv-date { z-index: 6; background-color: var(--ta-bg); }
+@media (hover: hover) and (pointer: fine) {
+  .ssv-table tbody tr:hover td { background-color: color-mix(in srgb, var(--ta-accent) 7%, transparent); }
+  .ssv-table tbody tr:hover td.ssv-date { background-color: color-mix(in srgb, var(--ta-accent) 12%, var(--ta-surface) 88%); }
+}
+
+/* Row entrance: CSS only, first 12 rows, no JS animation per row. */
+@keyframes ssv-row-in { from { opacity: 0; transform: translateY(4px); } }
+.ssv-row-in {
+  animation: ssv-row-in 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) backwards;
+  animation-delay: calc(min(var(--i, 0), 12) * 14ms);
+}
+@media (hover: none), (max-width: 1024px), (prefers-reduced-motion: reduce) {
+  .ssv-row-in { animation: none; }
+}
+
+/* Header ornaments as compositor-only animations (opacity / transform), so
+   they never force a main-thread paint on every frame while you scroll. */
+@keyframes ssv-glow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.ssv-glow { box-shadow: 0 0 14px 2px rgba(255, 255, 255, 0.22); opacity: 0; animation: ssv-glow 2.6s ease-in-out infinite; will-change: opacity; }
+@keyframes ssv-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.35); } }
+.ssv-pulse { animation: ssv-pulse 2.4s ease-in-out infinite; will-change: transform; }
+@keyframes ssv-ping { from { transform: scale(1); opacity: 0.6; } to { transform: scale(2.6); opacity: 0; } }
+.ssv-ping { animation: ssv-ping 1.6s ease-out infinite; will-change: transform, opacity; }
+@media (prefers-reduced-motion: reduce) {
+  .ssv-glow, .ssv-pulse, .ssv-ping { animation: none; }
+}
+
+/* Big screens: let the OS / browser pick the refresh rate; nothing here caps it.
+   Fine pointers get a slightly thicker, easier to grab scrollbar. */
+@media (hover: hover) and (pointer: fine) {
+  .st-scroller::-webkit-scrollbar, .ssv-scroller::-webkit-scrollbar { width: 9px; height: 9px; }
+}
+
+/* ═════════════════════════════════════════════════════════════════════════
+   LITE MODE — switched on by usePerfGovernor when a device drops frames
+   (or forced with ?lite=1). Keeps layout and colours, removes paint cost:
+   no gradients behind the grid, no shadows, no blur, no animation, no
+   transitions, no hover restyle. Scrolling then only moves flat layers.
+   ═════════════════════════════════════════════════════════════════════════ */
+[data-perf="lite"].ta-lg-bg,
+[data-perf="lite"].ta-liquid-bg,
+[data-perf="lite"].ta-clay-bg { background-image: none !important; }
+
+[data-perf="lite"] .st-scroller *,
+[data-perf="lite"] .st-scroller *::before,
+[data-perf="lite"] .st-scroller *::after,
+[data-perf="lite"] .ssv-scroller *,
+[data-perf="lite"] .ssv-scroller *::before,
+[data-perf="lite"] .ssv-scroller *::after,
+[data-perf="lite"] .st-cards-scroll *,
+[data-perf="lite"] .st-cards-scroll *::before,
+[data-perf="lite"] .st-cards-scroll *::after {
+  animation: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  will-change: auto !important;
+}
+[data-perf="lite"] .st-scroller .st-today-bg,
+[data-perf="lite"] .st-table tbody tr.st-today .st-td-date::after { display: none; }
+/* keep a hairline where the sticky shadows used to be */
+[data-perf="lite"] .st-th-field,
+[data-perf="lite"] .st-th-corner { border-bottom: 1px solid var(--tad-border-strong, var(--tad-border)); }
+[data-perf="lite"] .st-td-date,
+[data-perf="lite"] .ssv-date { border-right: 1px solid var(--tad-border-strong, var(--tad-border)); }
+[data-perf="lite"] .st-table tbody tr:hover td,
+[data-perf="lite"] .ssv-table tbody tr:hover td { background-color: inherit; }
+[data-perf="lite"] .st-scroller,
+[data-perf="lite"] .ssv-scroller { transform: none; }
+/* header ornaments outside the scroller */
+[data-perf="lite"] .ssv-glow,
+[data-perf="lite"] .ssv-pulse,
+[data-perf="lite"] .ssv-ping,
+[data-perf="lite"] .ta-btn-primary { animation: none !important; }

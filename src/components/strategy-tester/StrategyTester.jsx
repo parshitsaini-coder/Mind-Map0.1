@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, LayoutGrid, LineChart, List, Pane
 import { useEffect, useState } from 'react'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 import { useScrollingFlag } from '../../hooks/useScrollingFlag'
+import { usePerfGovernor } from '../../hooks/usePerfGovernor'
 import { tradeThemeCssVars, tradeHeaderCssVars, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
 import { MONTH_NAMES } from '../../utils/strategyTesterFields'
 import StrategyTesterThemePicker from './StrategyTesterThemePicker'
@@ -171,6 +172,7 @@ export default function StrategyTester() {
   // Freezes hover/transitions/looping animations while a finger or wheel is
   // scrolling (same flag Trade Analysis uses; the root carries data-ta-theme).
   useScrollingFlag(isOpen)
+  usePerfGovernor(isOpen)
   const theme = useStrategyTesterStore((s) => s.theme)
   const activeView = useStrategyTesterStore((s) => s.activeView)
   const entriesView = useStrategyTesterStore((s) => s.entriesView) || 'list'

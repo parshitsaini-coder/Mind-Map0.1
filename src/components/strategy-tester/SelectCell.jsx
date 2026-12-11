@@ -121,9 +121,10 @@ export default function SelectCell({ strategyId, field, value, onChange }) {
 
   return (
     <div className="relative flex h-full w-full items-center justify-center">
-      <button
+      <motion.button
         ref={btnRef}
         type="button"
+        whileTap={{ scale: 0.96 }}
         onClick={() => setOpen((o) => !o)}
         onContextMenu={(e) => {
           e.preventDefault()
@@ -131,7 +132,7 @@ export default function SelectCell({ strategyId, field, value, onChange }) {
           setMenuAt({ x: e.clientX, y: e.clientY })
         }}
         title={`${field.label} — right-click to manage options`}
-        className="st-press flex h-full w-full items-center justify-center gap-0.5 px-1"
+        className="flex h-full w-full items-center justify-center gap-0.5 px-1"
       >
         {selectedOpts.length > 0 ? (
           multi ? (
@@ -148,7 +149,7 @@ export default function SelectCell({ strategyId, field, value, onChange }) {
             —<ChevronDown size={9} className="st-chev" data-open={open ? '1' : '0'} />
           </span>
         )}
-      </button>
+      </motion.button>
 
       <AnimatePresence>
         {menuAt && (
