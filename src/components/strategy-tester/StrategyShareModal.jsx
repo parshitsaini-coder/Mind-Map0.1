@@ -91,7 +91,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
   }, [open, onClose])
 
   const copy = async (id) => {
-    const ok = await copyText(strategyShareUrl(id))
+    const ok = await copyText(strategyShareUrl(id, strategy?.name))
     if (ok) {
       setCopiedId(id)
       setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1600)
@@ -119,7 +119,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
     setJustCreated(res.id)
     notify()
     await reload()
-    if (await copyText(strategyShareUrl(res.id))) {
+    if (await copyText(strategyShareUrl(res.id, strategy?.name))) {
       setCopiedId(res.id)
       setTimeout(() => setCopiedId((c) => (c === res.id ? null : c)), 1600)
       useUiStore.getState().showToast('Link created & copied')
@@ -176,7 +176,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
   }
 
   const send = async (id) => {
-    const url = strategyShareUrl(id)
+    const url = strategyShareUrl(id, strategy?.name)
     if (navigator.share) {
       try {
         await navigator.share({ title: `${strategy?.name} — strategy`, url })
@@ -405,7 +405,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
                       <div className="flex flex-col gap-2">
                         <AnimatePresence initial={false}>
                           {links.map((l) => {
-                            const url = strategyShareUrl(l.id)
+                            const url = strategyShareUrl(l.id, l.strategy_name || strategy?.name)
                             const fresh = justCreated === l.id
                             return (
                               <motion.div

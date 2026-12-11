@@ -26,7 +26,7 @@ function Root() {
   const strategyShareParam = params.get('strategyShare')
 
   if (strategyShareParam) {
-    return <StrategyShareView shareId={strategyShareParam} />
+    return <StrategyShareView shareId={strategyShareParam} nameHint={params.get('n')} />
   }
 
   if (tradeShareParam) {

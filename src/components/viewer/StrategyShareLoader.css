@@ -99,7 +99,7 @@
 @keyframes zl-coin {
   0%, 100% { transform: translateY(0) scaleX(1); }
   25% { transform: translateY(-8px) scaleX(.12); }
-  50% { transform: translateY(-12px) scaleX(-1); }
+  50% { transform: translateY(-12px) scaleX(1); }
   75% { transform: translateY(-6px) scaleX(.12); }
 }
 
@@ -116,7 +116,7 @@
   border: 3px solid var(--ink); border-radius: 999px; overflow: hidden; box-shadow: 0 4px 0 var(--ink); }
 .zl-fill { height: 100%; border-radius: 999px;
   background: repeating-linear-gradient(-45deg, #2ecc71 0 10px, #27b863 10px 20px);
-  background-size: 28px 100%; animation: zl-stripes .6s linear infinite; transition: width 120ms linear; }
+  background-size: 28px 100%; animation: zl-stripes .6s linear infinite; }
 @keyframes zl-stripes { to { background-position: 28px 0; } }
 .zl-pct { position: relative; font-weight: 900; color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums; }
 
@@ -128,3 +128,12 @@
   .zl-candle { transform: none; }
   .zl-ripple, .zl-spark, .zl-wow { opacity: 0; }
 }
+
+/* strategy name chip */
+.zl-chip { max-width: min(86vw, 520px); font-size: 15px; padding: 7px 16px; }
+.zl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zl-skel { color: transparent; border-radius: 6px; white-space: nowrap;
+  background: linear-gradient(90deg, #e6edf5 0%, #c9d6e6 50%, #e6edf5 100%); background-size: 200% 100%;
+  animation: zl-shimmer 1.1s linear infinite; }
+.zl-chip-wait .zl-dot { background: #f5b301; }
+@keyframes zl-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }

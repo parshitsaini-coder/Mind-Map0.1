@@ -13,11 +13,16 @@ function expiryToTimestamp(expiryValue) {
 }
 
 // `...?strategyShare=<id>` — the URL a visitor opens.
-export function strategyShareUrl(id) {
+// `name` is optional: it rides along as `&n=` only so the loading screen can
+// show the strategy's name instantly. It's a display hint — the viewer swaps it
+// for the real name from the database as soon as the share loads.
+export function strategyShareUrl(id, name) {
   const url = new URL(window.location.href)
   url.search = ''
   url.hash = ''
   url.searchParams.set('strategyShare', id)
+  const n = String(name || '').trim().slice(0, 60)
+  if (n) url.searchParams.set('n', n)
   return url.toString()
 }
 

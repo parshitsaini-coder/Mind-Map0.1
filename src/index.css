@@ -2856,25 +2856,104 @@ body {
   font-variant-numeric: tabular-nums;
 }
 .ssv-table th, .ssv-table td { border-bottom: 1px solid color-mix(in srgb, var(--ta-slate) 30%, transparent); }
+/* Sticky header + date column must be OPAQUE. Glass themes give --ta-bg /
+   --ta-surface alpha, so rows scrolled underneath used to show through.
+   Fix: a solid base colour (the glass theme's own --lg-base, or a light
+   fallback) with the theme tint layered on top as an image — opaque themes
+   look exactly as before, glass themes keep their tint but nothing bleeds. */
+.ssv-table { --ssv-solid: var(--lg-base, #eef0f4); }
 .ssv-table thead th {
   position: sticky;
   top: 0;
   z-index: 4;
-  background-color: var(--ta-bg);
+  background-color: var(--ssv-solid);
+  background-image:
+    linear-gradient(180deg, color-mix(in srgb, #ffffff 16%, transparent) 0%, transparent 55%),
+    linear-gradient(var(--ta-bg), var(--ta-bg));
   box-shadow: 0 1px 0 0 color-mix(in srgb, var(--ta-slate) 40%, transparent);
+  transition: box-shadow 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 .ssv-table .ssv-date {
   position: sticky;
   left: 0;
   z-index: 3;
-  background-color: var(--ta-surface);
+  background-color: var(--ssv-solid);
+  background-image: linear-gradient(var(--ta-surface), var(--ta-surface));
   box-shadow: 1px 0 0 0 color-mix(in srgb, var(--ta-slate) 28%, transparent);
 }
-.ssv-table thead th.ssv-date { z-index: 6; background-color: var(--ta-bg); }
+.ssv-table thead th.ssv-date {
+  z-index: 6;
+  background-image:
+    linear-gradient(180deg, color-mix(in srgb, #ffffff 16%, transparent) 0%, transparent 55%),
+    linear-gradient(var(--ta-bg), var(--ta-bg));
+}
 @media (hover: hover) and (pointer: fine) {
   .ssv-table tbody tr:hover td { background-color: color-mix(in srgb, var(--ta-accent) 7%, transparent); }
-  .ssv-table tbody tr:hover td.ssv-date { background-color: color-mix(in srgb, var(--ta-accent) 12%, var(--ta-surface) 88%); }
+  .ssv-table tbody tr:hover td.ssv-date {
+    background-color: var(--ssv-solid);
+    background-image:
+      linear-gradient(color-mix(in srgb, var(--ta-accent) 12%, transparent), color-mix(in srgb, var(--ta-accent) 12%, transparent)),
+      linear-gradient(var(--ta-surface), var(--ta-surface));
+  }
 }
+
+/* ── Header row: effects & motion ───────────────────────────────────────── */
+/* Lifts with a soft shadow once the table is scrolled (data-scrolled). */
+.ssv-scroller[data-scrolled] .ssv-table thead th {
+  box-shadow:
+    0 1px 0 0 color-mix(in srgb, var(--ta-slate) 45%, transparent),
+    0 5px 9px 0 color-mix(in srgb, var(--ta-ink) 16%, transparent);
+}
+.ssv-th { color: var(--ta-ink); overflow: hidden; }
+/* label: staggered rise-in on first paint, wave left → right */
+@keyframes ssv-th-in { from { opacity: 0; transform: translateY(7px); filter: blur(3px); } }
+.ssv-th-label {
+  position: relative; display: inline-block; padding-bottom: 2px;
+  animation: ssv-th-in 480ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) backwards;
+  animation-delay: calc(min(var(--i, 0), 14) * 40ms + 80ms);
+  transition: color 160ms ease, transform 160ms ease;
+}
+/* accent underline: grows from the centre on hover */
+.ssv-th-label::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px;
+  background: var(--ta-accent); transform: scaleX(0); transition: transform 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+.ssv-th.ssv-date .ssv-th-label::after { transform-origin: left; }
+@media (hover: hover) and (pointer: fine) {
+  .ssv-th:hover .ssv-th-label { color: var(--ta-accent); transform: translateY(-1px); }
+  .ssv-th:hover .ssv-th-label::after { transform: scaleX(1); }
+}
+/* accent rule along the bottom of the header: draws in once, left → right */
+@keyframes ssv-th-rule { from { transform: scaleX(0); } }
+.ssv-th::before {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none;
+  background: var(--ta-accent);
+  opacity: 0.4; transform-origin: left;
+  animation: ssv-th-rule 520ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) backwards;
+  animation-delay: calc(min(var(--i, 0), 14) * 40ms + 140ms);
+}
+/* light sweep: a soft shine travels across the columns as one wave, every ~7 s */
+@keyframes ssv-th-shine {
+  0%, 82% { transform: translateX(-120%); opacity: 0; }
+  86% { opacity: 1; }
+  100% { transform: translateX(120%); opacity: 0; }
+}
+.ssv-th::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, #ffffff 45%, transparent) 50%, transparent 70%);
+  transform: translateX(-120%); opacity: 0;
+  animation: ssv-th-shine 7s ease-in-out infinite;
+  animation-delay: calc(min(var(--i, 0), 14) * 70ms + 1.2s);
+  will-change: transform, opacity;
+}
+[data-scrolling="1"] .ssv-th::after { animation-play-state: paused !important; }
+@media (hover: none), (max-width: 1024px) { .ssv-th::after { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .ssv-th-label, .ssv-th::before { animation: none; }
+  .ssv-th::after { display: none; }
+}
+[data-perf="lite"] .ssv-table thead th { background-image: linear-gradient(var(--ta-bg), var(--ta-bg)); }
+[data-perf="lite"] .ssv-th::after { display: none; }
 
 /* Row entrance: CSS only, first 12 rows, no JS animation per row. */
 @keyframes ssv-row-in { from { opacity: 0; transform: translateY(4px); } }

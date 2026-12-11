@@ -17,6 +17,7 @@ import {
   WEEKDAY_COLORS,
 } from '../../utils/strategyTesterFields'
 import AddFieldMenu from './AddFieldMenu'
+import ConfirmDeleteDialog from './ConfirmDeleteDialog'
 import FieldCell from './FieldCell'
 import { beginColumnDrag } from './columnDrag'
 import { EASE_OUT } from './motionBits'
@@ -190,10 +191,8 @@ function StrategyName({ strategy }) {
 function StrategyGroupHeader({ strategy, isOnly, isNew }) {
   const colSpan = strategy.fields.length || 1
 
-  const handleRemove = () => {
-    if (!window.confirm(`Remove "${strategy.name}" and all its data for every month? This can't be undone.`)) return
-    useStrategyTesterStore.getState().removeStrategy(strategy.id)
-  }
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const handleRemove = () => setConfirmOpen(true)
 
   const handleHide = () => useStrategyTesterStore.getState().toggleStrategyHidden(strategy.id)
 
@@ -235,6 +234,17 @@ function StrategyGroupHeader({ strategy, isOnly, isNew }) {
           </motion.button>
         )}
       </div>
+      <ConfirmDeleteDialog
+        open={confirmOpen}
+        title="Delete this strategy?"
+        name={strategy.name}
+        message="All its data for every month will be removed. This can't be undone."
+        onNo={() => setConfirmOpen(false)}
+        onYes={() => {
+          setConfirmOpen(false)
+          useStrategyTesterStore.getState().removeStrategy(strategy.id)
+        }}
+      />
     </th>
   )
 }

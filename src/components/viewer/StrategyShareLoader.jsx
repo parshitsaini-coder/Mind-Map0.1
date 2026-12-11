@@ -10,14 +10,18 @@ import './StrategyShareLoader.css'
 const CAPTIONS = ['Loading strategy', 'Fetching trades', 'Crunching stats', 'Win rate…', 'Almost there!']
 const MIN_MS = 1400 // at least one full "impact" beat, so it never just flashes
 const EXIT_MS = 520
+const REVEAL_MS = 750 // extra beat so a name that arrived with the data is actually seen
 
-export default function StrategyShareLoader({ done = false, onGone }) {
+export default function StrategyShareLoader({ done = false, name, onGone }) {
   const [cap, setCap] = useState(0)
   const [pct, setPct] = useState(0)
   const [leaving, setLeaving] = useState(false)
   const start = useRef(0)
   const doneAt = useRef(null)
+  const firstName = useRef(name || null)
   const goneRef = useRef(onGone)
+  const nameRef = useRef(name)
+  useEffect(() => { nameRef.current = name })
   useEffect(() => { goneRef.current = onGone })
 
   // Captions: one beat every 1.8 s, in step with the impact.
@@ -33,9 +37,13 @@ export default function StrategyShareLoader({ done = false, onGone }) {
     const tick = (now) => {
       const t = (now - start.current) / 1000
       let p = 92 * (1 - Math.exp(-t / 1.4))
-      if (done && now - start.current >= MIN_MS) {
-        if (doneAt.current == null) doneAt.current = now
-        p = Math.min(100, p + ((now - doneAt.current) / 260) * 100)
+      if (done) {
+        if (doneAt.current == null) {
+          // Name only showed up with the data → give it a moment on screen.
+          const late = !!nameRef.current && nameRef.current !== firstName.current
+          doneAt.current = Math.max(now + (late ? REVEAL_MS : 0), start.current + MIN_MS)
+        }
+        if (now >= doneAt.current) p = Math.min(100, p + ((now - doneAt.current) / 260) * 100)
       }
       setPct(p)
       if (p < 100) raf = requestAnimationFrame(tick)
@@ -57,7 +65,10 @@ export default function StrategyShareLoader({ done = false, onGone }) {
       <div className="zl-cloud zl-c2" />
       <div className="zl-cloud zl-c3" />
 
-      <div className="zl-chip"><span className="zl-dot" /> XAUUSD · Strategy</div>
+      <div className={`zl-chip${name ? '' : ' zl-chip-wait'}`} key={name || '_'} title={name || undefined}>
+        <span className="zl-dot" />
+        {name ? <span className="zl-name">{name}</span> : <span className="zl-skel">Opening strategy…</span>}
+      </div>
 
       <div className="zl-stage">
         <svg className="zl-svg" viewBox="0 0 400 260" aria-hidden="true">
@@ -109,7 +120,7 @@ export default function StrategyShareLoader({ done = false, onGone }) {
         </svg>
       </div>
 
-      <div className="zl-caption" key={cap}>{CAPTIONS[cap]}</div>
+      <div className="zl-caption" key={done ? 'ready' : cap}>{done ? 'Ready!' : CAPTIONS[cap]}</div>
 
       <div className="zl-bar" aria-hidden="true">
         <div className="zl-fill" style={{ width: `${pct}%` }} />

@@ -373,9 +373,25 @@ function timeAgo(iso) {
 // `?strategyShare=<id>` — a read-only Table + Analysis for ONE strategy.
 // Rendered by main.jsx instead of <App/>, so it never touches the visitor's
 // own projects, account or local data.
-export default function StrategyShareView({ shareId }) {
+const NAME_KEY = (id) => `strategyShareName:${id}`
+const cachedName = (id) => { try { return localStorage.getItem(NAME_KEY(id)) } catch { return null } }
+
+export default function StrategyShareView({ shareId, nameHint }) {
   const [state, setState] = useState({ status: 'loading', row: null, error: null })
   const [loaderGone, setLoaderGone] = useState(false)
+  // Sticky header lifts (deeper shadow) once the table is scrolled.
+  // Only flips an attribute when the state changes — no work per scroll frame.
+  const headShadowRef = (el) => {
+    if (!el) return
+    let on = false
+    const check = () => {
+      const next = el.scrollTop > 2
+      if (next !== on) { on = next; el.toggleAttribute('data-scrolled', on) }
+    }
+    el.addEventListener('scroll', check, { passive: true })
+    check()
+    return () => el.removeEventListener('scroll', check)
+  }
   const [refreshing, setRefreshing] = useState(false)
   const [views, setViews] = useState(null)
   const counted = useRef(false)
@@ -395,6 +411,8 @@ export default function StrategyShareView({ shareId }) {
     if (res.error) setState({ status: 'error', row: null, error: res.error })
     else {
       setState({ status: 'ready', row: res.data, error: null })
+      const realName = res.data.strategy_name || res.data.payload?.strategy?.name
+      if (realName) { try { localStorage.setItem(NAME_KEY(shareId), realName) } catch { /* private mode */ } }
       setViews(res.data.view_count ?? null)
       // Count this visitor once per link — refreshes / reopens don't add views.
       if (initial && !counted.current) {
@@ -484,7 +502,11 @@ export default function StrategyShareView({ shareId }) {
 
   // Animated loader stays on top until data is in AND it has finished its exit.
   const loader = !loaderGone && (
-    <StrategyShareLoader done={state.status !== 'loading'} onGone={() => setLoaderGone(true)} />
+    <StrategyShareLoader
+      done={state.status !== 'loading'}
+      name={state.row?.strategy_name || state.row?.payload?.strategy?.name || nameHint || cachedName(shareId)}
+      onGone={() => setLoaderGone(true)}
+    />
   )
   if (state.status === 'loading') return loader
   if (state.status === 'error') {
@@ -655,16 +677,16 @@ export default function StrategyShareView({ shareId }) {
                   )}
                 </AnimatePresence>
 
-                <div className="ssv-scroller ta-scroll min-h-0 flex-1 rounded-xl border" style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'var(--ta-surface)' }}>
+                <div ref={headShadowRef} className="ssv-scroller ta-scroll min-h-0 flex-1 rounded-xl border" style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'var(--ta-surface)' }}>
                   <table className="ssv-table">
                     <thead>
                       <tr>
-                        <th className="ssv-date w-[84px] px-2 py-1.5 text-left text-[9px] font-bold uppercase tracking-wide">
-                          Date
+                        <th className="ssv-th ssv-date w-[84px] px-2 py-2 text-left text-[9px] font-bold uppercase tracking-wide" style={{ '--i': 0 }}>
+                          <span className="ssv-th-label">Date</span>
                         </th>
-                        {strategy.fields.map((f) => (
-                          <th key={f.id} className="px-2 py-1.5 text-center text-[9px] font-bold uppercase tracking-wide" style={{ minWidth: Math.max(60, Math.min(defaultFieldWidth(f.type), 220)) }}>
-                            {f.label}
+                        {strategy.fields.map((f, i) => (
+                          <th key={f.id} className="ssv-th px-2 py-2 text-center text-[9px] font-bold uppercase tracking-wide" style={{ minWidth: Math.max(60, Math.min(defaultFieldWidth(f.type), 220)), '--i': i + 1 }}>
+                            <span className="ssv-th-label">{f.label}</span>
                           </th>
                         ))}
                       </tr>
