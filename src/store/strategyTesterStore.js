@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { persist, createJSONStorage } from 'zustand/middleware'
+import { createDebouncedStorage } from '../lib/perf'
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient'
 import { SELECT_COLORS, migrateStrategies } from '../utils/strategyTesterFields'
 
@@ -407,6 +408,8 @@ export const useStrategyTesterStore = create(
     }),
     {
       name: 'mindmap-strategy-tester-storage',
+      // coalesce localStorage writes (see lib/perf.js) — no main-thread stall per tap
+      storage: createJSONStorage(() => createDebouncedStorage()),
       merge: (persisted, current) => {
         const merged = { ...current, ...(persisted || {}) }
         merged.strategies = migrateStrategies(merged.strategies)

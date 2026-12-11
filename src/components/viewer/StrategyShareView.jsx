@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import {
   Camera,
@@ -39,6 +39,7 @@ import ShareMonthsCalendar from './ShareMonthsCalendar'
 import { Card, Grid, Stat, HBar, SectionHeader, fmtPct, CountUp } from '../trade-analysis/analysis/primitives'
 import { useUiStore } from '../../store/uiStore'
 import ImageLightbox from '../common/ImageLightbox'
+import { thumbUrl } from '../../lib/perf'
 
 const EASE = [0.23, 1, 0.32, 1]
 
@@ -71,7 +72,7 @@ function ErrorScreen({ kind, onRetry }) {
 }
 
 // Read-only version of the Table cells — same look, nothing editable.
-function ReadOnlyCell({ field, value }) {
+const ReadOnlyCell = memo(function ReadOnlyCell({ field, value }) {
   const dash = <span style={{ color: 'var(--ta-slate)', opacity: 0.5 }}>—</span>
   const empty = value == null || value === '' || (Array.isArray(value) && value.length === 0)
   const tag = (label, color) => (
@@ -83,7 +84,7 @@ function ReadOnlyCell({ field, value }) {
     case 'image':
       return value ? (
         <button type="button" onClick={() => useUiStore.getState().openImageLightbox(value)} className="h-6 w-9 overflow-hidden rounded-[3px] border transition-transform hover:scale-[1.15]" style={{ borderColor: 'var(--tad-border)' }}>
-          <img src={value} alt="" className="h-full w-full object-cover" loading="lazy" />
+          <img src={thumbUrl(value, 72)} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" draggable={false} />
         </button>
       ) : (
         dash
@@ -146,7 +147,35 @@ function ReadOnlyCell({ field, value }) {
     default:
       return empty ? dash : <span className="text-[10px] font-medium">{String(value)}</span>
   }
-}
+})
+
+// One table row. Memoised: `row` keeps its identity until the owner edits that
+// day, so a refresh / filter change only re-renders the rows that changed.
+const ShareRow = memo(function ShareRow({ fields, day, wd, n, row, i }) {
+  return (
+    <tr
+      className="ssv-row-in border-t"
+      style={{ '--i': i, borderColor: 'color-mix(in srgb, var(--ta-slate) 30%, transparent)' }}
+    >
+      <td className="sticky left-0 z-10 px-2 py-1" style={{ backgroundColor: 'var(--ta-surface)' }}>
+        <span className="flex items-center gap-1">
+          <b className="w-4 text-right text-[11px]">{day}</b>
+          <span className="rounded-full px-1.5 py-[1px] text-[8px] font-bold" style={{ backgroundColor: `${WEEKDAY_COLORS[wd]}26`, color: '#000' }}>
+            {WEEKDAY_SHORT[wd].toUpperCase()}
+          </span>
+          {n > 0 && <span className="text-[8px] font-semibold" style={{ color: 'var(--ta-slate)' }}>#{n + 1}</span>}
+        </span>
+      </td>
+      {fields.map((f) => (
+        <td key={f.id} className="px-1.5 py-1 text-center">
+          <div className="flex min-h-[18px] items-center justify-center">
+            <ReadOnlyCell field={f} value={row?.[f.id]} />
+          </div>
+        </td>
+      ))}
+    </tr>
+  )
+})
 
 // A visitor counts as ONE view per link: after the first open we remember it on
 // this browser (localStorage → sessionStorage → memory), so refreshing or
@@ -194,12 +223,7 @@ function ShareStrategyTitle({ name, strategy }) {
       className="flex min-w-0 items-center gap-2"
     >
       <h1 className="st-name min-w-0" style={{ fontSize: 13, padding: '3px 10px 3px 8px' }} title={text}>
-        <motion.span
-          className="st-name-dot"
-          aria-hidden="true"
-          animate={{ scale: [1, 1.35, 1] }}
-          transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-        />
+        <span className="st-name-dot ssv-dot-pulse" aria-hidden="true" />
         <span key={text} className="st-name-text truncate" aria-label={text}>
           {Array.from(text).map((ch, i) => (
             <span key={i} className="st-name-ch" style={{ '--i': Math.min(i, 24) }} aria-hidden="true">
@@ -288,12 +312,7 @@ function WinRateChip({ pct, wins, losses, label }) {
       className="relative flex items-center gap-2 overflow-hidden rounded-full py-1 pl-1.5 pr-3"
       style={{ backgroundColor: '#0b0b0c', color: '#fff' }}
     >
-      <motion.span
-        aria-hidden
-        className="pointer-events-none absolute inset-0 rounded-full"
-        animate={{ boxShadow: ['0 0 0 0 rgba(255,255,255,0.0)', '0 0 14px 2px rgba(255,255,255,0.22)', '0 0 0 0 rgba(255,255,255,0.0)'] }}
-        transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
-      />
+      <span aria-hidden className="ssv-breathe pointer-events-none absolute inset-0 rounded-full" />
       <motion.span
         aria-hidden
         className="pointer-events-none absolute inset-y-0 w-1/3"
@@ -332,6 +351,16 @@ function WinRateChip({ pct, wins, losses, label }) {
   )
 }
 
+// Re-renders only itself every 30 s (it used to tick the whole page).
+function TimeAgo({ iso }) {
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), 30000)
+    return () => clearInterval(t)
+  }, [])
+  return <>{timeAgo(iso)}</>
+}
+
 function timeAgo(iso) {
   if (!iso) return ''
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
@@ -349,11 +378,6 @@ export default function StrategyShareView({ shareId }) {
   const [refreshing, setRefreshing] = useState(false)
   const [views, setViews] = useState(null)
   const counted = useRef(false)
-  const [, setTick] = useState(0)
-  useEffect(() => {
-    const t = setInterval(() => setTick((n) => n + 1), 30000)
-    return () => clearInterval(t)
-  }, [])
   const now = new Date()
   const [ym, setYm] = useState({ year: now.getFullYear(), month: now.getMonth() })
   const [tab, setTab] = useState('table')
@@ -469,7 +493,7 @@ export default function StrategyShareView({ shareId }) {
       <div
         data-ta-theme={theme}
         data-ta-density="dense"
-        className={`flex h-screen w-screen flex-col ${themeBackdropClass(theme)}`}
+        className={`ssv-root flex h-dvh w-full flex-col ${themeBackdropClass(theme)}`}
         style={hasThemedBackdrop(theme) ? { ...tradeThemeCssVars(theme), ...tradeHeaderCssVars(theme) } : { backgroundColor: '#ffffff', ...tradeThemeCssVars(theme), ...tradeHeaderCssVars(theme) }}
       >
         {/* Header */}
@@ -492,10 +516,10 @@ export default function StrategyShareView({ shareId }) {
               {state.row.updated_at && (
                 <HeaderChip i={2} tint="#16a34a" title="Updates by itself while the owner edits">
                   <span className="relative flex h-1.5 w-1.5">
-                    <motion.span className="absolute inset-0 rounded-full" style={{ backgroundColor: '#16a34a' }} animate={{ scale: [1, 2.6], opacity: [0.6, 0] }} transition={{ duration: 1.6, repeat: Infinity, ease: 'easeOut' }} />
+                    <span className="ssv-ping absolute inset-0 rounded-full" style={{ backgroundColor: '#16a34a' }} />
                     <span className="relative h-1.5 w-1.5 rounded-full" style={{ backgroundColor: '#16a34a' }} />
                   </span>
-                  updated {timeAgo(state.row.updated_at)}
+                  updated <TimeAgo iso={state.row.updated_at} />
                 </HeaderChip>
               )}
             </div>
@@ -619,7 +643,7 @@ export default function StrategyShareView({ shareId }) {
                   )}
                 </AnimatePresence>
 
-                <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'var(--ta-surface)' }}>
+                <div className="ssv-scroll overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'var(--ta-surface)' }}>
                   <table className="w-full border-collapse text-[10px]">
                     <thead>
                       <tr style={{ backgroundColor: 'var(--ta-bg)' }}>
@@ -642,31 +666,7 @@ export default function StrategyShareView({ shareId }) {
                         </tr>
                       )}
                       {rows.map(({ rk, day, wd, n, row }, i) => (
-                        <motion.tr
-                          key={rk}
-                          initial={{ opacity: 0, y: 4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.18, delay: Math.min(i, 14) * 0.012, ease: EASE }}
-                          className="border-t"
-                          style={{ borderColor: 'color-mix(in srgb, var(--ta-slate) 30%, transparent)' }}
-                        >
-                          <td className="sticky left-0 z-10 px-2 py-1" style={{ backgroundColor: 'var(--ta-surface)' }}>
-                            <span className="flex items-center gap-1">
-                              <b className="w-4 text-right text-[11px]">{day}</b>
-                              <span className="rounded-full px-1.5 py-[1px] text-[8px] font-bold" style={{ backgroundColor: `${WEEKDAY_COLORS[wd]}26`, color: '#000' }}>
-                                {WEEKDAY_SHORT[wd].toUpperCase()}
-                              </span>
-                              {n > 0 && <span className="text-[8px] font-semibold" style={{ color: 'var(--ta-slate)' }}>#{n + 1}</span>}
-                            </span>
-                          </td>
-                          {strategy.fields.map((f) => (
-                            <td key={f.id} className="px-1.5 py-1 text-center">
-                              <div className="flex min-h-[18px] items-center justify-center">
-                                <ReadOnlyCell field={f} value={row?.[f.id]} />
-                              </div>
-                            </td>
-                          ))}
-                        </motion.tr>
+                        <ShareRow key={rk} fields={strategy.fields} day={day} wd={wd} n={n} row={row} i={i} />
                       ))}
                     </tbody>
                   </table>

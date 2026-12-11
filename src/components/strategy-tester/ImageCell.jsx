@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, ClipboardPaste, Loader2 } from 'lucide-react'
 import { uploadTradeImage } from '../../lib/imageUpload'
 import { useUiStore } from '../../store/uiStore'
+import { thumbUrl } from '../../lib/perf'
 
 // Image cell for the Strategy Tester grid. Three ways in, on top of the
 // original click-to-browse: drag a file straight onto the cell, or
@@ -113,41 +114,40 @@ export default function ImageCell({ value, onChange }) {
       {uploading ? (
         <Loader2 size={11} className="animate-spin" style={{ color: 'var(--ta-accent)' }} />
       ) : value ? (
-        <motion.button
+        <button
           key={value}
           type="button"
-          initial={{ opacity: 0, scale: 0.6 }}
-          animate={dragOver ? { opacity: 1, scale: 1.1 } : { opacity: 1, scale: 1 }}
-          whileHover={{ scale: 1.18, zIndex: 3 }}
-          whileTap={{ scale: 0.95 }}
-          transition={{ type: 'spring', stiffness: 460, damping: 24 }}
           onClick={() => useUiStore.getState().openImageLightbox(value, () => onChange(null))}
-          className="h-5 w-7 shrink-0 overflow-hidden rounded-[3px] border"
+          className={`st-thumb h-5 w-7 shrink-0 overflow-hidden rounded-[3px] border ${dragOver ? 'is-drag' : ''}`}
           style={{
             borderColor: dragOver ? 'var(--ta-accent)' : 'var(--tad-border)',
             boxShadow: dragOver ? '0 0 0 2px color-mix(in srgb, var(--ta-accent) 35%, transparent)' : 'none',
           }}
           title="View image \u2014 drop a file or right-click to replace it"
         >
-          <img src={value} alt="" className="h-full w-full object-cover" />
-        </motion.button>
+          {/* small copy + async decode: a 28x20 cell must never decode a full screenshot */}
+          <img
+            src={thumbUrl(value, 56)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            className="h-full w-full object-cover"
+          />
+        </button>
       ) : (
-        <motion.button
+        <button
           type="button"
-          animate={dragOver ? { scale: 1.14 } : { scale: 1 }}
-          whileHover={{ scale: 1.08 }}
-          whileTap={{ scale: 0.94 }}
-          transition={{ type: 'spring', stiffness: 500, damping: 26 }}
           onClick={() => fileRef.current?.click()}
           title="Click to browse, drop an image, or right-click to paste"
-          className="flex h-5 w-7 items-center justify-center rounded-[3px] border border-dashed transition-colors hover:bg-black/5"
+          className={`st-press st-thumb flex h-5 w-7 items-center justify-center rounded-[3px] border border-dashed hover:bg-black/5 ${dragOver ? 'is-drag' : ''}`}
           style={{
             borderColor: dragOver ? 'var(--ta-accent)' : 'var(--tad-border)',
             backgroundColor: dragOver ? 'color-mix(in srgb, var(--ta-accent) 14%, transparent)' : 'transparent',
           }}
         >
           <Camera size={10} style={{ color: dragOver ? 'var(--ta-accent)' : 'var(--ta-slate)', opacity: dragOver ? 1 : 0.6 }} />
-        </motion.button>
+        </button>
       )}
 
       <AnimatePresence>
