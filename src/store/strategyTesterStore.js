@@ -157,6 +157,11 @@ export const useStrategyTesterStore = create(
         set((s) => ({
           strategies: s.strategies.map((st) => (st.id === strategyId ? { ...st, name } : st)),
         })),
+      // Buy / Sell chart images shown in the strategy's header (side = 'buyImage' | 'sellImage').
+      setStrategySideImage: (strategyId, side, url) =>
+        set((s) => ({
+          strategies: s.strategies.map((st) => (st.id === strategyId ? { ...st, [side]: url || null } : st)),
+        })),
       toggleStrategyHidden: (strategyId) =>
         set((s) => ({
           strategies: s.strategies.map((st) =>

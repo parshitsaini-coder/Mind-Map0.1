@@ -27,6 +27,7 @@ import DateRowMenu from './DateRowMenu'
 import TableFilter from './TableFilter'
 import { categoriesOf, rowHasOption } from '../../utils/strategyBreakdown'
 import StrategyRenamePopup from './StrategyRenamePopup'
+import StrategySideImages from './StrategySideImages'
 
 // Inline-editable label shared by strategy names and field labels — click
 // the text to turn it into a small input, Enter/blur commits, Esc cancels.
@@ -146,7 +147,7 @@ function StrategyName({ strategy }) {
     setMenuAt({ x: r.left, y: r.bottom + 4 })
   }
   return (
-    <div className="flex min-w-0 flex-1 items-center" onContextMenu={open}>
+    <div className="flex min-w-0 items-center" onContextMenu={open}>
       <button
         type="button"
         onDoubleClick={open}
@@ -199,7 +200,10 @@ function StrategyGroupHeader({ strategy, isOnly, isNew }) {
   return (
     <th colSpan={colSpan} className={`st-th-group px-1.5 text-left align-middle ${isNew ? 'st-col-new' : ''}`}>
       <div className="flex items-center gap-1">
-        <StrategyName strategy={strategy} />
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <StrategyName strategy={strategy} />
+          <StrategySideImages strategy={strategy} />
+        </div>
         <span style={{ color: 'var(--ta-ink)' }}>
           <AddFieldMenu
             compact

@@ -2612,3 +2612,71 @@ body {
 .sts-opt[data-on="1"] { background-color: color-mix(in srgb, var(--ta-accent) 14%, transparent); }
 @keyframes stsSweep { from { transform: translateX(0); opacity: 0.9; } to { transform: translateX(480%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sts-pop::before { animation: none; display: none; } }
+
+/* Strategy header Buy (green) / Sell (red) image slots. Only opacity and
+   transform animate, so they stay on the compositor. */
+.st-side {
+  position: relative;
+  display: flex;
+  height: 20px;
+  min-width: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 5px;
+  border-radius: 7px;
+  border: 1.5px dashed var(--sc);
+  color: var(--sc);
+  background: color-mix(in srgb, var(--sc) 12%, transparent);
+  cursor: pointer;
+}
+.st-side.is-set {
+  padding: 0;
+  width: 34px;
+  border-style: solid;
+  overflow: visible;
+  background: color-mix(in srgb, var(--sc) 20%, #fff);
+}
+.st-side-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 5px;
+  display: block;
+}
+.st-side-tag {
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+.st-side.is-set .st-side-tag {
+  position: absolute;
+  right: -3px;
+  top: -5px;
+  display: flex;
+  height: 10px;
+  width: 10px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--sc);
+  color: #fff;
+  font-size: 6px;
+}
+/* breathing halo in the side's colour */
+.st-side::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 9px;
+  pointer-events: none;
+  box-shadow: 0 0 6px 1px var(--sc), 0 0 12px 2px color-mix(in srgb, var(--sc2) 60%, transparent);
+  opacity: 0;
+  animation: stSideGlow 2.8s ease-in-out infinite;
+}
+.st-side[data-side="sell"]::after { animation-delay: 1.4s; }
+.st-side:hover::after, .st-side.is-set::after { opacity: 0.55; animation: none; }
+@keyframes stSideGlow { 0%, 100% { opacity: 0; } 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .st-side::after { animation: none; } }
