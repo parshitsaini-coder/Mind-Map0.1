@@ -105,13 +105,14 @@ function fieldValueLabel(field, value) {
     const names = (field.options || []).filter((o) => Array.isArray(value) && value.includes(o.id)).map((o) => o.label)
     return names.length ? names.join(', ') : '—'
   }
+  if (field.type === 'image') return value ? 'Attached' : '—'
   if (field.type === 'rating') return value ? `${value}/5 ★` : '—'
   if (field.type === 'select') return (field.options || []).find((o) => o.id === value)?.label || '—'
   if (value == null || value === '') return '—'
   return String(value)
 }
 
-function DayDetailPopup({ strategy, day, totals, onClose }) {
+export function DayDetailPopup({ strategy, day, totals, onClose }) {
   const isFilled = (f, v) => {
     if (v == null) return false
     if (f.type === 'sltarget') return typeof v === 'string' ? v !== '' : (v.sl ?? '') !== '' || (v.target ?? '') !== ''

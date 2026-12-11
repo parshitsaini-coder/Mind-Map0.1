@@ -34,7 +34,8 @@ import {
 import { categoriesOf, rowHasOption, rowHasValue, computeBreakdown } from '../../utils/strategyBreakdown'
 import { computeStats } from '../../utils/strategyStats'
 import StrategyCompare from '../strategy-tester/StrategyCompare'
-import { Card, Grid, Stat, HBar, SectionHeader, fmtPct } from '../trade-analysis/analysis/primitives'
+import ShareMonthsCalendar from './ShareMonthsCalendar'
+import { Card, Grid, Stat, HBar, SectionHeader, fmtPct, CountUp } from '../trade-analysis/analysis/primitives'
 import { useUiStore } from '../../store/uiStore'
 import ImageLightbox from '../common/ImageLightbox'
 
@@ -146,6 +147,186 @@ function ReadOnlyCell({ field, value }) {
   }
 }
 
+// A visitor counts as ONE view per link: after the first open we remember it on
+// this browser (localStorage → sessionStorage → memory), so refreshing or
+// reopening the link never adds another view.
+const viewedMemory = new Set()
+const viewedKey = (id) => `ssv-viewed:${id}`
+function hasViewed(id) {
+  if (viewedMemory.has(id)) return true
+  for (const store of ['localStorage', 'sessionStorage']) {
+    try {
+      if (window[store].getItem(viewedKey(id))) return true
+    } catch {
+      /* storage blocked */
+    }
+  }
+  return false
+}
+function markViewed(id) {
+  viewedMemory.add(id)
+  for (const store of ['localStorage', 'sessionStorage']) {
+    try {
+      window[store].setItem(viewedKey(id), String(Date.now()))
+    } catch {
+      /* storage blocked */
+    }
+  }
+}
+
+// Same strategy title as the owner's Table header — the name pill (letters rise
+// in one by one) plus the green BUY / red SELL chart thumbnails — read-only.
+// Click a thumbnail to open it in the zoom viewer. Slots without an image are
+// left out (a viewer can't upload).
+const SIDE_SLOTS = [
+  { key: 'buyImage', label: 'Buy', tag: 'B', c: '#16a34a', c2: '#4ade80' },
+  { key: 'sellImage', label: 'Sell', tag: 'S', c: '#dc2626', c2: '#f87171' },
+]
+function ShareStrategyTitle({ name, strategy }) {
+  const text = name || 'Strategy'
+  const slots = SIDE_SLOTS.filter((s) => strategy?.[s.key])
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: -14, scale: 0.94 }}
+      animate={{ opacity: 1, x: 0, scale: 1 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+      className="flex min-w-0 items-center gap-2"
+    >
+      <h1 className="st-name min-w-0" style={{ fontSize: 13, padding: '3px 10px 3px 8px' }} title={text}>
+        <motion.span
+          className="st-name-dot"
+          aria-hidden="true"
+          animate={{ scale: [1, 1.35, 1] }}
+          transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+        />
+        <span key={text} className="st-name-text truncate" aria-label={text}>
+          {Array.from(text).map((ch, i) => (
+            <span key={i} className="st-name-ch" style={{ '--i': Math.min(i, 24) }} aria-hidden="true">
+              {ch === ' ' ? '\u00A0' : ch}
+            </span>
+          ))}
+        </span>
+        {/* underline that draws itself once the letters have landed */}
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute bottom-[1px] left-2 right-2 h-[2px] origin-left rounded"
+          style={{ background: 'linear-gradient(90deg, var(--ta-accent), transparent)' }}
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: 0.7, delay: 0.5, ease: EASE }}
+        />
+      </h1>
+      {slots.map((side, i) => (
+        <motion.button
+          key={side.key}
+          type="button"
+          data-side={side.label.toLowerCase()}
+          title={`${side.label} chart — click to view`}
+          aria-label={`View ${side.label} image`}
+          onClick={() => useUiStore.getState().openImageLightbox(strategy[side.key])}
+          initial={{ opacity: 0, scale: 0.4, rotate: i ? 10 : -10 }}
+          animate={{ opacity: 1, scale: 1, rotate: 0 }}
+          transition={{ type: 'spring', stiffness: 520, damping: 22, delay: 0.25 + i * 0.1 }}
+          whileHover={{ scale: 1.14, y: -1 }}
+          whileTap={{ scale: 0.9 }}
+          className="st-side is-set"
+          style={{ '--sc': side.c, '--sc2': side.c2, height: 26, width: 44 }}
+        >
+          <img src={strategy[side.key]} alt={`${side.label} chart`} draggable={false} className="st-side-img" />
+          <span className="st-side-tag">{side.tag}</span>
+        </motion.button>
+      ))}
+    </motion.div>
+  )
+}
+
+function HeaderChip({ icon: Icon, children, i = 0, tint = 'var(--ta-slate)', title }) {
+  return (
+    <motion.span
+      title={title}
+      initial={{ opacity: 0, y: 6, scale: 0.85 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ type: 'spring', stiffness: 460, damping: 26, delay: 0.12 + i * 0.07 }}
+      whileHover={{ y: -1.5, scale: 1.05 }}
+      className="relative flex items-center gap-1 overflow-hidden rounded-full border px-2 py-[3px] text-[9px] font-semibold"
+      style={{ borderColor: `color-mix(in srgb, ${tint} 38%, transparent)`, backgroundColor: `color-mix(in srgb, ${tint} 10%, transparent)`, color: 'var(--ta-ink)' }}
+    >
+      {/* one soft light sweep after the chip lands */}
+      <motion.span
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 w-1/2"
+        style={{ background: 'linear-gradient(100deg, transparent, rgba(255,255,255,0.55), transparent)' }}
+        initial={{ x: '-120%' }}
+        animate={{ x: '320%' }}
+        transition={{ duration: 0.9, delay: 0.5 + i * 0.07, ease: 'easeInOut' }}
+      />
+      {Icon && <Icon size={10} style={{ color: tint }} className="relative" />}
+      <span className="relative flex items-center gap-1">{children}</span>
+    </motion.span>
+  )
+}
+
+// Black "Win rate" pill for the header: a ring that draws itself, the % counting
+// up, a light sweep and a soft breathing glow. Re-plays when the month changes.
+function WinRateChip({ pct, wins, losses, label }) {
+  const R = 11
+  const C = 2 * Math.PI * R
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.7, y: -6 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.8 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 24, delay: 0.1 }}
+      whileHover={{ scale: 1.06, y: -1 }}
+      whileTap={{ scale: 0.97 }}
+      title={`${label}: ${wins} win · ${losses} loss (this month)`}
+      className="relative flex items-center gap-2 overflow-hidden rounded-full py-1 pl-1.5 pr-3"
+      style={{ backgroundColor: '#0b0b0c', color: '#fff' }}
+    >
+      <motion.span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 rounded-full"
+        animate={{ boxShadow: ['0 0 0 0 rgba(255,255,255,0.0)', '0 0 14px 2px rgba(255,255,255,0.22)', '0 0 0 0 rgba(255,255,255,0.0)'] }}
+        transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+      />
+      <motion.span
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 w-1/3"
+        style={{ background: 'linear-gradient(100deg, transparent, rgba(255,255,255,0.35), transparent)' }}
+        initial={{ x: '-150%' }}
+        animate={{ x: '450%' }}
+        transition={{ duration: 1.1, delay: 0.6, ease: 'easeInOut' }}
+      />
+      <svg width="28" height="28" viewBox="0 0 28 28" className="relative shrink-0 -rotate-90">
+        <circle cx="14" cy="14" r={R} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="3" />
+        <motion.circle
+          cx="14"
+          cy="14"
+          r={R}
+          fill="none"
+          stroke="#4ade80"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeDasharray={C}
+          initial={{ strokeDashoffset: C }}
+          animate={{ strokeDashoffset: C * (1 - Math.min(100, Math.max(0, pct)) / 100) }}
+          transition={{ duration: 1.1, delay: 0.25, ease: EASE }}
+        />
+      </svg>
+      <span className="relative flex flex-col leading-none">
+        <span className="text-[7.5px] font-bold uppercase tracking-[0.12em] text-white/60">Win rate</span>
+        <span className="mt-[3px] text-[14px] font-extrabold tabular-nums">
+          <CountUp value={pct} duration={1.1} formatter={(v) => `${v.toFixed(0)}%`} />
+        </span>
+      </span>
+      <span className="relative ml-0.5 flex flex-col gap-[2px] border-l border-white/15 pl-2 text-[8px] font-bold leading-none tabular-nums">
+        <span style={{ color: '#4ade80' }}>{wins} {label === 'Target' ? 'TP' : 'W'}</span>
+        <span style={{ color: '#f87171' }}>{losses} {label === 'Target' ? 'SL' : 'L'}</span>
+      </span>
+    </motion.div>
+  )
+}
+
 function timeAgo(iso) {
   if (!iso) return ''
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
@@ -163,6 +344,11 @@ export default function StrategyShareView({ shareId }) {
   const [refreshing, setRefreshing] = useState(false)
   const [views, setViews] = useState(null)
   const counted = useRef(false)
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), 30000)
+    return () => clearInterval(t)
+  }, [])
   const now = new Date()
   const [ym, setYm] = useState({ year: now.getFullYear(), month: now.getMonth() })
   const [tab, setTab] = useState('table')
@@ -177,9 +363,16 @@ export default function StrategyShareView({ shareId }) {
     else {
       setState({ status: 'ready', row: res.data, error: null })
       setViews(res.data.view_count ?? null)
+      // Count this visitor once per link — refreshes / reopens don't add views.
       if (initial && !counted.current) {
         counted.current = true
-        registerStrategyShareView(shareId).then((n) => n != null && setViews(n))
+        if (!hasViewed(shareId)) {
+          registerStrategyShareView(shareId).then((n) => {
+            if (n == null) return
+            markViewed(shareId)
+            setViews(n)
+          })
+        }
       }
     }
     setRefreshing(false)
@@ -244,6 +437,18 @@ export default function StrategyShareView({ shareId }) {
       return { year: t.getFullYear(), month: t.getMonth() }
     })
 
+  const winRate = (() => {
+    if (!breakdown) return null
+    const slCat = breakdown.categories.find((c) => c.type === 'sltarget')
+    if (slCat) {
+      const sl = slCat.options.find((o) => o.key === 'sl')?.count || 0
+      const tp = slCat.options.find((o) => o.key === 'target')?.count || 0
+      if (sl + tp > 0) return { pct: (tp / (sl + tp)) * 100, wins: tp, losses: sl, label: 'Target' }
+    }
+    if (stats?.hasOutcome && stats.winRatePct != null) return { pct: stats.winRatePct, wins: stats.wins, losses: stats.losses, label: 'Result' }
+    return null
+  })()
+
   if (state.status === 'loading') {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-[#ecebe4]">
@@ -271,16 +476,24 @@ export default function StrategyShareView({ shareId }) {
           style={{ backgroundColor: 'var(--ta-surface)', borderColor: 'var(--ta-slate)', color: 'var(--ta-ink)' }}
         >
           <div className="min-w-0">
-            <h1 className="truncate text-[13px] font-bold leading-tight">{state.row.strategy_name || strategy?.name}</h1>
-            <p className="flex items-center gap-1.5 text-[9px]" style={{ color: 'var(--ta-slate)' }}>
-              <Lock size={9} /> View only
+            <ShareStrategyTitle name={state.row.strategy_name || strategy?.name} strategy={strategy} />
+            <div className="mt-1 flex flex-wrap items-center gap-1">
+              <HeaderChip icon={Lock} i={0} title="Read-only view">View only</HeaderChip>
               {views != null && (
-                <>
-                  · <Eye size={9} /> {views}
-                </>
+                <HeaderChip icon={Eye} i={1} tint="#2563eb" title="Unique visitors — each person is counted once">
+                  <CountUp value={views} duration={0.9} /> {views === 1 ? 'view' : 'views'}
+                </HeaderChip>
               )}
-              {state.row.updated_at && <>· updated {timeAgo(state.row.updated_at)}</>}
-            </p>
+              {state.row.updated_at && (
+                <HeaderChip i={2} tint="#16a34a" title="Updates by itself while the owner edits">
+                  <span className="relative flex h-1.5 w-1.5">
+                    <motion.span className="absolute inset-0 rounded-full" style={{ backgroundColor: '#16a34a' }} animate={{ scale: [1, 2.6], opacity: [0.6, 0] }} transition={{ duration: 1.6, repeat: Infinity, ease: 'easeOut' }} />
+                    <span className="relative h-1.5 w-1.5 rounded-full" style={{ backgroundColor: '#16a34a' }} />
+                  </span>
+                  updated {timeAgo(state.row.updated_at)}
+                </HeaderChip>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center gap-0.5 rounded-full p-0.5" style={{ backgroundColor: 'var(--ta-bg)' }}>
@@ -311,6 +524,10 @@ export default function StrategyShareView({ shareId }) {
               <ChevronRight size={12} />
             </button>
           </div>
+
+          <AnimatePresence mode="wait" initial>
+            {winRate && <WinRateChip key={`${year}-${month}-${Math.round(winRate.pct)}`} {...winRate} />}
+          </AnimatePresence>
 
           <button type="button" onClick={() => load(false)} title="Refresh" className="ml-auto rounded-full p-1.5 hover:bg-black/5" style={{ color: 'var(--ta-ink)' }}>
             <RefreshCw size={12} className={refreshing ? 'animate-spin' : ''} />
@@ -471,6 +688,8 @@ export default function StrategyShareView({ shareId }) {
                 )}
 
                 <StrategyCompare strategy={strategy} strategyEntries={entries} year={year} month={month} />
+
+                <ShareMonthsCalendar key={`${year}-${month}`} strategy={strategy} entries={entries} year={year} month={month} />
               </motion.div>
             )}
           </AnimatePresence>

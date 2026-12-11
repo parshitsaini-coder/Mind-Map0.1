@@ -2775,3 +2775,22 @@ body {
   .st-hd-chip, .st-side { box-shadow: none !important; }
   .st-side::after { display: none; }
 }
+
+
+/* Image lightbox (zoom viewer): keep its toolbar, minimap and shortcuts panel
+   dark. The Glow-Glass themes turn every `.border.shadow-*` panel into a
+   near-white sheet, which made the white toolbar icons invisible on share
+   pages. This sits after those rules and is more specific. */
+.ta-lg .ilb-root .border.shadow-lg,
+.ta-lg .ilb-root .border.shadow-xl,
+.ta-lg .ilb-root .border.shadow-2xl,
+.ilb-root .border.shadow-2xl {
+  background-color: rgba(18, 18, 20, 0.82) !important;
+  background-image: none !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  color: #fff !important;
+  box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.7) !important;
+}
+.ta-lg .ilb-root .border.shadow-lg {
+  background-color: rgba(0, 0, 0, 0.6) !important;
+}

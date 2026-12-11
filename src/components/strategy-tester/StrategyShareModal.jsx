@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Share2, X, Link2, Copy, Check, ExternalLink, Eye, Loader2, Clock3, RefreshCw, LogIn, Sparkles, Ban, Send, EyeOff } from 'lucide-react'
+import { Share2, X, Link2, Copy, Check, ExternalLink, Eye, Loader2, Clock3, RefreshCw, LogIn, Sparkles, Ban, Send, EyeOff, ChevronDown } from 'lucide-react'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 import { useAuthStore } from '../../store/authStore'
 import { useUiStore } from '../../store/uiStore'
@@ -48,6 +48,8 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
   const [justCreated, setJustCreated] = useState(null)
   const [syncing, setSyncing] = useState(null)
   const [blurName, setBlurName] = useState(true)
+  const [hiddenIds, setHiddenIds] = useState([]) // field ids hidden from viewers
+  const [showMore, setShowMore] = useState(false)
 
   const stats = useMemo(() => {
     if (!strategy) return null
@@ -62,7 +64,10 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
     setLoading(true)
     const rows = await fetchOwnStrategyShares(user.id, strategyId)
     setLinks(rows)
-    if (rows.length) setBlurName(rows[0].blur !== 'false')
+    if (rows.length) {
+      setBlurName(rows[0].blur !== 'false')
+      setHiddenIds(Array.isArray(rows[0].hidden) ? rows[0].hidden : [])
+    }
     setLoading(false)
   }, [user?.id, strategyId])
 
@@ -104,6 +109,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
       themeName: useStrategyTesterStore.getState().theme,
       expiryValue: expiry,
       blurChartName: blurName,
+      hiddenFields: hiddenIds,
     })
     setCreating(false)
     if (res.error) {
@@ -148,6 +154,25 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
     await Promise.all(links.map((l) => updateStrategyShareData(l.id, { strategy, entries: st.entries, themeName: st.theme, blurChartName: next })))
     setLinks((ls) => ls.map((l) => ({ ...l, blur: String(next) })))
     useUiStore.getState().showToast(next ? 'Username blurred on shared charts' : 'Username visible on shared charts')
+  }
+
+  // Hide / show one column for viewers. New links use it, live links switch right away.
+  const pushHidden = async (next) => {
+    if (!links.length || !strategy) return
+    const st = useStrategyTesterStore.getState()
+    await Promise.all(links.map((l) => updateStrategyShareData(l.id, { strategy, entries: st.entries, themeName: st.theme, hiddenFields: next })))
+    setLinks((ls) => ls.map((l) => ({ ...l, hidden: next })))
+  }
+  const toggleField = (fieldId) => {
+    const next = hiddenIds.includes(fieldId) ? hiddenIds.filter((x) => x !== fieldId) : [...hiddenIds, fieldId]
+    setHiddenIds(next)
+    pushHidden(next)
+  }
+  const setAllFields = (hideAll) => {
+    const next = hideAll ? strategy.fields.map((f) => f.id) : []
+    setHiddenIds(next)
+    pushHidden(next)
+    if (links.length) useUiStore.getState().showToast(hideAll ? 'All columns hidden' : 'All columns visible')
   }
 
   const send = async (id) => {
@@ -254,6 +279,60 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
                         ? 'Blurred — the TradingView username in the top-left of chart screenshots is hidden for viewers, even when they zoom.'
                         : 'Shown — viewers see the chart screenshots exactly as uploaded, including the TradingView username.'}
                     </p>
+                  </div>
+
+                  {/* More — choose which columns viewers can see */}
+                  <div className="rounded-xl border" style={{ borderColor: hiddenIds.length ? 'var(--ta-accent)' : 'var(--ta-slate)', transition: 'border-color .2s' }}>
+                    <button type="button" onClick={() => setShowMore((v) => !v)} className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left" aria-expanded={showMore}>
+                      <span className="flex items-center gap-1.5 text-[10.5px] font-semibold">
+                        <Eye size={13} style={{ color: 'var(--ta-slate)' }} />
+                        More — choose what viewers see
+                      </span>
+                      <span className="flex items-center gap-1.5 text-[9px]" style={{ color: 'var(--ta-slate)' }}>
+                        {hiddenIds.length > 0 ? `${hiddenIds.length} hidden` : 'All visible'}
+                        <motion.span animate={{ rotate: showMore ? 180 : 0 }} transition={SPRING} className="flex">
+                          <ChevronDown size={13} />
+                        </motion.span>
+                      </span>
+                    </button>
+                    <AnimatePresence initial={false}>
+                      {showMore && (
+                        <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
+                          <div className="flex flex-col gap-1 px-2.5 pb-2.5">
+                            <p className="text-[9px] leading-snug" style={{ color: 'var(--ta-slate)' }}>
+                              Hidden columns are removed from the shared Table and Analysis — their data is not sent to viewers. Your own data stays as is.
+                            </p>
+                            <div className="flex gap-2 text-[9px] font-semibold" style={{ color: 'var(--ta-accent)' }}>
+                              <button type="button" onClick={() => setAllFields(false)} disabled={!hiddenIds.length} className="disabled:opacity-40">Show all</button>
+                              <span style={{ color: 'var(--ta-slate)' }}>·</span>
+                              <button type="button" onClick={() => setAllFields(true)} disabled={hiddenIds.length === strategy.fields.length} className="disabled:opacity-40">Hide all</button>
+                            </div>
+                            <div className="mt-0.5 flex max-h-[190px] flex-col gap-1 overflow-y-auto pr-0.5">
+                              {strategy.fields.map((f) => {
+                                const hidden = hiddenIds.includes(f.id)
+                                return (
+                                  <button
+                                    key={f.id}
+                                    type="button"
+                                    onClick={() => toggleField(f.id)}
+                                    aria-pressed={!hidden}
+                                    title={hidden ? 'Hidden from viewers — tap to show' : 'Visible to viewers — tap to hide'}
+                                    className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[10px] font-semibold"
+                                    style={{ backgroundColor: 'var(--ta-bg)', opacity: hidden ? 0.6 : 1, transition: 'opacity .15s' }}
+                                  >
+                                    <span className="min-w-0 flex-1 truncate" style={{ textDecoration: hidden ? 'line-through' : 'none' }}>{f.label || 'Untitled'}</span>
+                                    <span className="flex shrink-0 items-center gap-1 text-[9px]" style={{ color: hidden ? 'var(--ta-slate)' : 'var(--ta-accent)' }}>
+                                      {hidden ? <EyeOff size={12} /> : <Eye size={12} />}
+                                      {hidden ? 'Hidden' : 'Visible'}
+                                    </span>
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
 
                   {/* Expiry */}

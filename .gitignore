@@ -31,6 +31,3 @@ dist-ssr
 .env.*
 !.env.example
 .vercel
-*.zip
-*.zip
-fix.sh

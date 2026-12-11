@@ -24,12 +24,33 @@ export function strategyShareUrl(id) {
 // What a visitor needs, and nothing else: this ONE strategy (name + fields +
 // options), its entries (all months, extra rows included) and the list of
 // extra-row ids. Other strategies, mind maps and account data never leave.
-export function buildStrategyPayload(strategy, entries, blurChartName = true) {
+// `hiddenFields` = field ids the owner chose to hide from viewers. They are
+// removed from the column list AND from every row, so the data itself never
+// leaves (the owner's own copy is untouched and can be shown again anytime).
+export function buildStrategyPayload(strategy, entries, blurChartName = true, hiddenFields = []) {
   if (!strategy) return null
+  const hide = new Set(hiddenFields || [])
+  let own = entries?.[strategy.id] || {}
+  let shared = strategy
+  if (hide.size) {
+    shared = { ...strategy, fields: strategy.fields.filter((f) => !hide.has(f.id)) }
+    const stripped = {}
+    for (const [rk, row] of Object.entries(own)) {
+      if (!row || typeof row !== 'object') {
+        stripped[rk] = row
+        continue
+      }
+      const copy = {}
+      for (const [fid, v] of Object.entries(row)) if (!hide.has(fid)) copy[fid] = v
+      stripped[rk] = copy
+    }
+    own = stripped
+  }
   return {
     blurChartName: blurChartName !== false,
-    strategy,
-    entries: entries?.[strategy.id] || {},
+    hiddenFields: [...hide].filter((id) => strategy.fields.some((f) => f.id === id)),
+    strategy: shared,
+    entries: own,
     rows: entries?.[ROWS_KEY]?.[strategy.id] || {},
   }
 }
@@ -40,7 +61,7 @@ const mapError = (error) => {
   return m || 'Something went wrong.'
 }
 
-export async function createStrategyShare({ userId, strategy, entries, themeName, expiryValue, blurChartName = true }) {
+export async function createStrategyShare({ userId, strategy, entries, themeName, expiryValue, blurChartName = true, hiddenFields = [] }) {
   if (!isSupabaseConfigured) return { error: 'Cloud save isn’t set up yet (missing Supabase keys) — see SUPABASE_SETUP.md.' }
   if (!userId) return { error: 'Log in first — a share link needs somewhere to save to.' }
   const id = generateShareId()
@@ -49,7 +70,7 @@ export async function createStrategyShare({ userId, strategy, entries, themeName
     user_id: userId,
     strategy_id: strategy.id,
     strategy_name: strategy.name,
-    payload: buildStrategyPayload(strategy, entries, blurChartName),
+    payload: buildStrategyPayload(strategy, entries, blurChartName, hiddenFields),
     theme_name: themeName,
     expires_at: expiryToTimestamp(expiryValue),
     ended_at: null,
@@ -61,18 +82,19 @@ export async function createStrategyShare({ userId, strategy, entries, themeName
 }
 
 // Owner side: push the latest data into an existing link.
-export async function updateStrategyShareData(id, { strategy, entries, themeName, blurChartName }) {
+export async function updateStrategyShareData(id, { strategy, entries, themeName, blurChartName, hiddenFields }) {
   if (!isSupabaseConfigured || !id) return { error: 'not-configured' }
-  // Keep the link's current blur choice unless the caller sets one.
-  if (blurChartName === undefined) {
-    const { data: cur } = await supabase.from('strategy_shares').select('blur:payload->>blurChartName').eq('id', id).maybeSingle()
-    blurChartName = cur?.blur !== 'false'
+  // Keep the link's current blur / hidden-columns choice unless the caller sets one.
+  if (blurChartName === undefined || hiddenFields === undefined) {
+    const { data: cur } = await supabase.from('strategy_shares').select('blur:payload->>blurChartName, hidden:payload->hiddenFields').eq('id', id).maybeSingle()
+    if (blurChartName === undefined) blurChartName = cur?.blur !== 'false'
+    if (hiddenFields === undefined) hiddenFields = Array.isArray(cur?.hidden) ? cur.hidden : []
   }
   const { data, error } = await supabase
     .from('strategy_shares')
     .update({
       strategy_name: strategy.name,
-      payload: buildStrategyPayload(strategy, entries, blurChartName),
+      payload: buildStrategyPayload(strategy, entries, blurChartName, hiddenFields),
       theme_name: themeName,
       updated_at: new Date().toISOString(),
     })
@@ -88,7 +110,7 @@ export async function fetchOwnStrategyShares(userId, strategyId) {
   if (!isSupabaseConfigured || !userId) return []
   let q = supabase
     .from('strategy_shares')
-    .select('id, strategy_id, strategy_name, expires_at, ended_at, view_count, updated_at, created_at, blur:payload->>blurChartName')
+    .select('id, strategy_id, strategy_name, expires_at, ended_at, view_count, updated_at, created_at, blur:payload->>blurChartName, hidden:payload->hiddenFields')
     .eq('user_id', userId)
     .is('ended_at', null)
     .order('created_at', { ascending: false })

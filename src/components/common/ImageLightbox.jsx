@@ -691,7 +691,7 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[200] select-none overflow-hidden bg-black/90"
+          className="ilb-root fixed inset-0 z-[200] select-none overflow-hidden bg-black/90"
         >
           <div
             ref={stageRef}
