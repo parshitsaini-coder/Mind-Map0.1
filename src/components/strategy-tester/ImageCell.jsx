@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
-import { Camera, ClipboardPaste, Loader2 } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { motion } from 'framer-motion'
+import { Camera, Loader2 } from 'lucide-react'
+import PasteImageMenu from '../trade-analysis/PasteImageMenu'
 import { uploadTradeImage } from '../../lib/imageUpload'
 import { useUiStore } from '../../store/uiStore'
 
@@ -15,20 +16,8 @@ export default function ImageCell({ value, onChange }) {
   const [menu, setMenu] = useState(null) // { x, y } | null
   const fileRef = useRef(null)
   const dragDepth = useRef(0)
-
-  useEffect(() => {
-    if (!menu) return
-    const close = () => setMenu(null)
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') setMenu(null)
-    }
-    window.addEventListener('mousedown', close)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('mousedown', close)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [menu])
+  const closeMenu = useCallback(() => setMenu(null), [])
+  const [hovered, setHovered] = useState(false)
 
   const doUpload = async (file) => {
     if (!file) return
@@ -42,6 +31,22 @@ export default function ImageCell({ value, onChange }) {
       setUploading(false)
     }
   }
+
+  // Fallback for browsers that block clipboard.read(): hover the cell and
+  // press Ctrl+V — the native paste event carries the image with no prompt.
+  useEffect(() => {
+    if (!hovered || uploading) return
+    const onPaste = (e) => {
+      const t = e.target
+      if (t?.closest?.('input, textarea, [contenteditable="true"]')) return
+      const file = Array.from(e.clipboardData?.files || []).find((f) => f.type.startsWith('image/'))
+      if (!file) return
+      e.preventDefault()
+      doUpload(file)
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [hovered, uploading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleFile = async (e) => {
     const file = e.target.files?.[0]
@@ -74,28 +79,6 @@ export default function ImageCell({ value, onChange }) {
     else useUiStore.getState().showToast('Drop an image file here')
   }
 
-  const handlePasteFromClipboard = async () => {
-    setMenu(null)
-    try {
-      if (!navigator.clipboard?.read) {
-        useUiStore.getState().showToast('Clipboard paste isn\u2019t supported in this browser')
-        return
-      }
-      const items = await navigator.clipboard.read()
-      for (const item of items) {
-        const type = item.types.find((t) => t.startsWith('image/'))
-        if (type) {
-          const blob = await item.getType(type)
-          await doUpload(new File([blob], 'pasted-image.png', { type }))
-          return
-        }
-      }
-      useUiStore.getState().showToast('No image found on the clipboard')
-    } catch {
-      useUiStore.getState().showToast('Could not read clipboard \u2014 allow paste permission and try again')
-    }
-  }
-
   return (
     <div
       className="relative flex h-full w-full items-center justify-center py-0.5"
@@ -103,9 +86,12 @@ export default function ImageCell({ value, onChange }) {
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       onContextMenu={(e) => {
         e.preventDefault()
-        setMenu({ x: e.clientX, y: e.clientY })
+        e.stopPropagation()
+        if (!uploading) setMenu({ x: e.clientX, y: e.clientY })
       }}
     >
       <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} className="hidden" />
@@ -139,7 +125,7 @@ export default function ImageCell({ value, onChange }) {
           whileTap={{ scale: 0.94 }}
           transition={{ type: 'spring', stiffness: 500, damping: 26 }}
           onClick={() => fileRef.current?.click()}
-          title="Click to browse, drop an image, or right-click to paste"
+          title="Click to browse, drop an image, right-click → Paste, or hover + Ctrl+V"
           className="flex h-5 w-7 items-center justify-center rounded-[3px] border border-dashed transition-colors hover:bg-black/5"
           style={{
             borderColor: dragOver ? 'var(--ta-accent)' : 'var(--tad-border)',
@@ -150,37 +136,10 @@ export default function ImageCell({ value, onChange }) {
         </motion.button>
       )}
 
-      <AnimatePresence>
-        {menu && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.92, y: -4 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.92, y: -4 }}
-            transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-            onMouseDown={(e) => e.stopPropagation()}
-            className="ta-glass-popover fixed z-[220] flex flex-col gap-0.5 rounded-lg border p-1 shadow-xl"
-            style={{
-              left: menu.x,
-              top: menu.y,
-              backgroundColor: 'var(--ta-surface)',
-              borderColor: 'var(--ta-slate)',
-              transformOrigin: 'top left',
-            }}
-          >
-            <motion.button
-              type="button"
-              whileHover={{ x: 2, backgroundColor: 'rgba(0,0,0,0.05)' }}
-              whileTap={{ scale: 0.97 }}
-              onClick={handlePasteFromClipboard}
-              className="flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-left text-[10px] font-medium"
-              style={{ color: 'var(--ta-ink)' }}
-            >
-              <ClipboardPaste size={11} style={{ color: 'var(--ta-accent)' }} />
-              Paste image
-            </motion.button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Portalled to <body>: the table scroller has `contain: layout paint`,
+          which turns it into the containing block for position:fixed
+          children and clips them — an inline menu never showed up. */}
+      <PasteImageMenu pos={menu} onClose={closeMenu} onFile={doUpload} />
     </div>
   )
 }
