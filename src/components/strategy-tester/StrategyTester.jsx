@@ -2,6 +2,7 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { ArrowLeft, ChevronLeft, ChevronRight, LayoutGrid, LineChart, List, PanelRightClose, PanelRightOpen, Share2, Table2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
+import { useScrollingFlag } from '../../hooks/useScrollingFlag'
 import { tradeThemeCssVars, tradeHeaderCssVars, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
 import { MONTH_NAMES } from '../../utils/strategyTesterFields'
 import StrategyTesterThemePicker from './StrategyTesterThemePicker'
@@ -167,6 +168,9 @@ function MonthNav() {
 // bolted-on tool.
 export default function StrategyTester() {
   const isOpen = useStrategyTesterStore((s) => s.isOpen)
+  // Freezes hover/transitions/looping animations while a finger or wheel is
+  // scrolling (same flag Trade Analysis uses; the root carries data-ta-theme).
+  useScrollingFlag(isOpen)
   const theme = useStrategyTesterStore((s) => s.theme)
   const activeView = useStrategyTesterStore((s) => s.activeView)
   const entriesView = useStrategyTesterStore((s) => s.entriesView) || 'list'
@@ -215,7 +219,7 @@ export default function StrategyTester() {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, delay: 0.05, ease: EASE_OUT }}
-            className="flex h-8 shrink-0 items-center gap-1.5 border-b px-2"
+            className="st-topbar ta-scroll flex h-8 shrink-0 items-center gap-1.5 overflow-x-auto overflow-y-hidden border-b px-2"
             style={{ backgroundColor: 'var(--ta-surface)', borderColor: 'var(--ta-slate)' }}
           >
             <motion.button

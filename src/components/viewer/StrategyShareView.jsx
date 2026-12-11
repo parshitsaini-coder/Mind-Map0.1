@@ -475,7 +475,7 @@ export default function StrategyShareView({ shareId }) {
             )}
           </AnimatePresence>
         </div>
-        <ImageLightbox blurCorner />
+        <ImageLightbox blurCorner={state.row?.payload?.blurChartName !== false} unmasked={state.row?.payload?.blurChartName === false} />
       </div>
     </MotionConfig>
   )

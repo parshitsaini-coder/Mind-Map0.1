@@ -24,9 +24,10 @@ export function strategyShareUrl(id) {
 // What a visitor needs, and nothing else: this ONE strategy (name + fields +
 // options), its entries (all months, extra rows included) and the list of
 // extra-row ids. Other strategies, mind maps and account data never leave.
-export function buildStrategyPayload(strategy, entries) {
+export function buildStrategyPayload(strategy, entries, blurChartName = true) {
   if (!strategy) return null
   return {
+    blurChartName: blurChartName !== false,
     strategy,
     entries: entries?.[strategy.id] || {},
     rows: entries?.[ROWS_KEY]?.[strategy.id] || {},
@@ -39,7 +40,7 @@ const mapError = (error) => {
   return m || 'Something went wrong.'
 }
 
-export async function createStrategyShare({ userId, strategy, entries, themeName, expiryValue }) {
+export async function createStrategyShare({ userId, strategy, entries, themeName, expiryValue, blurChartName = true }) {
   if (!isSupabaseConfigured) return { error: 'Cloud save isn’t set up yet (missing Supabase keys) — see SUPABASE_SETUP.md.' }
   if (!userId) return { error: 'Log in first — a share link needs somewhere to save to.' }
   const id = generateShareId()
@@ -48,7 +49,7 @@ export async function createStrategyShare({ userId, strategy, entries, themeName
     user_id: userId,
     strategy_id: strategy.id,
     strategy_name: strategy.name,
-    payload: buildStrategyPayload(strategy, entries),
+    payload: buildStrategyPayload(strategy, entries, blurChartName),
     theme_name: themeName,
     expires_at: expiryToTimestamp(expiryValue),
     ended_at: null,
@@ -60,13 +61,18 @@ export async function createStrategyShare({ userId, strategy, entries, themeName
 }
 
 // Owner side: push the latest data into an existing link.
-export async function updateStrategyShareData(id, { strategy, entries, themeName }) {
+export async function updateStrategyShareData(id, { strategy, entries, themeName, blurChartName }) {
   if (!isSupabaseConfigured || !id) return { error: 'not-configured' }
+  // Keep the link's current blur choice unless the caller sets one.
+  if (blurChartName === undefined) {
+    const { data: cur } = await supabase.from('strategy_shares').select('blur:payload->>blurChartName').eq('id', id).maybeSingle()
+    blurChartName = cur?.blur !== 'false'
+  }
   const { data, error } = await supabase
     .from('strategy_shares')
     .update({
       strategy_name: strategy.name,
-      payload: buildStrategyPayload(strategy, entries),
+      payload: buildStrategyPayload(strategy, entries, blurChartName),
       theme_name: themeName,
       updated_at: new Date().toISOString(),
     })
@@ -82,7 +88,7 @@ export async function fetchOwnStrategyShares(userId, strategyId) {
   if (!isSupabaseConfigured || !userId) return []
   let q = supabase
     .from('strategy_shares')
-    .select('id, strategy_id, strategy_name, expires_at, ended_at, view_count, updated_at, created_at')
+    .select('id, strategy_id, strategy_name, expires_at, ended_at, view_count, updated_at, created_at, blur:payload->>blurChartName')
     .eq('user_id', userId)
     .is('ended_at', null)
     .order('created_at', { ascending: false })

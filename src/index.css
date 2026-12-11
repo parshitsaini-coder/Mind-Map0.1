@@ -2722,3 +2722,56 @@ body {
 .st-side:hover::after, .st-side.is-set::after { opacity: 0.55; animation: none; }
 @keyframes stSideGlow { 0%, 100% { opacity: 0; } 50% { opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .st-side::after { animation: none; } }
+
+/* ── Strategy Tester: smooth scrolling on phone / tablet / PC ──────────────
+   - Scrollers get momentum scrolling, no scroll chaining into the page and
+     paint containment, so a swipe only moves painted layers.
+   - While scrolling (data-scrolling, set by useScrollingFlag) hover, row
+     transitions and looping animations are frozen and the grid ignores
+     pointer events — nothing restyles under the finger.
+   - On touch / small screens the entrance cascades and the costly shadows
+     are dropped. A mouse on a big screen keeps the full look. */
+.st-scroller,
+.st-cards-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+  contain: layout paint;
+  -webkit-tap-highlight-color: transparent;
+}
+.st-scroller { scroll-behavior: auto; }
+.st-topbar {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+.st-topbar::-webkit-scrollbar { display: none; }
+.st-topbar > * { flex-shrink: 0; }
+
+[data-scrolling="1"] .st-scroller,
+[data-scrolling="1"] .st-cards-scroll { pointer-events: none; }
+[data-scrolling="1"] .st-scroller *,
+[data-scrolling="1"] .st-scroller *::before,
+[data-scrolling="1"] .st-scroller *::after,
+[data-scrolling="1"] .st-cards-scroll *,
+[data-scrolling="1"] .st-cards-scroll *::before,
+[data-scrolling="1"] .st-cards-scroll *::after {
+  transition: none !important;
+  animation-play-state: paused !important;
+}
+
+@media (hover: none), (max-width: 1024px) {
+  .st-row-in,
+  .st-hd-in,
+  .st-tile,
+  .st-card,
+  .st-item-in,
+  .st-chip-in { animation: none !important; }
+  .st-table tbody tr:hover td,
+  .st-table tbody tr:hover .st-td-date { background-color: inherit; }
+  .st-table td { transition: none; }
+  .st-card-strat:hover { background-color: transparent; }
+  .st-hd-chip, .st-side { box-shadow: none !important; }
+  .st-side::after { display: none; }
+}

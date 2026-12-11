@@ -137,7 +137,7 @@ export default function StrategyTesterCards() {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+      <div className="st-cards-scroll ta-scroll min-h-0 flex-1 overflow-y-auto pr-1">
         {visibleStrategies.length === 0 ? (
           <p className="p-6 text-center text-[11px]" style={{ color: 'var(--ta-slate)' }}>
             No strategy with fields yet — switch to List and click a strategy's + to add a field.

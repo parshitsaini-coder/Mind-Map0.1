@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Share2, X, Link2, Copy, Check, ExternalLink, Eye, Loader2, Clock3, RefreshCw, LogIn, Sparkles, Ban, Send } from 'lucide-react'
+import { Share2, X, Link2, Copy, Check, ExternalLink, Eye, Loader2, Clock3, RefreshCw, LogIn, Sparkles, Ban, Send, EyeOff } from 'lucide-react'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 import { useAuthStore } from '../../store/authStore'
 import { useUiStore } from '../../store/uiStore'
@@ -47,6 +47,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
   const [copiedId, setCopiedId] = useState(null)
   const [justCreated, setJustCreated] = useState(null)
   const [syncing, setSyncing] = useState(null)
+  const [blurName, setBlurName] = useState(true)
 
   const stats = useMemo(() => {
     if (!strategy) return null
@@ -59,7 +60,9 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
   const reload = useCallback(async () => {
     if (!user?.id || !strategyId) return
     setLoading(true)
-    setLinks(await fetchOwnStrategyShares(user.id, strategyId))
+    const rows = await fetchOwnStrategyShares(user.id, strategyId)
+    setLinks(rows)
+    if (rows.length) setBlurName(rows[0].blur !== 'false')
     setLoading(false)
   }, [user?.id, strategyId])
 
@@ -100,6 +103,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
       entries: useStrategyTesterStore.getState().entries,
       themeName: useStrategyTesterStore.getState().theme,
       expiryValue: expiry,
+      blurChartName: blurName,
     })
     setCreating(false)
     if (res.error) {
@@ -133,6 +137,17 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
       useUiStore.getState().showToast('Shared view updated')
       reload()
     }
+  }
+
+  // Flip the switch → new links use it, and live links switch right away.
+  const toggleBlur = async () => {
+    const next = !blurName
+    setBlurName(next)
+    if (!links.length || !strategy) return
+    const st = useStrategyTesterStore.getState()
+    await Promise.all(links.map((l) => updateStrategyShareData(l.id, { strategy, entries: st.entries, themeName: st.theme, blurChartName: next })))
+    setLinks((ls) => ls.map((l) => ({ ...l, blur: String(next) })))
+    useUiStore.getState().showToast(next ? 'Username blurred on shared charts' : 'Username visible on shared charts')
   }
 
   const send = async (id) => {
@@ -206,6 +221,38 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
                     <p>
                       Anyone with the link sees this strategy's <b>Table</b> and <b>Analysis</b> (all months) — view-only, no login needed. Other strategies and
                       your account stay private. It updates by itself while you edit.
+                    </p>
+                  </div>
+
+                  {/* Chart username blur */}
+                  <div className="flex flex-col gap-1 rounded-xl border p-2.5" style={{ borderColor: blurName ? 'var(--ta-accent)' : 'var(--ta-slate)', transition: 'border-color .2s' }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-[10.5px] font-semibold">
+                        <AnimatePresence mode="wait" initial={false}>
+                          <motion.span key={blurName ? 'on' : 'off'} initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={SPRING} className="flex">
+                            {blurName ? <EyeOff size={13} /> : <Eye size={13} style={{ color: 'var(--ta-slate)' }} />}
+                          </motion.span>
+                        </AnimatePresence>
+                        Blur username on chart images
+                      </span>
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.9 }}
+                        onClick={toggleBlur}
+                        role="switch"
+                        aria-checked={blurName}
+                        title={blurName ? 'Username is blurred — tap to show it' : 'Username is shown — tap to blur it'}
+                        className="relative flex h-5 w-9 shrink-0 items-center rounded-full p-0.5"
+                        animate={{ backgroundColor: blurName ? 'var(--ta-accent)' : 'color-mix(in srgb, var(--ta-slate) 60%, transparent)' }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        <motion.span layout transition={{ type: 'spring', stiffness: 500, damping: 30 }} className="h-4 w-4 rounded-full shadow" style={{ backgroundColor: '#fffcf2', marginLeft: blurName ? 'auto' : 0 }} />
+                      </motion.button>
+                    </div>
+                    <p className="text-[9px] leading-snug" style={{ color: 'var(--ta-slate)' }}>
+                      {blurName
+                        ? 'Blurred — the TradingView username in the top-left of chart screenshots is hidden for viewers, even when they zoom.'
+                        : 'Shown — viewers see the chart screenshots exactly as uploaded, including the TradingView username.'}
                     </p>
                   </div>
 
