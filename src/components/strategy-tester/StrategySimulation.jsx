@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, animate, motion, useReducedMotion } from 'framer-motion'
 import { animate as anime, stagger } from 'animejs'
 import { ChevronLeft, ChevronRight, FlaskConical, RotateCcw, Trophy, X } from 'lucide-react'
@@ -83,6 +83,10 @@ const CSS = `
 @keyframes sim-pulse { 0% { transform: scale(.6); opacity: .75 } 100% { transform: scale(2.8); opacity: 0 } }
 .sim-row { animation: sim-row .38s cubic-bezier(.16,1,.3,1) backwards }
 @keyframes sim-row { from { opacity: 0; transform: translate3d(-10px,0,0) } }
+.sim-glow { animation: sim-breathe 3.4s ease-in-out infinite }
+@keyframes sim-breathe { 50% { opacity: .22 } }
+.sim-dash { animation: sim-dashmove 1.4s linear infinite }
+@keyframes sim-dashmove { to { stroke-dashoffset: -16 } }
 .sim-input { background: var(--ta-bg); border: 1px solid ${LINE}; border-radius: var(--sim-r-ctl); color: var(--ta-ink); transition: border-color .15s ease, box-shadow .2s ease }
 .sim-input:focus { outline: none; border-color: var(--ta-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ta-accent) 25%, transparent) }
 @media (prefers-reduced-motion: reduce) { .sim-root *, .sim-root *::before, .sim-root *::after { animation: none !important } .sim-draw { stroke-dashoffset: 0 } }
@@ -234,84 +238,216 @@ function Segmented({ value, onChange, options, id }) {
 
 // ---------- charts (plain SVG) ----------
 
+// Monotone cubic through the points (smooth, never overshoots a trade).
+function smoothPts(pts) {
+  const n = pts.length
+  if (n === 0) return ''
+  const f = (v) => v.toFixed(1)
+  if (n === 1) return `M${f(pts[0][0])} ${f(pts[0][1])}`
+  const dx = []
+  const m = []
+  const t = new Array(n).fill(0)
+  for (let i = 0; i < n - 1; i++) { dx[i] = pts[i + 1][0] - pts[i][0]; m[i] = (pts[i + 1][1] - pts[i][1]) / (dx[i] || 1) }
+  t[0] = m[0]
+  t[n - 1] = m[n - 2]
+  for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue }
+    const a = t[i] / m[i]
+    const b = t[i + 1] / m[i]
+    const h = Math.hypot(a, b)
+    if (h > 3) { const k = 3 / h; t[i] = k * a * m[i]; t[i + 1] = k * b * m[i] }
+  }
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3
+    d += ` C${f(pts[i][0] + h)} ${f(pts[i][1] + t[i] * h)} ${f(pts[i + 1][0] - h)} ${f(pts[i + 1][1] - t[i + 1] * h)} ${f(pts[i + 1][0])} ${f(pts[i + 1][1])}`
+  }
+  return d
+}
+
+const niceTicks = (lo, hi, count = 5) => {
+  const raw = (hi - lo) / count
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((v) => v >= raw) || mag * 10
+  const out = []
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6))
+  return { ticks: out, step }
+}
+
+const UP = '#22c55e'
+const DOWN = '#ef4444'
+
 function EquityChart({ curve, capital, band, trades }) {
+  const uid = useId().replace(/:/g, '')
   const W = 800
-  const H = 205
-  const P = { l: 52, r: 14, t: 14, b: 24 }
+  const H = 240
+  const P = { l: 50, r: 16, t: 18, b: 26 }
   const [hover, setHover] = useState(null)
+  const lineRef = useRef(null)
+  const glowRef = useRef(null)
+  const clipRef = useRef(null)
+  const headRef = useRef(null)
   const n = Math.max(1, curve.length - 1)
-  const all = [...curve.map((c) => c.equity), capital, ...(band ? [...band.p10, ...band.p90] : [])]
+  const eq = curve.map((c) => c.equity)
+  const all = [...eq, capital, ...(band ? [...band.p10, ...band.p90] : [])]
   let lo = Math.min(...all)
   let hi = Math.max(...all)
   if (hi - lo < 1) { hi += 1; lo -= 1 }
-  const pad = (hi - lo) * 0.08
+  const pad = (hi - lo) * 0.12
   lo -= pad
   hi += pad
   const X = (i) => P.l + (i / n) * (W - P.l - P.r)
   const Y = (v) => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b)
-  const path = (arr) => arr.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' ')
-  const eq = curve.map((c) => c.equity)
-  const line = path(eq)
-  const area = `${line} L${X(eq.length - 1)} ${Y(lo)} L${X(0)} ${Y(lo)} Z`
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => lo + (hi - lo) * t)
-  const up = eq[eq.length - 1] >= capital
-  const col = up ? '#16a34a' : '#dc2626'
+  const yb = Y(capital)
+  const bottom = H - P.b
+  const line = smoothPts(eq.map((v, i) => [X(i), Y(v)]))
+  const area = `${line} L${X(eq.length - 1).toFixed(1)} ${yb.toFixed(1)} L${X(0).toFixed(1)} ${yb.toFixed(1)} Z`
+  const last = eq[eq.length - 1]
+  const up = last >= capital
+  const off = Math.min(1, Math.max(0, (yb - P.t) / (bottom - P.t)))
+  const { ticks, step } = niceTicks(lo, hi)
+  const td = step < 1 ? 2 : step % 1 ? 1 : 0
+  const xi = [...new Set(Array.from({ length: Math.min(5, n + 1) }, (_, k) => Math.round((k * n) / (Math.min(5, n + 1) - 1 || 1))))]
+  const multiYear = curve[1]?.date && curve[n]?.date && curve[1].date.slice(0, 4) !== curve[n].date.slice(0, 4)
+  const xLabel = (i) => (band ? `trade ${i}` : i === 0 ? 'Start' : multiYear ? (curve[i]?.date || '').slice(2) : (curve[i]?.date || '').slice(5))
+  const ip = eq.reduce((m, v, i) => (v > eq[m] ? i : m), 0)
+  const il = eq.reduce((m, v, i) => (v < eq[m] ? i : m), 0)
+  const sig = `${eq.length}:${last.toFixed(2)}:${capital}:${band ? 1 : 0}`
+
+  // Draw the line, wipe the fill, and carry the glowing head along with it.
+  useLayoutEffect(() => {
+    const path = lineRef.current
+    if (!path) return undefined
+    const L = path.getTotalLength()
+    const set = (t) => {
+      for (const el of [path, glowRef.current]) if (el) { el.style.strokeDasharray = `${L}`; el.style.strokeDashoffset = `${L * (1 - t)}` }
+      const pt = path.getPointAtLength(L * t)
+      clipRef.current?.setAttribute('width', String(Math.max(0, pt.x - P.l + 3)))
+      headRef.current?.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`)
+    }
+    const done = () => {
+      for (const el of [path, glowRef.current]) if (el) el.style.strokeDasharray = 'none'
+      clipRef.current?.setAttribute('width', String(W))
+    }
+    if (reducedPref()) { set(1); done(); return undefined }
+    set(0)
+    const c = animate(0, 1, { duration: 1.7, ease: [0.22, 1, 0.36, 1], onUpdate: set, onComplete: done })
+    return () => c.stop()
+  }, [sig]) // eslint-disable-line
+
   const move = (e) => {
     const r = e.currentTarget.getBoundingClientRect()
     const x = ((e.clientX - r.left) / r.width) * W
-    const i = Math.round(((x - P.l) / (W - P.l - P.r)) * n)
-    setHover(Math.max(0, Math.min(n, i)))
+    setHover(Math.max(0, Math.min(n, Math.round(((x - P.l) / (W - P.l - P.r)) * n))))
   }
   const hv = hover != null ? curve[hover] : null
   const ht = hover > 0 ? trades[hover - 1] : null
+  const strokeUrl = band ? 'var(--ta-accent)' : `url(#${uid}s)`
+  const pctNow = capital > 0 ? ((last - capital) / capital) * 100 : 0
+  const chips = band
+    ? [['Typical end', plain(band.p50[band.p50.length - 1]), 'var(--ta-accent)'], ['Good case', plain(band.p90[band.p90.length - 1]), UP], ['Bad case', plain(band.p10[band.p10.length - 1]), DOWN]]
+    : [['Now', `${plain(last)} (${pctNow >= 0 ? '+' : '−'}${Math.abs(pctNow).toFixed(1)}%)`, up ? UP : DOWN], ['Peak', plain(eq[ip]), UP], ['Low', plain(eq[il]), DOWN], ['Trades', String(trades.length), 'var(--ta-slate)']]
+  const tipW = 168
+  const tipX = hover != null ? Math.min(W - P.r - tipW, Math.max(P.l, X(hover) + (X(hover) > W * 0.6 ? -tipW - 12 : 12))) : 0
+  const marks = band ? [] : [['Peak', ip, UP, -11], ['Low', il, DOWN, 17]].filter(([, i]) => i > 0 && i < eq.length - 1 && eq[ip] !== eq[il])
+
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full touch-none select-none" onPointerMove={move} onPointerLeave={() => setHover(null)} role="img" aria-label="Account balance after each trade">
-      <defs>
-        <linearGradient id="simArea" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={col} stopOpacity="0.32" />
-          <stop offset="1" stopColor={col} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {ticks.map((t, i) => (
-        <g key={i}>
-          <line x1={P.l} x2={W - P.r} y1={Y(t)} y2={Y(t)} stroke="currentColor" strokeOpacity="0.1" />
-          <text x={P.l - 6} y={Y(t) + 3} textAnchor="end" fontSize="9" fill="currentColor" opacity="0.65">{plain(t)}</text>
-        </g>
-      ))}
-      <line x1={P.l} x2={W - P.r} y1={Y(capital)} y2={Y(capital)} stroke="currentColor" strokeOpacity="0.45" strokeDasharray="4 4" />
-      <text x={W - P.r} y={Y(capital) - 4} textAnchor="end" fontSize="8.4" fill="currentColor" opacity="0.6">start {plain(capital)}</text>
-      {band ? (
-        <>
-          <path d={`${path(band.p90)} ${band.p10.map((v, i) => `L${X(band.p10.length - 1 - i)} ${Y(band.p10[band.p10.length - 1 - i])}`).join(' ')} Z`} fill="var(--ta-accent)" opacity="0.16" />
-          <path d={path(band.p50)} fill="none" stroke="var(--ta-accent)" strokeWidth="2.2" pathLength="1" className="sim-draw" strokeLinejoin="round" />
-        </>
-      ) : (
-        <>
-          <path d={area} fill="url(#simArea)" className="sim-fade" />
-          <path d={line} fill="none" stroke={col} strokeWidth="2.4" pathLength="1" className="sim-draw" strokeLinejoin="round" strokeLinecap="round" />
-        </>
-      )}
-      {!band && trades.length <= 80 && trades.map((t, i) => <circle key={i} className="sim-pop" style={{ animationDelay: `${650 + Math.min(i, 60) * 14}ms` }} cx={X(i + 1)} cy={Y(t.equity)} r="2.8" fill={t.pnl > 0 ? '#16a34a' : t.pnl < 0 ? '#dc2626' : '#64748b'} />)}
-      {!band && eq.length > 1 && (
-        <g>
-          <circle className="sim-pulse" cx={X(eq.length - 1)} cy={Y(eq[eq.length - 1])} r="5" fill={col} />
-          <circle cx={X(eq.length - 1)} cy={Y(eq[eq.length - 1])} r="3.6" fill={col} stroke="var(--ta-surface)" strokeWidth="1.5" />
-        </g>
-      )}
-      <text x={P.l} y={H - 6} fontSize="8.4" fill="currentColor" opacity="0.6">{band ? 'trade 0' : curve[1]?.date || ''}</text>
-      <text x={W - P.r} y={H - 6} textAnchor="end" fontSize="8.4" fill="currentColor" opacity="0.6">{band ? `trade ${n}` : curve[curve.length - 1]?.date || ''}</text>
-      {hv && !band && (
-        <g>
-          <line x1={X(hover)} x2={X(hover)} y1={P.t} y2={H - P.b} stroke="currentColor" strokeOpacity="0.35" />
-          <circle cx={X(hover)} cy={Y(hv.equity)} r="4.5" fill="var(--ta-surface)" stroke={col} strokeWidth="2" />
-          <g transform={`translate(${Math.min(W - 190, Math.max(P.l, X(hover) - 78))} ${P.t})`}>
-            <rect width="176" height="42" rx="9" fill="var(--ta-ink)" opacity="0.92" />
-            <text x="8" y="17" fontSize="9" fontWeight="700" fill="var(--ta-bg,#fff)">{hover === 0 ? 'Start' : `#${hover} · ${hv.date}`}</text>
-            <text x="8" y="34" fontSize="9" fill="var(--ta-bg,#fff)">{plain(hv.equity)}{ht ? `  (${money(ht.pnl)})` : ''}</text>
+    <div>
+      <div className="mb-1 flex flex-wrap items-center gap-1.5">
+        {chips.map(([k, v, c], i) => (
+          <motion.span key={k} initial={{ opacity: 0, y: 6, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ ...SPRING, delay: 0.25 + i * 0.07 }} className="inline-flex items-center gap-1.5 rounded-full px-2 py-[2px] text-[length:var(--sim-fs-xs)] font-bold tabular-nums" style={{ backgroundColor: 'var(--ta-bg)' }}>
+            <i className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: c }} />
+            <span className="opacity-80">{k}</span>
+            <span>{v}</span>
+          </motion.span>
+        ))}
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full touch-none select-none" onPointerMove={move} onPointerLeave={() => setHover(null)} role="img" aria-label="Account balance after each trade">
+        <defs>
+          <linearGradient id={`${uid}s`} gradientUnits="userSpaceOnUse" x1="0" y1={P.t} x2="0" y2={bottom}>
+            <stop offset="0" stopColor={UP} /><stop offset={Math.max(0, off - 0.012)} stopColor={UP} />
+            <stop offset={Math.min(1, off + 0.012)} stopColor={DOWN} /><stop offset="1" stopColor={DOWN} />
+          </linearGradient>
+          <linearGradient id={`${uid}u`} gradientUnits="userSpaceOnUse" x1="0" y1={P.t} x2="0" y2={yb}>
+            <stop offset="0" stopColor={UP} stopOpacity="0.42" /><stop offset="1" stopColor={UP} stopOpacity="0.02" />
+          </linearGradient>
+          <linearGradient id={`${uid}d`} gradientUnits="userSpaceOnUse" x1="0" y1={yb} x2="0" y2={bottom}>
+            <stop offset="0" stopColor={DOWN} stopOpacity="0.02" /><stop offset="1" stopColor={DOWN} stopOpacity="0.4" />
+          </linearGradient>
+          <linearGradient id={`${uid}x`} gradientUnits="userSpaceOnUse" x1="0" y1={P.t} x2="0" y2={bottom}>
+            <stop offset="0" stopColor="currentColor" stopOpacity="0" /><stop offset="0.5" stopColor="currentColor" stopOpacity="0.5" /><stop offset="1" stopColor="currentColor" stopOpacity="0" />
+          </linearGradient>
+          <clipPath id={`${uid}w`}><rect ref={clipRef} x={P.l - 3} y="0" width={W} height={H} /></clipPath>
+          <clipPath id={`${uid}a`}><rect x="0" y="0" width={W} height={yb} /></clipPath>
+          <clipPath id={`${uid}b`}><rect x="0" y={yb} width={W} height={H - yb} /></clipPath>
+          {!LITE && <filter id={`${uid}g`} x="-5%" y="-30%" width="110%" height="160%"><feGaussianBlur stdDeviation="4.5" /></filter>}
+        </defs>
+
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={P.l} x2={W - P.r} y1={Y(t)} y2={Y(t)} stroke="currentColor" strokeOpacity="0.1" strokeDasharray="2 5" />
+            <text x={P.l - 8} y={Y(t) + 3} textAnchor="end" fontSize="9" fontWeight="600" fill="currentColor" opacity="0.7">{plain(t, td)}</text>
           </g>
+        ))}
+        {xi.map((i) => <text key={i} x={X(i)} y={H - 7} textAnchor={i === 0 ? 'start' : i === n ? 'end' : 'middle'} fontSize="9" fontWeight="600" fill="currentColor" opacity="0.65">{xLabel(i)}</text>)}
+
+        <g clipPath={`url(#${uid}w)`}>
+          {band ? (
+            <path d={`${smoothPts(band.p90.map((v, i) => [X(i), Y(v)]))} ${smoothPts(band.p10.map((v, i) => [X(i), Y(v)]).reverse()).replace('M', 'L')} Z`} fill="var(--ta-accent)" opacity="0.16" />
+          ) : (
+            <>
+              <path d={area} fill={`url(#${uid}u)`} clipPath={`url(#${uid}a)`} />
+              <path d={area} fill={`url(#${uid}d)`} clipPath={`url(#${uid}b)`} />
+            </>
+          )}
         </g>
-      )}
-    </svg>
+
+        <line x1={P.l} x2={W - P.r} y1={yb} y2={yb} stroke="currentColor" strokeOpacity="0.5" strokeWidth="1" strokeDasharray="4 4" className="sim-dash" />
+        <g transform={`translate(${W - P.r} ${yb})`}>
+          <rect x="-62" y="-17" width="62" height="14" rx="7" fill="var(--ta-bg)" stroke="currentColor" strokeOpacity="0.2" />
+          <text x="-31" y="-7" textAnchor="middle" fontSize="8.6" fontWeight="700" fill="currentColor" opacity="0.85">start {plain(capital)}</text>
+        </g>
+
+        {!LITE && <path ref={glowRef} d={line} fill="none" stroke={strokeUrl} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" filter={`url(#${uid}g)`} className="sim-glow" />}
+        <path ref={lineRef} d={line} fill="none" stroke={strokeUrl} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+
+        {!band && trades.length <= 80 && trades.map((t, i) => (
+          <circle key={i} className="sim-pop" style={{ animationDelay: `${0.12 + (i / n) * 1.5}s` }} cx={X(i + 1)} cy={Y(t.equity)} r="2.7" fill={t.pnl > 0 ? UP : t.pnl < 0 ? DOWN : '#64748b'} stroke="var(--ta-surface)" strokeWidth="1.2" />
+        ))}
+
+        {marks.map(([label, i, c, dy]) => {
+          const mx = Math.min(W - P.r - 34, Math.max(P.l + 34, X(i)))
+          return (
+            <g key={label} className="sim-pop" style={{ animationDelay: '1.7s' }}>
+              <circle cx={X(i)} cy={Y(eq[i])} r="5.5" fill="none" stroke={c} strokeWidth="1.4" opacity="0.8" />
+              <text x={mx} y={Y(eq[i]) + dy} textAnchor="middle" fontSize="9" fontWeight="700" fill={c}>{label} {plain(eq[i])}</text>
+            </g>
+          )
+        })}
+
+        <g ref={headRef}>
+          <circle className="sim-pulse" r="5" fill={band ? 'var(--ta-accent)' : up ? UP : DOWN} />
+          <circle r="4.2" fill={band ? 'var(--ta-accent)' : up ? UP : DOWN} stroke="var(--ta-surface)" strokeWidth="1.8" />
+        </g>
+
+        {hv && !band && (
+          <g pointerEvents="none">
+            <motion.g initial={false} animate={{ x: X(hover) }} transition={SPRING}>
+              <line y1={P.t} y2={bottom} stroke={`url(#${uid}x)`} strokeWidth="1.2" />
+            </motion.g>
+            <motion.circle initial={false} animate={{ cx: X(hover), cy: Y(hv.equity) }} transition={SPRING} r="5.5" fill="var(--ta-surface)" stroke={hv.equity >= capital ? UP : DOWN} strokeWidth="2.6" />
+            <motion.g initial={false} animate={{ x: tipX, y: P.t }} transition={SPRING}>
+              <rect width={tipW} height="52" rx="10" fill="var(--ta-ink)" opacity="0.94" />
+              <text x="10" y="16" fontSize="9" fontWeight="600" fill="var(--ta-bg,#fff)" opacity="0.75">{hover === 0 ? 'Start' : `Trade #${hover} · ${hv.date}`}</text>
+              <text x="10" y="35" fontSize="15" fontWeight="800" fill="var(--ta-bg,#fff)">{plain(hv.equity, 2)}</text>
+              {ht && <text x={tipW - 10} y="35" textAnchor="end" fontSize="10.5" fontWeight="800" fill={ht.pnl >= 0 ? '#4ade80' : '#f87171'}>{money(ht.pnl, 2)}</text>}
+              <text x="10" y="47" fontSize="8.6" fontWeight="600" fill="var(--ta-bg,#fff)" opacity="0.65">{capital > 0 ? `${((hv.equity - capital) / capital) * 100 >= 0 ? '+' : '−'}${Math.abs(((hv.equity - capital) / capital) * 100).toFixed(1)}% vs start` : ''}</text>
+            </motion.g>
+          </g>
+        )}
+      </svg>
+    </div>
   )
 }
 
