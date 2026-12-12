@@ -712,7 +712,7 @@ export default function StrategyShareView({ shareId }) {
           </button>
         </motion.header>
 
-        <div className={`ssv-scroll min-h-0 flex-1 ta-scroll ${tab === 'table' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`} style={{ color: 'var(--ta-ink)' }}>
+        <div className={`ssv-scroll min-h-0 flex-1 ta-scroll ${tab === 'table' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`} style={{ color: 'var(--ta-ink)', visibility: deepOpen ? 'hidden' : 'visible', transition: deepOpen ? 'visibility 0s linear .26s' : 'none' }}>
           <AnimatePresence mode="wait" initial={false}>
             {tab === 'table' ? (
               <motion.div key="table" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease: EASE }} className="flex min-h-0 flex-1 flex-col px-3 pb-3 pt-2">
