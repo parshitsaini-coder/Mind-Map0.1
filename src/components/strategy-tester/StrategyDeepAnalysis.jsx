@@ -10,6 +10,15 @@ const GREEN = 'color-mix(in srgb, #15803d 72%, var(--ta-ink))'
 const RED = 'color-mix(in srgb, #b91c1c 72%, var(--ta-ink))'
 const CARD = { backgroundColor: 'var(--ta-surface)', borderColor: 'color-mix(in srgb, var(--ta-slate) 30%, transparent)' }
 const MUTED = { color: 'var(--ta-ink)' }
+// Frosted-glass card, like the Trade Analysis cards: light sheen, bright rim and
+// a soft drop shadow. No backdrop blur, so scrolling stays smooth. Dark glass
+// themes supply their own dimmer rim and sheen through the --lg-* variables.
+const GLASS = {
+  backgroundColor: 'var(--ta-surface)',
+  backgroundImage: 'linear-gradient(150deg, var(--lg-sheen, rgba(255,255,255,0.5)) 0%, transparent 42%, transparent 64%, var(--lg-sheen, rgba(255,255,255,0.3)) 100%)',
+  borderColor: 'var(--lg-rim, rgba(255,255,255,0.9))',
+  boxShadow: 'inset 0 1px 0 var(--lg-spec, #fff), 0 14px 26px -16px rgba(20,30,50,0.55), 0 2px 6px -3px rgba(20,30,50,0.2)',
+}
 // Same scrollbar space above and below, so the pinned columns line up.
 const GUTTER = { scrollbarGutter: 'stable' }
 
@@ -22,10 +31,10 @@ const ANIM = `
 /* Heading letters rise one by one, then a light passes over the underline. */
 @keyframes sda-shine { from { transform: translateX(-100%) } to { transform: translateX(350%) } }
 .sda-shine { animation: sda-shine 1.1s ease-in-out .55s 2 both }
+.sda-card { transition: transform .2s ease }
+@media (hover: hover) { .sda-card:hover { transform: translateY(-2px) } }
 .sda-row { border-radius: 4px; transition: background-color .15s ease }
 @media (hover: hover) { .sda-row:hover { background-color: color-mix(in srgb, var(--ta-slate) 14%, transparent) } }
-/* Off-screen fields are not laid out or painted until they scroll near. */
-.sda-section { content-visibility: auto; contain-intrinsic-size: auto 150px }
 @media (prefers-reduced-motion: reduce) { .sda-in, .sda-bar, .sda-shine { animation: none } }
 `
 
@@ -72,7 +81,7 @@ const rateColor = (t) => (t.rate == null ? 'var(--ta-ink)' : t.rate >= 50 ? GREE
 function SummaryCard({ col, total, hasResult, delay }) {
   const t = col.total
   return (
-    <div className="sda-in rounded-xl border px-2 py-1.5" style={{ ...CARD, borderTop: `3px solid ${col.color}`, animationDelay: `${delay}ms` }}>
+    <div className="sda-in rounded-2xl border px-2.5 py-2" style={{ ...GLASS, borderTop: `3px solid ${col.color}`, animationDelay: `${delay}ms` }}>
       <div className="flex items-baseline justify-between gap-1">
         <span className="text-[13px] font-extrabold">{col.label}</span>
         <span className="text-[10px] font-bold tabular-nums" style={MUTED}>{total > 0 ? `${((t.count / total) * 100).toFixed(0)}%` : '–'}</span>
@@ -93,7 +102,7 @@ function SummaryCard({ col, total, hasResult, delay }) {
 // One small widget: every option of one field, counted inside one column.
 function FieldCard({ options, stats, total, hasResult }) {
   return (
-    <div className="min-w-0 rounded-xl border px-1.5 py-1 sm:px-2" style={CARD}>
+    <div className="sda-card min-w-0 rounded-2xl border px-1.5 py-2 sm:px-3" style={GLASS}>
       {hasResult && (
         <div className="flex justify-end gap-1 text-[8.5px] font-extrabold" style={MUTED}>
           <span className="w-4 text-right sm:w-5">No.</span>
@@ -222,8 +231,8 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year, 
 
       {/* All | Buy | Sell stays put; only the fields below scroll. */}
       {data.total > 0 && (
-        <div className="shrink-0 overflow-hidden border-b px-2.5 py-2" style={{ ...GUTTER, borderColor: CARD.borderColor }}>
-          <div className="grid gap-1.5" style={grid}>
+        <div className="shrink-0 overflow-hidden border-b px-2.5 pb-3.5 pt-2.5" style={{ ...GUTTER, borderColor: CARD.borderColor }}>
+          <div className="grid gap-1.5 sm:gap-2.5" style={grid}>
             {data.columns.map((col, i) => (
               <SummaryCard key={col.id} col={col} total={data.total} hasResult={data.hasResult} delay={60 + i * 50} />
             ))}
@@ -236,9 +245,9 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year, 
           <p className="sda-in py-8 text-center text-[11px]" style={MUTED}>Nothing logged here yet. Try “All months”.</p>
         ) : (
           data.fields.map((cat, n) => (
-            <section key={cat.fieldId} className="sda-section sda-in pt-3" style={{ animationDelay: `${120 + Math.min(n, 6) * 55}ms` }}>
+            <section key={cat.fieldId} className="sda-in pt-3" style={{ animationDelay: `${120 + Math.min(n, 6) * 55}ms` }}>
               <Title text={cat.label} className="mb-1.5 text-[13px]" />
-              <div className="grid items-start gap-1.5" style={grid}>
+              <div className="grid items-start gap-1.5 sm:gap-2.5" style={grid}>
                 {data.columns.map((col, i) => (
                   <FieldCard key={col.id} options={cat.options} stats={cat.stats[i]} total={col.total.count} hasResult={data.hasResult && cat.fieldId !== data.resultField} />
                 ))}

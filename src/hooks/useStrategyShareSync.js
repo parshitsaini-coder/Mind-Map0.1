@@ -113,7 +113,7 @@ export function useStrategyShareSync(active) {
       for (const [sid, ids] of Object.entries(byStrategy)) {
         const strategy = s.strategies.find((x) => x.id === sid)
         if (!strategy) continue
-        for (const id of ids) updateStrategyShareData(id, { strategy, entries: s.entries, themeName: s.theme })
+        for (const id of ids) updateStrategyShareData(id, { strategy, entries: s.entries })
       }
     }
 

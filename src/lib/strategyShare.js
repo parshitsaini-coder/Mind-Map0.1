@@ -86,21 +86,20 @@ export async function createStrategyShare({ userId, strategy, entries, themeName
   return { id: data.id, expiresAt: data.expires_at }
 }
 
-// Owner side: push the latest data into an existing link.
-export async function updateStrategyShareData(id, { strategy, entries, themeName, blurChartName, hiddenFields }) {
+// Owner side: push the latest DATA into an existing link. The link's settings
+// (hidden columns, username blur, theme) were fixed when it was created and are
+// never changed here; viewer editing is switched with setStrategyShareEditing.
+export async function updateStrategyShareData(id, { strategy, entries }) {
   if (!isSupabaseConfigured || !id) return { error: 'not-configured' }
-  // Keep the link's current blur / hidden-columns choice unless the caller sets one.
-  if (blurChartName === undefined || hiddenFields === undefined) {
-    const { data: cur } = await supabase.from('strategy_shares').select('blur:payload->>blurChartName, hidden:payload->hiddenFields').eq('id', id).maybeSingle()
-    if (blurChartName === undefined) blurChartName = cur?.blur !== 'false'
-    if (hiddenFields === undefined) hiddenFields = Array.isArray(cur?.hidden) ? cur.hidden : []
-  }
+  const { data: cur, error: readError } = await supabase.from('strategy_shares').select('blur:payload->>blurChartName, hidden:payload->hiddenFields').eq('id', id).maybeSingle()
+  // Without the link's own settings, pushing could expose hidden columns, so skip.
+  if (readError || !cur) return { error: readError ? mapError(readError) : 'Link not found.' }
+  const hidden = Array.isArray(cur.hidden) ? cur.hidden : []
   const { data, error } = await supabase
     .from('strategy_shares')
     .update({
       strategy_name: strategy.name,
-      payload: buildStrategyPayload(strategy, entries, blurChartName, hiddenFields),
-      theme_name: themeName,
+      payload: buildStrategyPayload(strategy, entries, cur.blur !== 'false', hidden),
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)

@@ -62,13 +62,14 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
     return { rows, months, fields: strategy.fields.length }
   }, [strategy, entries])
 
-  const reload = useCallback(async () => {
+  // `prefill` (only when the popup opens) copies the newest link's choices into the form.
+  const reload = useCallback(async (prefill = false) => {
     if (!user?.id || !strategyId) return
     setLoading(true)
     const rows = await fetchOwnStrategyShares(user.id, strategyId)
     setLinks(rows)
-    if (rows.length) {
-      setAllowEdit(rows.some((r) => r.allow_edit === true))
+    if (prefill && rows.length) {
+      setAllowEdit(rows[0].allow_edit === true)
       setBlurName(rows[0].blur !== 'false')
       setHiddenIds(Array.isArray(rows[0].hidden) ? rows[0].hidden : [])
     }
@@ -79,7 +80,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
     if (!open) return
     setError('')
     setJustCreated(null)
-    reload()
+    reload(true)
   }, [open, reload])
 
   useEffect(() => {
@@ -142,7 +143,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
     setSyncing(id)
     await pullViewerEditsNow() // merge what viewers changed first, so a push never overwrites it
     const st = useStrategyTesterStore.getState()
-    const res = await updateStrategyShareData(id, { strategy, entries: st.entries, themeName: st.theme })
+    const res = await updateStrategyShareData(id, { strategy, entries: st.entries })
     setSyncing(null)
     if (res.error) setError(res.error)
     else {
@@ -151,36 +152,10 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
     }
   }
 
-  // Flip the switch → new links use it, and live links switch right away.
-  const toggleBlur = async () => {
-    const next = !blurName
-    setBlurName(next)
-    if (!links.length || !strategy) return
-    await pullViewerEditsNow()
-    const st = useStrategyTesterStore.getState()
-    await Promise.all(links.map((l) => updateStrategyShareData(l.id, { strategy, entries: st.entries, themeName: st.theme, blurChartName: next })))
-    setLinks((ls) => ls.map((l) => ({ ...l, blur: String(next) })))
-    useUiStore.getState().showToast(next ? 'Username blurred on shared charts' : 'Username visible on shared charts')
-  }
-
-  // Viewer editing: ON → visitors can pick options, add options and edit cells;
-  // OFF → the link is view-only again right away. New links use the same setting.
-  const toggleEdit = async () => {
-    const next = !allowEdit
-    setAllowEdit(next)
-    if (!links.length) return
-    const results = await Promise.all(links.map((l) => setStrategyShareEditing(l.id, next)))
-    const failed = results.find((r) => r.error)
-    if (failed) {
-      setAllowEdit(!next)
-      setError(failed.error)
-      return
-    }
-    setError('')
-    setLinks((ls) => ls.map((l) => ({ ...l, allow_edit: next })))
-    notify()
-    useUiStore.getState().showToast(next ? 'Viewers can now edit this sheet' : 'Links are view-only again')
-  }
+  // The switches and column list above only set up the NEXT link. Links that
+  // already exist keep the settings they were created with.
+  const toggleBlur = () => setBlurName((v) => !v)
+  const toggleEdit = () => setAllowEdit((v) => !v)
   // One link only.
   const toggleLinkEdit = async (id) => {
     const cur = links.find((l) => l.id === id)
@@ -194,30 +169,13 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
     setError('')
     const nextLinks = links.map((l) => (l.id === id ? { ...l, allow_edit: next } : l))
     setLinks(nextLinks)
-    setAllowEdit(nextLinks.some((l) => l.allow_edit))
     notify()
     useUiStore.getState().showToast(next ? 'Editing ON for this link' : 'Editing OFF for this link')
   }
 
-  // Hide / show one column for viewers. New links use it, live links switch right away.
-  const pushHidden = async (next) => {
-    if (!links.length || !strategy) return
-    await pullViewerEditsNow()
-    const st = useStrategyTesterStore.getState()
-    await Promise.all(links.map((l) => updateStrategyShareData(l.id, { strategy, entries: st.entries, themeName: st.theme, hiddenFields: next })))
-    setLinks((ls) => ls.map((l) => ({ ...l, hidden: next })))
-  }
-  const toggleField = (fieldId) => {
-    const next = hiddenIds.includes(fieldId) ? hiddenIds.filter((x) => x !== fieldId) : [...hiddenIds, fieldId]
-    setHiddenIds(next)
-    pushHidden(next)
-  }
-  const setAllFields = (hideAll) => {
-    const next = hideAll ? strategy.fields.map((f) => f.id) : []
-    setHiddenIds(next)
-    pushHidden(next)
-    if (links.length) useUiStore.getState().showToast(hideAll ? 'All columns hidden' : 'All columns visible')
-  }
+  // Hide / show one column for viewers of the next link.
+  const toggleField = (fieldId) => setHiddenIds((ids) => (ids.includes(fieldId) ? ids.filter((x) => x !== fieldId) : [...ids, fieldId]))
+  const setAllFields = (hideAll) => setHiddenIds(hideAll ? strategy.fields.map((f) => f.id) : [])
 
   const send = async (id) => {
     const url = strategyShareUrl(id)
@@ -290,9 +248,13 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
                     <p>
                       Anyone with the link sees this strategy's <b>Table</b> and <b>Analysis</b> (all months) —{' '}
                       {allowEdit ? <b>they can also edit the sheet</b> : 'view-only'}, no login needed. Other strategies and
-                      your account stay private. It updates by itself while you edit.
+                      your account stay private. New entries show up by themselves while you work.
                     </p>
                   </div>
+
+                  <p className="-mb-2 text-[9px] font-semibold leading-snug" style={{ color: 'var(--ta-slate)' }}>
+                    Settings below apply to the new link only. Existing links keep theirs; use the pencil on a link to change its editing.
+                  </p>
 
                   {/* Chart username blur */}
                   <div className="flex flex-col gap-1 rounded-xl border p-2.5" style={{ borderColor: blurName ? 'var(--ta-accent)' : 'var(--ta-slate)', transition: 'border-color .2s' }}>
@@ -353,8 +315,8 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
                     </div>
                     <p className="text-[9px] leading-snug" style={{ color: 'var(--ta-slate)' }}>
                       {allowEdit
-                        ? 'ON — people with the link can pick options, add new options and edit cells. Their changes appear in your sheet while the Strategy Tester is open. Hidden columns stay hidden.'
-                        : 'OFF — the link is view-only. Switch it on to let viewers pick options and edit the sheet; you can turn it off again anytime.'}
+                        ? 'ON — people with the new link can pick options, add new options and edit cells. Their changes appear in your sheet while the Strategy Tester is open. Hidden columns stay hidden.'
+                        : 'OFF — the new link is view-only. You can change this later with the pencil on the link.'}
                     </p>
                   </div>
 
@@ -523,6 +485,11 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
                                   </span>
                                   <span className="flex items-center gap-0.5">
                                     <Clock3 size={10} /> {expiryLabel(l.expires_at)}
+                                  </span>
+                                  {/* This link's own settings */}
+                                  <span>
+                                    {Array.isArray(l.hidden) && l.hidden.length ? `${l.hidden.length} hidden` : 'All columns'}
+                                    {l.blur === 'false' ? ', name shown' : ', name blurred'}
                                   </span>
                                   {l.allow_edit && (
                                     <span className="flex items-center gap-0.5 font-semibold" style={{ color: 'var(--ta-accent)' }} title="Viewers can edit this link">
