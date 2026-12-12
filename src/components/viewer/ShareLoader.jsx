@@ -1,198 +1,176 @@
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import './ShareLoader.css'
 
 // Full-screen loading page for ?strategyShare= links.
-// Pure SVG + CSS keyframes (no animation library, no WebGL) so it can ship in
-// the tiny entry chunk and paint before the viewer's JS has even arrived.
-// Time lives at module level, so the Suspense fallback and the in-component
-// "loading" state show ONE continuous progress bar / caption sequence.
+//
+// True CSS 3D (perspective + preserve-3d): a spinning gold $ coin with real
+// thickness, a ring of glass trading chips orbiting it, a moving perspective
+// grid floor, money rain, a rising chart line and a ticker tape. No animation
+// or 3D library — it lives in the tiny entry chunk and paints immediately.
+//
+// Gate: while data loads the bar creeps towards ~94 %. When `done` turns true it
+// runs to 100 %, fires a burst, fades out, and ONLY THEN calls `onDone` — so the
+// table window is never shown half-loaded.
 const T0 = typeof performance !== 'undefined' ? performance.now() : 0
-const CAPTIONS = ['Opening strategy', 'Fetching trades', 'Drawing charts', 'Counting wins', 'Almost there']
+const creep = (ms) => 94 * (1 - Math.exp(-ms / 4200))
+const STAGES = ['Connecting', 'Fetching trades', 'Building table', 'Crunching win rate']
 
-// candle: [centre x, body bottom, body height, green?]
-const CANDLES = [
-  [184, 222, 20, 1],
-  [209, 214, 24, 0],
-  [234, 210, 16, 1],
-  [259, 198, 26, 1],
-  [284, 190, 22, 0],
-  [309, 176, 34, 1],
-  [334, 162, 40, 1],
+const CHIPS = [
+  { k: '$', c: '#ffd84d' },
+  { k: 'TP', c: '#34d399' },
+  { k: 'candle', c: '#34d399' },
+  { k: '%', c: '#22d3ee' },
+  { k: 'SL', c: '#f87171' },
+  { k: 'R:R', c: '#a78bfa' },
+  { k: '↗', c: '#34d399' },
+  { k: 'XAU', c: '#ffd84d' },
 ]
-const TREND = CANDLES.map(([x, b, h]) => `${x},${b - h - 14}`).join(' ')
+const RAIN = ['$', '$', '%', '▲', '$', '€', 'Au', '$', '▲', '%', '$', '¥', '$', '▲', '%', '$', 'Au', '$']
+// Dollar notes drifting right → left: [top %, size, seconds, delay, tilt°, flutter s]
+const NOTES = [
+  [10, 1.0, 17, 0, -12, 3.1], [24, 0.7, 24, -9, 8, 3.8], [38, 1.25, 15, -4, -6, 2.8], [52, 0.8, 22, -14, 14, 3.4],
+  [66, 1.1, 18, -7, -16, 3.0], [78, 0.65, 26, -19, 6, 4.0], [17, 0.9, 20, -16, 10, 3.5], [45, 0.6, 28, -22, -9, 4.2],
+  [60, 1.4, 14, -2, 12, 2.7], [86, 0.85, 21, -11, -5, 3.3],
+]
+const SPARKS = Array.from({ length: 14 }, (_, i) => {
+  const a = (i / 14) * Math.PI * 2
+  return { dx: Math.round(Math.cos(a) * 190), dy: Math.round(Math.sin(a) * 120) }
+})
+const TICKER = [
+  ['XAUUSD', '▲', '#ffd84d'], ['TP', '✓', '#34d399'], ['R:R 1:5', '', '#a78bfa'], ['WIN RATE', '▲', '#34d399'],
+  ['$ PROFIT', '▲', '#ffd84d'], ['SL', '▼', '#f87171'], ['SESSION', 'LONDON', '#22d3ee'], ['STRATEGY', 'TESTER', '#ffd84d'],
+]
 
-export default function ShareLoader() {
-  const [elapsed, setElapsed] = useState(() => performance.now() - T0)
-  useEffect(() => {
-    const id = setInterval(() => setElapsed(performance.now() - T0), 120)
-    return () => clearInterval(id)
-  }, [])
-
-  const pct = Math.round(94 * (1 - Math.exp(-elapsed / 4200)))
-  const cap = Math.floor(elapsed / 1700) % CAPTIONS.length
-  const slow = elapsed > 9000
-
+function Candle() {
   return (
-    <div className="ssl-root" role="status" aria-live="polite" aria-label="Loading shared strategy">
-      {/* Sky */}
-      <div className="ssl-sun" aria-hidden="true" />
-      <Cloud className="ssl-cloud ssl-c1" />
-      <Cloud className="ssl-cloud ssl-c2" />
-      <Cloud className="ssl-cloud ssl-c3" />
-      <div className="ssl-vignette" aria-hidden="true" />
-
-      <div className="ssl-stage">
-        <svg className="ssl-svg" viewBox="0 50 420 400" aria-hidden="true">
-          <defs>
-            <linearGradient id="ssl-shirt" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#60a5fa" />
-              <stop offset="1" stopColor="#2563eb" />
-            </linearGradient>
-            <linearGradient id="ssl-board" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#ffffff" />
-              <stop offset="1" stopColor="#eaf3ff" />
-            </linearGradient>
-            <radialGradient id="ssl-coin" cx=".35" cy=".3" r=".8">
-              <stop offset="0" stopColor="#fff3b0" />
-              <stop offset="1" stopColor="#f5b301" />
-            </radialGradient>
-          </defs>
-
-          {/* floor + shadows */}
-          <ellipse cx="210" cy="440" rx="196" ry="13" fill="rgba(255,255,255,.55)" />
-          <ellipse className="ssl-shadow" cx="82" cy="438" rx="44" ry="8" fill="rgba(20,33,61,.22)" />
-
-          {/* ── easel + chart board ── */}
-          <g stroke="#14213d" strokeWidth="5" strokeLinecap="round" fill="none">
-            <path d="M205 250 L186 428" />
-            <path d="M322 250 L342 428" />
-            <path d="M264 250 L264 410" />
-          </g>
-          <g className="ssl-board">
-            <rect x="150" y="80" width="225" height="172" rx="16" fill="url(#ssl-board)" stroke="#14213d" strokeWidth="5" />
-            <rect x="150" y="80" width="225" height="26" rx="14" fill="#dbeafe" stroke="#14213d" strokeWidth="5" />
-            <circle cx="166" cy="93" r="4" fill="#ef4444" />
-            <circle cx="180" cy="93" r="4" fill="#f59e0b" />
-            <circle cx="194" cy="93" r="4" fill="#22c55e" />
-            <g stroke="#14213d" strokeOpacity=".12" strokeWidth="1.5">
-              <path d="M166 140H360M166 166H360M166 192H360M166 218H360" />
-            </g>
-
-            {CANDLES.map(([x, b, h, up], i) => (
-              <g key={x} className="ssl-candle" style={{ '--i': i }}>
-                <line x1={x} x2={x} y1={b - h - 9} y2={b + 6} stroke="#14213d" strokeWidth="2.4" strokeLinecap="round" />
-                <rect x={x - 7.5} y={b - h} width="15" height={h} rx="3.5" fill={up ? '#22c55e' : '#ef4444'} stroke="#14213d" strokeWidth="2.6" />
-              </g>
-            ))}
-
-            <polyline className="ssl-trend" points={TREND} fill="none" stroke="#2563eb" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" pathLength="1" />
-
-            <g className="ssl-flag">
-              <rect x="308" y="100" width="50" height="22" rx="11" fill="#22c55e" stroke="#14213d" strokeWidth="3" />
-              <text x="333" y="116" textAnchor="middle" fontSize="12" fontWeight="800" fill="#fff" fontFamily="system-ui, sans-serif">TP</text>
-            </g>
-          </g>
-
-          {/* red force ripple (the signature beat) */}
-          <circle className="ssl-ripple" cx="334" cy="140" r="8" fill="none" stroke="#ff3b3b" strokeWidth="5" />
-          <circle className="ssl-ripple ssl-ripple2" cx="334" cy="140" r="8" fill="none" stroke="#ff3b3b" strokeWidth="3" />
-
-          {/* coins */}
-          {[
-            [372, 270, 0],
-            [392, 300, 1.1],
-            [356, 296, 2.2],
-            [128, 120, 1.6],
-          ].map(([x, y, d], i) => (
-            <g key={i} className="ssl-coin" style={{ '--d': `${d}s` }}>
-              <circle cx={x} cy={y} r="11" fill="url(#ssl-coin)" stroke="#14213d" strokeWidth="2.6" />
-              <text x={x} y={y + 4.5} textAnchor="middle" fontSize="13" fontWeight="800" fill="#92400e" fontFamily="system-ui, sans-serif">$</text>
-            </g>
-          ))}
-
-          {/* ── the trader ── */}
-          <g className="ssl-man">
-            {/* legs + shoes */}
-            <rect x="60" y="364" width="17" height="62" rx="7" fill="#1e3a5f" stroke="#14213d" strokeWidth="4" />
-            <rect x="86" y="364" width="17" height="62" rx="7" fill="#1e3a5f" stroke="#14213d" strokeWidth="4" />
-            <ellipse cx="66" cy="430" rx="17" ry="8" fill="#fff" stroke="#14213d" strokeWidth="4" />
-            <ellipse cx="97" cy="430" rx="17" ry="8" fill="#fff" stroke="#14213d" strokeWidth="4" />
-
-            {/* left arm: waving */}
-            <g className="ssl-arm-l">
-              <path d="M54 292 L30 250" stroke="#14213d" strokeWidth="19" strokeLinecap="round" />
-              <path d="M54 292 L30 250" stroke="#3b82f6" strokeWidth="12" strokeLinecap="round" />
-              <circle cx="28" cy="244" r="10" fill="#ffd2a8" stroke="#14213d" strokeWidth="4" />
-            </g>
-
-            {/* torso */}
-            <rect x="48" y="266" width="68" height="106" rx="24" fill="url(#ssl-shirt)" stroke="#14213d" strokeWidth="4.5" />
-            <path d="M82 270 L70 284 L82 292 L94 284 Z" fill="#fff" stroke="#14213d" strokeWidth="3" strokeLinejoin="round" />
-            <path d="M82 292 L76 312 L82 336 L88 312 Z" fill="#ef4444" stroke="#14213d" strokeWidth="3" strokeLinejoin="round" />
-
-            {/* right arm: pointing at the chart */}
-            <g className="ssl-arm-r">
-              <path d="M110 292 L148 262" stroke="#14213d" strokeWidth="19" strokeLinecap="round" />
-              <path d="M110 292 L148 262" stroke="#3b82f6" strokeWidth="12" strokeLinecap="round" />
-              <path d="M148 262 L206 206" stroke="#14213d" strokeWidth="7" strokeLinecap="round" />
-              <path d="M148 262 L206 206" stroke="#d97706" strokeWidth="3.4" strokeLinecap="round" />
-              <circle cx="206" cy="206" r="4.4" fill="#ef4444" stroke="#14213d" strokeWidth="2" />
-              <circle cx="150" cy="260" r="10" fill="#ffd2a8" stroke="#14213d" strokeWidth="4" />
-            </g>
-
-            {/* head */}
-            <g className="ssl-head">
-              <rect x="72" y="248" width="20" height="22" rx="8" fill="#f5b98c" stroke="#14213d" strokeWidth="4" />
-              <circle cx="38" cy="214" r="9" fill="#ffd2a8" stroke="#14213d" strokeWidth="4" />
-              <circle cx="126" cy="214" r="9" fill="#ffd2a8" stroke="#14213d" strokeWidth="4" />
-              <circle cx="82" cy="212" r="46" fill="#ffd2a8" stroke="#14213d" strokeWidth="4.5" />
-              {/* hair */}
-              <path d="M36 204 C32 160 66 150 86 158 C112 150 134 176 128 204 C118 184 102 178 82 180 C62 180 46 186 36 204 Z" fill="#2b1b17" stroke="#14213d" strokeWidth="4" strokeLinejoin="round" />
-              {/* brows */}
-              <g className="ssl-brows" stroke="#14213d" strokeWidth="4" strokeLinecap="round" fill="none">
-                <path d="M56 194 Q66 188 76 194" />
-                <path d="M92 194 Q102 188 112 194" />
-              </g>
-              {/* eyes */}
-              <g className="ssl-eyes">
-                <ellipse cx="66" cy="212" rx="11" ry="13" fill="#fff" stroke="#14213d" strokeWidth="3.4" />
-                <ellipse cx="102" cy="212" rx="11" ry="13" fill="#fff" stroke="#14213d" strokeWidth="3.4" />
-                <g className="ssl-pupils">
-                  <circle cx="68" cy="214" r="5.6" fill="#14213d" />
-                  <circle cx="104" cy="214" r="5.6" fill="#14213d" />
-                  <circle cx="70" cy="211.5" r="1.9" fill="#fff" />
-                  <circle cx="106" cy="211.5" r="1.9" fill="#fff" />
-                </g>
-              </g>
-              {/* cheeks + mouth */}
-              <circle cx="52" cy="234" r="7" fill="#ff8a8a" opacity=".5" />
-              <circle cx="116" cy="234" r="7" fill="#ff8a8a" opacity=".5" />
-              <g className="ssl-mouth">
-                <path d="M70 236 Q84 262 98 236 Z" fill="#7f1d1d" stroke="#14213d" strokeWidth="3.4" strokeLinejoin="round" />
-                <path d="M74 244 Q84 252 94 244 Q84 248 74 244 Z" fill="#fb7185" />
-              </g>
-            </g>
-          </g>
-        </svg>
-
-        <p key={cap} className="ssl-caption">{CAPTIONS[cap]}</p>
-
-        <div className="ssl-bar" aria-hidden="true">
-          <div className="ssl-bar-fill" style={{ width: `${pct}%` }} />
-        </div>
-        <div className="ssl-meta" aria-hidden="true">
-          <span>{slow ? 'Slow network, still loading…' : 'Loading shared strategy'}</span>
-          <b>{pct}%</b>
-        </div>
-      </div>
-    </div>
+    <svg viewBox="0 0 40 40" width="26" height="26" aria-hidden="true">
+      <g strokeLinecap="round" strokeWidth="2.6">
+        <path d="M11 6v28" stroke="#f87171" /><rect x="7" y="13" width="8" height="12" rx="2" fill="#f87171" stroke="none" />
+        <path d="M22 9v26" stroke="#34d399" /><rect x="18" y="16" width="8" height="13" rx="2" fill="#34d399" stroke="none" />
+        <path d="M33 3v26" stroke="#34d399" /><rect x="29" y="8" width="8" height="14" rx="2" fill="#34d399" stroke="none" />
+      </g>
+    </svg>
   )
 }
 
-function Cloud({ className }) {
+// Everything that never changes lives here, so the 16 fps percent counter never re-renders it.
+const Scene = memo(function Scene() {
   return (
-    <svg className={className} viewBox="0 0 160 70" aria-hidden="true">
-      <path d="M26 62 C6 62 4 38 24 36 C24 14 52 8 64 24 C72 6 104 8 108 30 C130 24 148 40 138 56 C136 61 130 62 126 62 Z" fill="#fff" stroke="#14213d" strokeOpacity=".18" strokeWidth="3" strokeLinejoin="round" />
-    </svg>
+    <>
+      <div className="ssl-floor" aria-hidden="true"><div className="ssl-floor-grid" /></div>
+      <svg className="ssl-chartline" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="ssl-lg" x1="0" x2="1">
+            <stop offset="0" stopColor="#ffd84d" stopOpacity="0" />
+            <stop offset=".5" stopColor="#ffd84d" />
+            <stop offset="1" stopColor="#34d399" />
+          </linearGradient>
+        </defs>
+        <polyline pathLength="1" points="0,260 90,240 160,250 240,200 320,215 400,160 480,175 560,110 640,130 720,70 800,90 880,30 1000,10" fill="none" stroke="url(#ssl-lg)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+      </svg>
+      <div className="ssl-notes" aria-hidden="true">
+        {NOTES.map(([y, s, d, del, r, f], i) => (
+          <div key={i} className="ssl-note" style={{ '--y': `${y}%`, '--s': s, '--dur': `${d}s`, '--del': `${del}s`, '--r': `${r}deg`, '--f': `${f}s` }}>
+            <div className="ssl-note-in">
+              <em>100</em><b>$</b><em>100</em>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="ssl-rain" aria-hidden="true">
+        {RAIN.map((g, i) => (
+          <i key={i} style={{ '--x': `${(i * 37 + 8) % 100}%`, '--dur': `${8 + ((i * 7) % 6)}s`, '--del': `${-((i * 1.7) % 11)}s`, '--s': `${15 + ((i * 5) % 17)}px`, '--b': i % 3 === 0 ? '1.5px' : '0px' }}>{g}</i>
+        ))}
+      </div>
+
+      <div className="ssl-scene" aria-hidden="true">
+        <div className="ssl-aura" />
+        <div className="ssl-pad"><span /><span /><span /></div>
+
+        <div className="ssl-orbit">
+          <div className="ssl-orbit-ring" />
+          <div className="ssl-orbit-spin">
+            {CHIPS.map((c, i) => (
+              <div key={c.k} className="ssl-chip" style={{ '--a': `${i * 45}deg`, '--col': c.c }}>
+                <div className="ssl-chip-in">
+                  <div className="ssl-chip-card">{c.k === 'candle' ? <Candle /> : c.k}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="ssl-coin-wrap">
+          <div className="ssl-coin">
+            {Array.from({ length: 9 }, (_, i) => <b key={i} className="ssl-slice" style={{ transform: `translateZ(${(i - 4) * 2}px)` }} />)}
+            <div className="ssl-face ssl-front"><span>$</span></div>
+            <div className="ssl-face ssl-back"><span>Au</span></div>
+          </div>
+        </div>
+
+        {SPARKS.map((s, i) => <u key={i} className="ssl-spark" style={{ '--dx': `${s.dx}px`, '--dy': `${s.dy}px` }} />)}
+      </div>
+    </>
+  )
+})
+
+const Ticker = memo(function Ticker() {
+  const row = TICKER.map(([a, b, c], i) => (
+    <span key={i} className="ssl-tk"><b style={{ color: c }}>{a}</b> <em style={{ color: c }}>{b}</em></span>
+  ))
+  return (
+    <div className="ssl-ticker" aria-hidden="true">
+      <div className="ssl-ticker-track">{row}{row}{row}{row}</div>
+    </div>
+  )
+})
+
+export default function ShareLoader({ done = false, onDone }) {
+  const [pct, setPct] = useState(() => creep(performance.now() - T0))
+  const [slow, setSlow] = useState(false)
+  const [burst, setBurst] = useState(false)
+  const [exit, setExit] = useState(false)
+  const doneRef = useRef(done)
+  const onDoneRef = useRef(onDone)
+  doneRef.current = done
+  onDoneRef.current = onDone
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      const el = performance.now() - T0
+      if (el > 9000) setSlow(true)
+      setPct((prev) => {
+        if (doneRef.current) return prev >= 99.4 ? 100 : Math.min(100, prev + Math.max(1.3, (100 - prev) * 0.24))
+        return prev + (creep(el) - prev) * 0.16
+      })
+    }, 60)
+    return () => clearInterval(id)
+  }, [])
+
+  // Runs once when the bar reaches 100 %. The timers must NOT be cleared by the re-render
+  // that `setBurst` causes, so they are tracked in a ref and only cleared on unmount.
+  const finishing = useRef(null)
+  useEffect(() => {
+    if (pct < 100 || finishing.current) return
+    setBurst(true)
+    finishing.current = [setTimeout(() => setExit(true), 650), setTimeout(() => onDoneRef.current?.(), 1150)]
+  }, [pct])
+  useEffect(() => () => finishing.current?.forEach(clearTimeout), [])
+
+  const shown = Math.min(100, Math.round(pct))
+  const stage = burst ? 'Ready' : STAGES[Math.min(STAGES.length - 1, Math.floor(shown / 25))]
+
+  return (
+    <div className={`ssl-root${burst ? ' ssl-burst' : ''}${exit ? ' ssl-exit' : ''}`} role="status" aria-live="polite" aria-label="Loading shared strategy">
+      <Scene />
+      <div className="ssl-center">
+        <p className="ssl-eyebrow">Strategy Tester · Shared</p>
+        <p key={stage} className="ssl-caption">{stage}</p>
+        <div className="ssl-pct" aria-hidden="true">{shown}<small>%</small></div>
+        <div className="ssl-bar" aria-hidden="true"><div className="ssl-bar-fill" style={{ transform: `scaleX(${shown / 100})` }} /></div>
+        <p className="ssl-hint" aria-hidden="true">{slow && !burst ? 'Slow network, still loading…' : burst ? 'Opening your strategy' : 'Loading trades, charts and win rate'}</p>
+      </div>
+      <Ticker />
+    </div>
   )
 }

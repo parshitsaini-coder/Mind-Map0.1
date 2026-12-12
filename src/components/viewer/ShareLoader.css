@@ -1,124 +1,177 @@
-/* Shared-strategy loading page: sky stage, cartoon trader, chart that draws itself.
-   Only transform / opacity / stroke-dashoffset are animated. */
+/* Shared-strategy loading page — dark "trading floor" with real CSS 3D.
+   Animated: transform / opacity only (plus one dash-offset line). */
 .ssl-root {
+  --gold: #ffd84d;
+  --gold-d: #b8860b;
+  --c: clamp(104px, 24vw, 156px);   /* coin diameter */
+  --R: clamp(118px, 33vw, 222px);   /* orbit radius */
   position: fixed;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  z-index: 9999;
   overflow: hidden;
-  background: linear-gradient(180deg, #5fb4ff 0%, #9ad5ff 48%, #e3f4ff 100%);
-  color: #fff;
-  font-family: ui-rounded, 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
-}
-.ssl-vignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(20, 33, 61, 0.22) 100%);
-}
-.ssl-sun {
-  position: absolute;
-  top: -12vmin;
-  right: -8vmin;
-  width: 46vmin;
-  height: 46vmin;
-  border-radius: 50%;
-  background: radial-gradient(circle, #fffbe0 0 28%, rgba(255, 244, 170, 0.75) 40%, rgba(255, 244, 170, 0) 70%);
-  animation: ssl-sun 6s ease-in-out infinite;
-}
-.ssl-cloud { position: absolute; left: 0; width: clamp(110px, 22vw, 240px); opacity: 0.95; will-change: transform; }
-.ssl-c1 { top: 9%; animation: ssl-drift 46s linear infinite; animation-delay: -12s; }
-.ssl-c2 { top: 24%; width: clamp(80px, 15vw, 170px); opacity: 0.8; animation: ssl-drift 62s linear infinite; animation-delay: -40s; }
-.ssl-c3 { top: 66%; width: clamp(90px, 18vw, 200px); opacity: 0.7; animation: ssl-drift 54s linear infinite; animation-delay: -26s; }
-
-.ssl-stage {
-  position: relative;
-  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: min(92vw, 560px);
-  padding: 0 4px;
-  animation: ssl-in 0.5s cubic-bezier(0.23, 1, 0.32, 1) both;
+  justify-content: center;
+  color: #f8fafc;
+  font-family: Inter, ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 36%, rgba(255, 216, 77, 0.16), transparent 70%),
+    radial-gradient(ellipse at 50% 40%, #16213a 0%, #0a1020 58%, #04060d 100%);
+  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.23, 1, 0.32, 1);
 }
-.ssl-svg { width: 100%; height: auto; max-height: 58vh; overflow: visible; filter: drop-shadow(0 14px 18px rgba(20, 33, 61, 0.16)); }
+.ssl-exit { opacity: 0; transform: scale(1.05); pointer-events: none; }
 
-/* character */
-.ssl-man { animation: ssl-bob 1.6s ease-in-out infinite; }
-.ssl-shadow { transform-box: fill-box; transform-origin: center; animation: ssl-shadow 1.6s ease-in-out infinite; }
-.ssl-head { transform-origin: 82px 262px; animation: ssl-tilt 3.2s ease-in-out infinite; }
-.ssl-arm-r { transform-origin: 110px 292px; animation: ssl-point 1.6s ease-in-out infinite; }
-.ssl-arm-l { transform-origin: 54px 292px; animation: ssl-wave 0.9s ease-in-out infinite; }
-.ssl-eyes { transform-box: fill-box; transform-origin: center; animation: ssl-blink 4s infinite; }
-.ssl-pupils { animation: ssl-look 4.8s ease-in-out infinite; }
-.ssl-brows { animation: ssl-brows 4.8s ease-in-out infinite; }
-.ssl-mouth { transform-box: fill-box; transform-origin: 50% 0; animation: ssl-talk 0.62s ease-in-out infinite; }
-
-/* chart: one 4.8 s cycle, candles land one by one, the last one pops the TP flag + red ripple */
-.ssl-candle { transform-box: fill-box; transform-origin: 50% 100%; animation: ssl-grow 4.8s cubic-bezier(0.23, 1, 0.32, 1) infinite; animation-delay: calc(var(--i) * 0.26s); }
-.ssl-trend { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ssl-draw 4.8s ease-in-out infinite; animation-delay: 0.5s; }
-.ssl-flag { transform-box: fill-box; transform-origin: 50% 100%; animation: ssl-flagpop 4.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; animation-delay: 1.9s; opacity: 0; }
-.ssl-board { transform-box: fill-box; transform-origin: 50% 100%; animation: ssl-boardshake 4.8s ease-out infinite; animation-delay: 2s; }
-.ssl-ripple { transform-box: fill-box; transform-origin: center; opacity: 0; animation: ssl-ripple 4.8s cubic-bezier(0.2, 0.7, 0.3, 1) infinite; animation-delay: 2s; }
-.ssl-ripple2 { animation-delay: 2.18s; }
-.ssl-coin { transform-box: fill-box; transform-origin: center; opacity: 0; animation: ssl-coin 3.4s ease-out infinite; animation-delay: var(--d); }
-
-/* lower third + progress */
-.ssl-caption {
-  margin: 6px 0 12px;
-  font-size: clamp(24px, 6.2vw, 34px);
-  font-weight: 900;
-  letter-spacing: 0.01em;
-  color: #fff;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 7px #14213d;
-  text-shadow: 0 4px 0 rgba(20, 33, 61, 0.4);
-  animation: ssl-cap 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  white-space: nowrap;
+/* ── 3D floor ───────────────────────────────────────────── */
+.ssl-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 48%; overflow: hidden; perspective: 520px; -webkit-mask-image: linear-gradient(to top, #000 18%, transparent 92%); mask-image: linear-gradient(to top, #000 18%, transparent 92%); }
+.ssl-floor-grid {
+  position: absolute; left: -60%; right: -60%; top: 0; height: 240%;
+  transform-origin: 50% 0; transform: rotateX(68deg);
+  background-image: linear-gradient(rgba(255, 216, 77, 0.3) 1.5px, transparent 1.5px), linear-gradient(90deg, rgba(255, 216, 77, 0.3) 1.5px, transparent 1.5px);
+  background-size: 64px 64px;
+  animation: ssl-floor 1.5s linear infinite;
 }
-.ssl-bar { width: min(78vw, 360px); height: 14px; border-radius: 999px; background: rgba(20, 33, 61, 0.28); border: 3px solid #14213d; overflow: hidden; }
-.ssl-bar-fill { position: relative; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #22c55e, #86efac); transition: width 0.14s linear; overflow: hidden; }
-.ssl-bar-fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.65) 50%, transparent 70%); transform: translateX(-100%); animation: ssl-shimmer 1.3s linear infinite; }
-.ssl-meta { display: flex; justify-content: space-between; width: min(78vw, 360px); margin-top: 7px; font-size: 12px; font-weight: 800; color: #14213d; }
-.ssl-meta b { font-variant-numeric: tabular-nums; }
 
-@keyframes ssl-in { from { opacity: 0; transform: translateY(14px) scale(0.97); } to { opacity: 1; transform: none; } }
-@keyframes ssl-drift { from { transform: translateX(-30vw); } to { transform: translateX(110vw); } }
-@keyframes ssl-sun { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.08); opacity: 1; } }
-@keyframes ssl-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-@keyframes ssl-shadow { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.9); opacity: 0.75; } }
-@keyframes ssl-tilt { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(3deg); } }
-@keyframes ssl-point { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(6deg); } }
-@keyframes ssl-wave { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(16deg); } }
-@keyframes ssl-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.08); } }
-@keyframes ssl-look { 0%, 8% { transform: translateX(4px); } 40%, 62% { transform: translateX(4px); } 78%, 92% { transform: translateX(-6px); } 100% { transform: translateX(4px); } }
-@keyframes ssl-brows { 0%, 55%, 100% { transform: translateY(0); } 62%, 72% { transform: translateY(-4px); } }
-@keyframes ssl-talk { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.45); } }
-@keyframes ssl-grow {
-  0% { transform: scaleY(0); opacity: 1; }
-  9% { transform: scaleY(1.16); }
-  14% { transform: scaleY(1); }
-  86% { transform: scaleY(1); opacity: 1; }
-  96%, 100% { transform: scaleY(1); opacity: 0; }
+/* ── chart line behind everything ───────────────────────── */
+.ssl-chartline { position: absolute; left: 0; right: 0; top: 14%; width: 100%; height: 44%; opacity: 0.4; filter: drop-shadow(0 0 8px rgba(255, 216, 77, 0.55)); }
+.ssl-chartline polyline { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ssl-line 5.5s ease-in-out infinite; }
+
+/* ── dollar notes: float from the right edge to the left edge, fluttering in 3D ── */
+.ssl-notes { position: absolute; inset: 0; pointer-events: none; }
+.ssl-note {
+  position: absolute; left: 100%; top: var(--y);
+  width: calc(124px * var(--s)); height: calc(58px * var(--s));
+  perspective: 500px;
+  opacity: calc(0.45 + var(--s) * 0.35);
+  filter: blur(calc((1 - var(--s)) * 2.2px));
+  animation: ssl-note-drift var(--dur) linear var(--del) infinite;
+  will-change: transform;
 }
-@keyframes ssl-draw { 0% { stroke-dashoffset: 1; opacity: 1; } 38% { stroke-dashoffset: 0; } 86% { stroke-dashoffset: 0; opacity: 1; } 96%, 100% { stroke-dashoffset: 0; opacity: 0; } }
-@keyframes ssl-flagpop { 0% { transform: scale(0) rotate(-12deg); opacity: 0; } 10% { transform: scale(1) rotate(0); opacity: 1; } 56% { transform: scale(1); opacity: 1; } 66%, 100% { transform: scale(0.6); opacity: 0; } }
-@keyframes ssl-boardshake { 0% { transform: translate(0, 0) rotate(0); } 2% { transform: translate(-2px, 1px) rotate(-0.6deg); } 4% { transform: translate(2px, -1px) rotate(0.5deg); } 7% { transform: translate(-1px, 0) rotate(-0.2deg); } 10%, 100% { transform: none; } }
-@keyframes ssl-ripple { 0% { transform: scale(0.4); opacity: 0.95; } 55% { opacity: 0.35; } 70%, 100% { transform: scale(9); opacity: 0; } }
-@keyframes ssl-coin { 0% { transform: translateY(14px) scaleX(1) scale(0.5); opacity: 0; } 15% { opacity: 1; } 50% { transform: translateY(-26px) scaleX(-1) scale(1); } 85% { transform: translateY(-58px) scaleX(1) scale(1); opacity: 1; } 100% { transform: translateY(-74px) scaleX(-1) scale(0.8); opacity: 0; } }
-@keyframes ssl-cap { 0% { opacity: 0; transform: translateY(14px) scale(0.85); } 100% { opacity: 1; transform: none; } }
+.ssl-note-in {
+  position: relative; width: 100%; height: 100%; transform-style: preserve-3d;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: calc(6px * var(--s));
+  background: linear-gradient(135deg, #3fbf7f 0%, #1f9b5e 48%, #167a49 100%);
+  border: 2px solid rgba(220, 255, 235, 0.65);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 0 0 calc(4px * var(--s)) rgba(15, 90, 55, 0.55), inset 0 0 22px rgba(255, 255, 255, 0.18);
+  animation: ssl-note-flutter var(--f) ease-in-out infinite alternate;
+}
+.ssl-note-in::before { content: ''; position: absolute; inset: calc(6px * var(--s)); border-radius: calc(4px * var(--s)); border: 1.5px dashed rgba(230, 255, 240, 0.55); }
+.ssl-note-in::after { content: ''; position: absolute; width: 46%; height: 78%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 70%); }
+.ssl-note-in b { position: relative; z-index: 1; font-size: calc(30px * var(--s)); font-weight: 900; line-height: 1; color: #e9fff1; text-shadow: 0 2px 0 rgba(10, 70, 40, 0.6), 0 0 10px rgba(255, 255, 255, 0.35); }
+.ssl-note-in em { position: absolute; z-index: 1; font-style: normal; font-size: calc(10px * var(--s)); font-weight: 900; color: rgba(235, 255, 242, 0.95); }
+.ssl-note-in em:first-child { top: calc(7px * var(--s)); left: calc(10px * var(--s)); }
+.ssl-note-in em:last-child { bottom: calc(7px * var(--s)); right: calc(10px * var(--s)); }
+
+/* ── money rain ─────────────────────────────────────────── */
+.ssl-rain { position: absolute; inset: 0; pointer-events: none; }
+.ssl-rain i {
+  position: absolute; top: -8vh; left: var(--x);
+  font-style: normal; font-weight: 800; font-size: var(--s);
+  color: var(--gold); opacity: 0;
+  text-shadow: 0 0 10px rgba(255, 216, 77, 0.7);
+  filter: blur(var(--b));
+  animation: ssl-fall var(--dur) linear var(--del) infinite;
+}
+.ssl-rain i:nth-child(3n) { color: #34d399; text-shadow: 0 0 10px rgba(52, 211, 153, 0.7); }
+
+/* ── 3D scene ───────────────────────────────────────────── */
+.ssl-scene { position: relative; width: 100%; height: clamp(250px, 42vh, 380px); perspective: 1000px; display: flex; align-items: center; justify-content: center; margin-top: -2vh; }
+.ssl-aura { position: absolute; width: calc(var(--c) * 3.4); height: calc(var(--c) * 3.4); border-radius: 50%; background: radial-gradient(circle, rgba(255, 216, 77, 0.3), rgba(255, 216, 77, 0) 62%); animation: ssl-aura 3s ease-in-out infinite; }
+.ssl-pad { position: absolute; left: 50%; bottom: 7%; width: 0; height: 0; transform-style: preserve-3d; }
+.ssl-pad span { position: absolute; left: calc(var(--c) * -1.1); top: calc(var(--c) * -1.1); width: calc(var(--c) * 2.2); height: calc(var(--c) * 2.2); border-radius: 50%; border: 2px solid rgba(255, 216, 77, 0.8); box-shadow: 0 0 18px rgba(255, 216, 77, 0.5), inset 0 0 18px rgba(255, 216, 77, 0.3); transform: rotateX(76deg); opacity: 0; animation: ssl-pad 3s ease-out infinite; }
+.ssl-pad span:nth-child(2) { animation-delay: 1s; }
+.ssl-pad span:nth-child(3) { animation-delay: 2s; }
+
+.ssl-coin-wrap { position: absolute; transform-style: preserve-3d; transform: rotateX(-12deg); animation: ssl-float 3.2s ease-in-out infinite; }
+.ssl-coin { position: relative; width: var(--c); height: var(--c); transform-style: preserve-3d; animation: ssl-spin 4.8s linear infinite; }
+.ssl-slice, .ssl-face { position: absolute; inset: 0; border-radius: 50%; }
+.ssl-slice { background: linear-gradient(90deg, #8a5a00, #e6ac00 40%, #8a5a00); }
+.ssl-face {
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background: radial-gradient(circle at 32% 26%, #fff7c2 0, #ffd84d 26%, #e3a600 62%, #a56b00 100%);
+  box-shadow: inset 0 0 0 calc(var(--c) * 0.05) #f4b800, inset 0 0 0 calc(var(--c) * 0.075) rgba(120, 70, 0, 0.55), inset 0 0 calc(var(--c) * 0.18) rgba(120, 70, 0, 0.5);
+}
+.ssl-face span { font-size: calc(var(--c) * 0.6); font-weight: 900; line-height: 1; color: #9a5b00; text-shadow: 0 calc(var(--c) * 0.015) 0 #ffe9a0, 0 calc(var(--c) * -0.012) 0 rgba(90, 50, 0, 0.5); }
+.ssl-back span { font-size: calc(var(--c) * 0.4); }
+.ssl-face::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.75) 50%, transparent 62%); transform: translateX(-120%); animation: ssl-sheen 2.4s ease-in-out infinite; }
+.ssl-front { transform: translateZ(9px); }
+.ssl-back { transform: rotateY(180deg) translateZ(9px); }
+
+/* orbit ring of chips */
+.ssl-orbit { position: absolute; width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(-17deg); }
+.ssl-orbit-ring { position: absolute; width: calc(var(--R) * 2); height: calc(var(--R) * 2); left: calc(var(--R) * -1); top: calc(var(--R) * -1); border-radius: 50%; border: 1.5px dashed rgba(255, 216, 77, 0.4); transform: rotateX(90deg); box-shadow: 0 0 22px rgba(255, 216, 77, 0.15); }
+.ssl-orbit-spin { position: absolute; transform-style: preserve-3d; animation: ssl-orbit 20s linear infinite; }
+.ssl-chip { position: absolute; left: -29px; top: -29px; width: 58px; height: 58px; transform-style: preserve-3d; transform: rotateY(var(--a)) translateZ(var(--R)); }
+.ssl-chip-in { width: 100%; height: 100%; transform-style: preserve-3d; animation: ssl-face 20s linear infinite; }
+.ssl-chip-card {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  border-radius: 18px; font-size: 17px; font-weight: 900; letter-spacing: -0.02em; color: var(--col);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.05));
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 0 14px -4px var(--col);
+  border-color: color-mix(in srgb, var(--col) 55%, rgba(255, 255, 255, 0.3));
+  text-shadow: 0 0 10px var(--col);
+  animation: ssl-chip-bob 2.6s ease-in-out infinite;
+}
+.ssl-chip:nth-child(even) .ssl-chip-card { animation-delay: -1.3s; }
+
+/* burst on completion */
+.ssl-spark { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 12px 2px var(--gold); opacity: 0; text-decoration: none; }
+.ssl-burst .ssl-spark { animation: ssl-spark 0.9s cubic-bezier(0.1, 0.8, 0.3, 1) forwards; }
+.ssl-burst .ssl-coin-wrap { animation: ssl-pop 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+.ssl-burst .ssl-coin { animation-duration: 1.1s; }
+.ssl-burst .ssl-aura { animation: ssl-flash 0.9s ease-out forwards; }
+
+/* ── text + progress ────────────────────────────────────── */
+.ssl-center { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 16px; margin-top: 2vh; }
+.ssl-eyebrow { margin: 0 0 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.32em; text-transform: uppercase; color: var(--gold); text-shadow: 0 0 12px rgba(255, 216, 77, 0.55); }
+.ssl-caption { margin: 0; font-size: clamp(24px, 6vw, 36px); font-weight: 900; letter-spacing: -0.01em; animation: ssl-cap 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both; background: linear-gradient(180deg, #fff, #cfe3ff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.5)); }
+.ssl-pct { margin-top: 2px; font-size: clamp(34px, 8vw, 52px); font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; background: linear-gradient(180deg, #fff3b0, #f5b301); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 14px rgba(255, 216, 77, 0.45)); }
+.ssl-pct small { font-size: 0.45em; margin-left: 2px; opacity: 0.85; }
+.ssl-bar { position: relative; width: min(78vw, 380px); height: 10px; margin-top: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18); overflow: hidden; }
+.ssl-bar-fill { position: relative; width: 100%; height: 100%; border-radius: 999px; transform-origin: 0 50%; background: linear-gradient(90deg, #f5b301, #ffd84d 55%, #34d399); box-shadow: 0 0 16px rgba(255, 216, 77, 0.7); transition: transform 0.1s linear; }
+.ssl-bar-fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.7) 50%, transparent 70%); transform: translateX(-100%); animation: ssl-shimmer 1.2s linear infinite; }
+.ssl-hint { margin: 9px 0 0; font-size: 12px; font-weight: 600; color: rgba(226, 232, 240, 0.7); min-height: 16px; }
+
+/* ── ticker tape ────────────────────────────────────────── */
+.ssl-ticker { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; overflow: hidden; border-top: 1px solid rgba(255, 216, 77, 0.25); background: rgba(4, 6, 13, 0.7); display: flex; align-items: center; }
+.ssl-ticker-track { display: flex; width: max-content; animation: ssl-tape 34s linear infinite; }
+.ssl-tk { padding: 0 22px; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; white-space: nowrap; }
+.ssl-tk em { font-style: normal; }
+
+@keyframes ssl-note-drift { from { transform: translateX(0) rotate(var(--r)); } to { transform: translateX(calc(-100vw - 260px)) rotate(calc(var(--r) * -1)); } }
+@keyframes ssl-note-flutter { 0% { transform: rotateX(-28deg) rotateY(-32deg) translateY(-9px); } 100% { transform: rotateX(34deg) rotateY(30deg) translateY(9px); } }
+@keyframes ssl-floor { to { transform: rotateX(68deg) translateY(64px); } }
+@keyframes ssl-line { 0% { stroke-dashoffset: 1; opacity: 0; } 12% { opacity: 1; } 55%, 85% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes ssl-fall { 0% { transform: translateY(0) rotate(-10deg); opacity: 0; } 10% { opacity: 0.9; } 85% { opacity: 0.7; } 100% { transform: translateY(112vh) rotate(24deg); opacity: 0; } }
+@keyframes ssl-aura { 0%, 100% { transform: scale(0.92); opacity: 0.8; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes ssl-pad { 0% { transform: rotateX(76deg) scale(0.3); opacity: 0.9; } 100% { transform: rotateX(76deg) scale(1.5); opacity: 0; } }
+@keyframes ssl-float { 0%, 100% { transform: rotateX(-12deg) translateY(-8px); } 50% { transform: rotateX(-12deg) translateY(8px); } }
+@keyframes ssl-spin { to { transform: rotateY(360deg); } }
+@keyframes ssl-sheen { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@keyframes ssl-orbit { to { transform: rotateY(360deg); } }
+@keyframes ssl-face { from { transform: rotateY(calc(var(--a) * -1)); } to { transform: rotateY(calc(var(--a) * -1 - 360deg)); } }
+@keyframes ssl-chip-bob { 0%, 100% { transform: translateY(-5px); } 50% { transform: translateY(5px); } }
+@keyframes ssl-spark { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; } }
+@keyframes ssl-pop { 0% { transform: rotateX(-12deg) scale(1); } 45% { transform: rotateX(-12deg) scale(1.28); filter: brightness(1.35); } 100% { transform: rotateX(-12deg) scale(1.05); filter: brightness(1); } }
+@keyframes ssl-flash { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(2.2); opacity: 0; } }
+@keyframes ssl-cap { 0% { opacity: 0; transform: translateY(14px) scale(0.9); } 100% { opacity: 1; transform: none; } }
 @keyframes ssl-shimmer { to { transform: translateX(100%); } }
+@keyframes ssl-tape { to { transform: translateX(-25%); } }
 
-/* Phones: fewer moving layers. */
+/* phones / touch: lighter */
 @media (hover: none), (max-width: 700px) {
-  .ssl-cloud.ssl-c3, .ssl-sun { display: none; }
-  .ssl-svg { filter: none; }
+  .ssl-rain i:nth-child(n + 10) { display: none; }
+  .ssl-note:nth-child(n + 7) { display: none; }
+  .ssl-note { filter: none; }
+  .ssl-chip-card { font-size: 14px; border-radius: 15px; }
+  .ssl-chip { left: -24px; top: -24px; width: 48px; height: 48px; }
+  .ssl-chartline { filter: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ssl-root *, .ssl-root *::before, .ssl-root *::after { animation: none !important; }
-  .ssl-candle, .ssl-flag { opacity: 1; }
-  .ssl-trend { stroke-dashoffset: 0; }
-  .ssl-ripple, .ssl-coin { opacity: 0; }
-  .ssl-bar-fill { transition: none; }
+  .ssl-chartline polyline { stroke-dashoffset: 0; }
+  .ssl-root, .ssl-bar-fill { transition: none; }
 }

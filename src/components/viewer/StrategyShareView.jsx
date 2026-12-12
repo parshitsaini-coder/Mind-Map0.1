@@ -426,8 +426,21 @@ export default function StrategyShareView({ shareId }) {
   const [tab, setTab] = useState('table')
   const [onlyLogged, setOnlyLogged] = useState(true)
   const [tblScrolled, setTblScrolled] = useState(false)
+  const [loaderDone, setLoaderDone] = useState(false)
   const [filter, setFilter] = useState({})
   const [filterOpen, setFilterOpen] = useState(false)
+  const filterRootRef = useRef(null)
+  useEffect(() => {
+    if (!filterOpen) return
+    const onDown = (e) => filterRootRef.current && !filterRootRef.current.contains(e.target) && setFilterOpen(false)
+    const onKey = (e) => e.key === 'Escape' && setFilterOpen(false)
+    document.addEventListener('pointerdown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [filterOpen])
 
   const load = async (initial) => {
     if (!initial) setRefreshing(true)
@@ -539,14 +552,7 @@ export default function StrategyShareView({ shareId }) {
     }, 15000)
     return () => clearInterval(poll)
   }, [state.status, shareId])
-  // Editing needs the empty days visible too.
-  const openedAll = useRef(false)
-  useEffect(() => {
-    if (editable && !openedAll.current) {
-      openedAll.current = true
-      setOnlyLogged(false)
-    }
-  }, [editable])
+  // "Logged" is always the starting view (also for editable links); "All days" is one tap away.
 
   const payload = state.row?.payload
   const strategy = payload?.strategy
@@ -617,8 +623,10 @@ export default function StrategyShareView({ shareId }) {
   })()
 
   if (state.status === 'loading') {
-    return <ShareLoader />
+    return <ShareLoader done={false} />
   }
+  // Data is in, but the window only opens after the loader has run to 100 % and played its exit.
+  if (state.status === 'ready' && !loaderDone) return <ShareLoader done onDone={() => setLoaderDone(true)} />
   if (state.status === 'error') return <ErrorScreen kind={state.error} onRetry={() => { setState({ status: 'loading' }); load(true) }} />
   const accent = 'var(--ta-accent)'
 
@@ -710,7 +718,7 @@ export default function StrategyShareView({ shareId }) {
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.22, ease: EASE }}
-                  className="mb-1.5 flex shrink-0 flex-wrap items-center gap-1.5"
+                  className="relative z-40 mb-1.5 flex shrink-0 flex-wrap items-center gap-1.5"
                 >
                   <div className="ssv-seg relative flex items-center rounded-full p-0.5" style={{ backgroundColor: 'var(--ta-bg)' }}>
                     {[
@@ -739,6 +747,7 @@ export default function StrategyShareView({ shareId }) {
                   </div>
 
                   {cats.length > 0 && (
+                    <div ref={filterRootRef} className="static sm:relative">
                     <motion.button
                       type="button"
                       whileHover={{ y: -1 }}
@@ -767,6 +776,115 @@ export default function StrategyShareView({ shareId }) {
                         )}
                       </AnimatePresence>
                     </motion.button>
+                      <AnimatePresence>
+                        {filterOpen && (
+                          <motion.div
+                            key="ssv-pop"
+                            role="dialog"
+                            aria-label="Filter rows"
+                            initial={{ opacity: 0, y: -8, scale: 0.94 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: -6, scale: 0.96, transition: { duration: 0.12 } }}
+                            transition={{ type: 'spring', stiffness: 520, damping: 34, mass: 0.7 }}
+                            className="ssv-pop ta-glass-popover absolute left-0 top-full z-[90] mt-1.5 flex max-h-[min(66vh,460px)] w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border"
+                            style={{ backgroundColor: 'var(--ta-surface)', borderColor: 'var(--ta-slate)', color: 'var(--ta-ink)', transformOrigin: 'top left' }}
+                          >
+                            <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2" style={{ borderColor: 'color-mix(in srgb, var(--ta-slate) 30%, transparent)' }}>
+                              <motion.span
+                                initial={{ rotate: -90, scale: 0.6 }}
+                                animate={{ rotate: 0, scale: 1 }}
+                                transition={{ type: 'spring', stiffness: 400, damping: 18 }}
+                                className="flex h-6 w-6 items-center justify-center rounded-lg"
+                                style={{ backgroundColor: accent, color: '#fffcf2' }}
+                              >
+                                <SlidersHorizontal size={12} />
+                              </motion.span>
+                              <div className="min-w-0 flex-1 leading-tight">
+                                <p className="text-[11px] font-extrabold">Filter rows</p>
+                                <p className="text-[8.5px] font-semibold tabular-nums" style={{ color: 'var(--ta-slate)' }}>
+                                  {rows.length} row{rows.length === 1 ? '' : 's'} showing
+                                </p>
+                              </div>
+                              <motion.button type="button" whileTap={{ scale: 0.88 }} whileHover={{ rotate: 90 }} onClick={() => setFilterOpen(false)} aria-label="Close filter" className="rounded-full p-1" style={{ backgroundColor: 'var(--ta-bg)' }}>
+                                <X size={11} />
+                              </motion.button>
+                            </div>
+
+                            <div className="ta-scroll min-h-0 flex-1 overflow-y-auto px-3 py-2">
+                              {cats.map((c, ci) => (
+                                <motion.div
+                                  key={c.fieldId}
+                                  initial={{ opacity: 0, y: 8 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{ delay: LITE ? 0 : 0.04 + Math.min(ci, 8) * 0.035, duration: 0.24, ease: EASE }}
+                                  className="mb-2.5 last:mb-0"
+                                >
+                                  <p className="mb-1 flex items-center gap-1 text-[8.5px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--ta-slate)' }}>
+                                    {c.label}
+                                    {(filter[c.fieldId] || []).length > 0 && (
+                                      <span className="rounded-full px-1 text-[8px] font-bold normal-case" style={{ backgroundColor: accent, color: '#fffcf2' }}>
+                                        {(filter[c.fieldId] || []).length}
+                                      </span>
+                                    )}
+                                  </p>
+                                  <div className="flex flex-wrap gap-1">
+                                    {c.options.map((o) => {
+                                      const on = (filter[c.fieldId] || []).includes(o.key)
+                                      const col = o.color || 'var(--ta-accent)'
+                                      return (
+                                        <motion.button
+                                          key={o.key}
+                                          type="button"
+                                          whileHover={{ y: -1.5 }}
+                                          whileTap={{ scale: 0.9 }}
+                                          onClick={() =>
+                                            setFilter((f) => {
+                                              const cur = f[c.fieldId] || []
+                                              const next = cur.includes(o.key) ? cur.filter((k) => k !== o.key) : [...cur, o.key]
+                                              const out = { ...f, [c.fieldId]: next }
+                                              if (!next.length) delete out[c.fieldId]
+                                              return out
+                                            })
+                                          }
+                                          aria-pressed={on}
+                                          className="flex items-center gap-0.5 rounded-full px-2.5 py-[3px] text-[10px] font-semibold"
+                                          style={{ backgroundColor: on ? col : 'var(--ta-bg)', color: on ? '#fffcf2' : 'var(--ta-ink)', boxShadow: on ? `0 3px 8px -3px ${col}` : `inset 0 0 0 1px ${col}66`, transition: 'background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease' }}
+                                        >
+                                          <AnimatePresence initial={false}>
+                                            {on && (
+                                              <motion.span key="ck" initial={{ width: 0, opacity: 0, scale: 0 }} animate={{ width: 10, opacity: 1, scale: 1 }} exit={{ width: 0, opacity: 0, scale: 0 }} transition={{ duration: 0.16 }} className="flex overflow-hidden">
+                                                <Check size={10} strokeWidth={3.4} />
+                                              </motion.span>
+                                            )}
+                                          </AnimatePresence>
+                                          {o.label}
+                                        </motion.button>
+                                      )
+                                    })}
+                                  </div>
+                                </motion.div>
+                              ))}
+                            </div>
+
+                            <div className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-2" style={{ borderColor: 'color-mix(in srgb, var(--ta-slate) 30%, transparent)' }}>
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.94 }}
+                                disabled={!filterActive}
+                                onClick={() => setFilter({})}
+                                className="rounded-full px-2.5 py-1 text-[10px] font-bold disabled:opacity-35"
+                                style={{ color: 'var(--ta-ink)', backgroundColor: 'var(--ta-bg)' }}
+                              >
+                                Clear all
+                              </motion.button>
+                              <motion.button type="button" whileTap={{ scale: 0.94 }} whileHover={{ y: -1 }} onClick={() => setFilterOpen(false)} className="rounded-full px-3.5 py-1 text-[10px] font-bold" style={{ backgroundColor: accent, color: '#fffcf2' }}>
+                                Show {rows.length} row{rows.length === 1 ? '' : 's'}
+                              </motion.button>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
                   )}
 
                   <AnimatePresence>
@@ -792,52 +910,6 @@ export default function StrategyShareView({ shareId }) {
                     <CountUp value={rows.length} duration={0.5} /> row{rows.length === 1 ? '' : 's'}
                   </span>
                 </motion.div>
-
-                <AnimatePresence initial={false}>
-                  {filterOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.18, ease: EASE }}
-                      className="mb-1.5 shrink-0 overflow-hidden rounded-xl border"
-                      style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'var(--ta-surface)' }}
-                    >
-                      <div className="flex flex-col gap-1.5 p-2.5">
-                        {cats.map((c) => (
-                          <div key={c.fieldId} className="flex flex-wrap items-center gap-1">
-                            <span className="w-24 shrink-0 truncate text-[8.5px] font-bold uppercase tracking-wide" style={{ color: 'var(--ta-slate)' }}>
-                              {c.label}
-                            </span>
-                            {c.options.map((o) => {
-                              const on = (filter[c.fieldId] || []).includes(o.key)
-                              const col = o.color || 'var(--ta-accent)'
-                              return (
-                                <button
-                                  key={o.key}
-                                  type="button"
-                                  onClick={() =>
-                                    setFilter((f) => {
-                                      const cur = f[c.fieldId] || []
-                                      const next = cur.includes(o.key) ? cur.filter((k) => k !== o.key) : [...cur, o.key]
-                                      const out = { ...f, [c.fieldId]: next }
-                                      if (!next.length) delete out[c.fieldId]
-                                      return out
-                                    })
-                                  }
-                                  className="rounded-full px-2 py-0.5 text-[9px] font-semibold"
-                                  style={{ backgroundColor: on ? col : 'var(--ta-bg)', color: on ? '#fffcf2' : 'var(--ta-ink)', boxShadow: on ? 'none' : `inset 0 0 0 1px ${col}55`, transition: 'background-color 0.12s ease, color 0.12s ease' }}
-                                >
-                                  {o.label}
-                                </button>
-                              )
-                            })}
-                          </div>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
 
                 <div
                   className="ssv-table-wrap ta-scroll min-h-0 flex-1 overflow-auto rounded-xl border"
