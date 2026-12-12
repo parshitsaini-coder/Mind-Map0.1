@@ -2942,6 +2942,9 @@ body {
 .ssv-table-wrap[data-scrolled='1'] .ssv-th { box-shadow: 0 6px 10px -6px rgba(0, 0, 0, 0.35); }
 .ssv-table-wrap tbody tr { transition: background-color 0.15s ease; }
 .ssv-table-wrap tbody tr:hover > td:not(:first-child) { background-color: color-mix(in srgb, var(--ta-accent) 7%, transparent); }
+.ssv-table-wrap tbody tr:hover > td.ssv-frozen-td { background-color: color-mix(in srgb, var(--ta-accent) 7%, var(--ta-surface)); }
+.ssv-frozen-td, .ssv-frozen-th { box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.3); }
+.ssv-table-wrap[data-scrolled='1'] .ssv-frozen-th { box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.3), 0 6px 10px -6px rgba(0, 0, 0, 0.35); }
 .ssv-filter-btn, .ssv-seg { transition: box-shadow 0.2s ease; }
 .ssv-filter-btn:hover { box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.35); }
 @keyframes ssv-sheen {

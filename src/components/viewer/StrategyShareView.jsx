@@ -603,6 +603,9 @@ export default function StrategyShareView({ shareId }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [strategy, entries, extra, year, month, onlyLogged, filter])
 
+  // Live totals use only logged rows (empty days don't count as entries).
+  const statRows = useMemo(() => (strategy ? rows.filter((r) => rowHasValue(strategy, r.row)) : []), [rows, strategy])
+
   const shownCount = useProgressiveCount(rows.length, `${year}-${month}-${onlyLogged}-${JSON.stringify(filter)}-${tab}`)
 
   const stats = useMemo(() => (strategy ? computeStats(strategy, entries, year, month) : null), [strategy, entries, year, month])
@@ -915,7 +918,7 @@ export default function StrategyShareView({ shareId }) {
                   </span>
 
                   <AnimatePresence>
-                    {filterActive && <ShareFilterStats key="fstats" rows={rows} cats={cats} />}
+                    {statRows.length > 0 && <ShareFilterStats key="fstats" rows={statRows} cats={cats} />}
                   </AnimatePresence>
                 </motion.div>
 
@@ -931,8 +934,8 @@ export default function StrategyShareView({ shareId }) {
                         <th className="ssv-th ssv-th-corner sticky left-0 top-0 z-30 w-[84px] px-2 py-1.5 text-left text-[9px] font-bold uppercase tracking-wide">
                           Date
                         </th>
-                        {strategy.fields.map((f) => (
-                          <th key={f.id} className="ssv-th sticky top-0 z-20 px-2 py-1.5 text-center text-[9px] font-bold uppercase tracking-wide" style={{ minWidth: Math.max(60, Math.min(defaultFieldWidth(f.type), 220)) }}>
+                        {strategy.fields.map((f, fi) => (
+                          <th key={f.id} className={`ssv-th sticky top-0 px-2 py-1.5 text-center text-[9px] font-bold uppercase tracking-wide ${fi === 0 && f.type === 'image' ? 'ssv-frozen-th z-[25]' : 'z-20'}`} style={{ minWidth: Math.max(60, Math.min(defaultFieldWidth(f.type), 220)), ...(fi === 0 && f.type === 'image' ? { left: 84 } : null) }}>
                             {f.label}
                           </th>
                         ))}
@@ -962,8 +965,8 @@ export default function StrategyShareView({ shareId }) {
                               {n > 0 && <span className="text-[8px] font-semibold" style={{ color: 'var(--ta-slate)' }}>#{n + 1}</span>}
                             </span>
                           </td>
-                          {strategy.fields.map((f) => (
-                            <td key={f.id} className="px-1.5 py-1 text-center">
+                          {strategy.fields.map((f, fi) => (
+                            <td key={f.id} className={`px-1.5 py-1 text-center ${fi === 0 && f.type === 'image' ? 'ssv-frozen-td sticky z-10' : ''}`} style={fi === 0 && f.type === 'image' ? { left: 84, backgroundColor: 'var(--ta-surface)' } : undefined}>
                               {editable ? (
                                 <ShareEditCell strategyId={strategy.id} field={f} rk={rk} value={row?.[f.id]} rowLabel={`${MONTH_NAMES[month]} ${day}`} onCell={onCell} viewerApi={viewerApi} />
                               ) : (
