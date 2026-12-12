@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { Camera, Loader2 } from 'lucide-react'
 import { uploadTradeImage } from '../../lib/imageUpload'
 import { useUiStore } from '../../store/uiStore'
+import { thumbUrl } from '../../lib/perfMode'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 
 // Two image slots in a strategy's header: a green BUY chart and a red SELL
@@ -79,7 +80,7 @@ function Slot({ strategyId, side, value }) {
       ) : value ? (
         <motion.img
           key={value}
-          src={value}
+          src={thumbUrl(value, 120, 72)}
           alt={`${side.label} chart`}
           draggable={false}
           initial={{ opacity: 0, scale: 0.6 }}

@@ -17,7 +17,6 @@ import {
   WEEKDAY_COLORS,
 } from '../../utils/strategyTesterFields'
 import AddFieldMenu from './AddFieldMenu'
-import ConfirmDeleteDialog from './ConfirmDeleteDialog'
 import FieldCell from './FieldCell'
 import { beginColumnDrag } from './columnDrag'
 import { EASE_OUT } from './motionBits'
@@ -29,6 +28,8 @@ import TableFilter from './TableFilter'
 import { categoriesOf, rowHasOption } from '../../utils/strategyBreakdown'
 import StrategyRenamePopup from './StrategyRenamePopup'
 import StrategySideImages from './StrategySideImages'
+import { useProgressiveCount } from '../../lib/perfMode'
+
 
 // Inline-editable label shared by strategy names and field labels — click
 // the text to turn it into a small input, Enter/blur commits, Esc cancels.
@@ -191,8 +192,10 @@ function StrategyName({ strategy }) {
 function StrategyGroupHeader({ strategy, isOnly, isNew }) {
   const colSpan = strategy.fields.length || 1
 
-  const [confirmOpen, setConfirmOpen] = useState(false)
-  const handleRemove = () => setConfirmOpen(true)
+  const handleRemove = () => {
+    if (!window.confirm(`Remove "${strategy.name}" and all its data for every month? This can't be undone.`)) return
+    useStrategyTesterStore.getState().removeStrategy(strategy.id)
+  }
 
   const handleHide = () => useStrategyTesterStore.getState().toggleStrategyHidden(strategy.id)
 
@@ -234,17 +237,6 @@ function StrategyGroupHeader({ strategy, isOnly, isNew }) {
           </motion.button>
         )}
       </div>
-      <ConfirmDeleteDialog
-        open={confirmOpen}
-        title="Delete this strategy?"
-        name={strategy.name}
-        message="All its data for every month will be removed. This can't be undone."
-        onNo={() => setConfirmOpen(false)}
-        onYes={() => {
-          setConfirmOpen(false)
-          useStrategyTesterStore.getState().removeStrategy(strategy.id)
-        }}
-      />
     </th>
   )
 }
@@ -575,6 +567,38 @@ export default function StrategyTesterTable() {
   }
   const bodyKey = `${activeStrategy?.id}-${year}-${month}-${visibleWeekdays.join('')}-${filterActive ? 'f' : ''}`
 
+  const bodyRows = rows.flatMap((day, rowIdx) => {
+            const baseKey = dateKey(year, month, day)
+            const isToday = isCurrentMonth && today.getDate() === day
+            const wd = new Date(year, month, day).getDay()
+            const ids = [null, ...(extraRows[baseKey] || [])]
+            return ids.map((id, n) => {
+              const dk = id ? `${baseKey}#${id}` : baseKey
+              const rowData = entries?.[activeStrategy?.id]?.[dk]
+              if (!rowPasses(rowData)) return null
+              return (
+                <TableRow
+                  key={dk}
+                  strategy={activeStrategy}
+                  dk={dk}
+                  baseKey={baseKey}
+                  id={id}
+                  n={n}
+                  day={day}
+                  wd={wd}
+                  rowIdx={rowIdx}
+                  isToday={isToday}
+                  rowData={rowData}
+                  showDate={filterActive}
+                  fresh={freshStable}
+                  showAddStrategy={showAddStrategy}
+                  onMenu={setRowMenu}
+                />
+              )
+            })
+          }).filter(Boolean)
+  const visibleCount = useProgressiveCount(bodyRows.length, bodyKey)
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <StrategySwitcher
@@ -709,36 +733,7 @@ export default function StrategyTesterTable() {
           </tr>
         </thead>
         <tbody key={bodyKey}>
-          {rows.flatMap((day, rowIdx) => {
-            const baseKey = dateKey(year, month, day)
-            const isToday = isCurrentMonth && today.getDate() === day
-            const wd = new Date(year, month, day).getDay()
-            const ids = [null, ...(extraRows[baseKey] || [])]
-            return ids.map((id, n) => {
-              const dk = id ? `${baseKey}#${id}` : baseKey
-              const rowData = entries?.[activeStrategy?.id]?.[dk]
-              if (!rowPasses(rowData)) return null
-              return (
-                <TableRow
-                  key={dk}
-                  strategy={activeStrategy}
-                  dk={dk}
-                  baseKey={baseKey}
-                  id={id}
-                  n={n}
-                  day={day}
-                  wd={wd}
-                  rowIdx={rowIdx}
-                  isToday={isToday}
-                  rowData={rowData}
-                  showDate={filterActive}
-                  fresh={freshStable}
-                  showAddStrategy={showAddStrategy}
-                  onMenu={setRowMenu}
-                />
-              )
-            })
-          })}
+          {bodyRows.slice(0, visibleCount)}
         </tbody>
       </table>
       </div>

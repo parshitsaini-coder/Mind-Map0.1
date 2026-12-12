@@ -5,6 +5,7 @@ import { Check, ChevronDown, Plus, X } from 'lucide-react'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 import SelectOptionsPopup from './SelectOptionsPopup'
 import { SELECT_COLORS, optionTextStyle } from '../../utils/strategyTesterFields'
+import TapButton from './TapButton'
 
 const chipStyle = (color) => ({ backgroundColor: `${color}26`, color })
 
@@ -23,7 +24,10 @@ function Chip({ option, className = '', pop = false }) {
 // colour); each day's cell just stores the id of the chosen option.
 // Type in the box and press Enter to create a new option on the spot,
 // click a tag to select it, click its dot to change colour, × to delete.
-export default function SelectCell({ strategyId, field, value, onChange }) {
+// `viewerApi` (shared-link edit mode only): { addOption(fieldId, label) → id }.
+// With it the cell never touches the owner's store: new options go through the
+// share link, and the colour / delete / right-click managers are hidden.
+export default function SelectCell({ strategyId, field, value, onChange, viewerApi }) {
   const options = field.options || []
   const multi = field.type === 'multiselect'
   const ids = multi ? (Array.isArray(value) ? value : []) : value ? [value] : []
@@ -110,7 +114,7 @@ export default function SelectCell({ strategyId, field, value, onChange }) {
 
   const create = () => {
     if (!q || exact) return
-    const id = store().addFieldOption(strategyId, field.id, q)
+    const id = viewerApi ? viewerApi.addOption(field.id, q) : store().addFieldOption(strategyId, field.id, q)
     if (id) pick(id)
   }
 
@@ -121,17 +125,18 @@ export default function SelectCell({ strategyId, field, value, onChange }) {
 
   return (
     <div className="relative flex h-full w-full items-center justify-center">
-      <motion.button
+      <TapButton
         ref={btnRef}
         type="button"
         whileTap={{ scale: 0.96 }}
         onClick={() => setOpen((o) => !o)}
         onContextMenu={(e) => {
+          if (viewerApi) return
           e.preventDefault()
           setOpen(false)
           setMenuAt({ x: e.clientX, y: e.clientY })
         }}
-        title={`${field.label} — right-click to manage options`}
+        title={viewerApi ? field.label : `${field.label} — right-click to manage options`}
         className="flex h-full w-full items-center justify-center gap-0.5 px-1"
       >
         {selectedOpts.length > 0 ? (
@@ -149,7 +154,7 @@ export default function SelectCell({ strategyId, field, value, onChange }) {
             —<ChevronDown size={9} className="st-chev" data-open={open ? '1' : '0'} />
           </span>
         )}
-      </motion.button>
+      </TapButton>
 
       <AnimatePresence>
         {menuAt && (
@@ -222,26 +227,32 @@ export default function SelectCell({ strategyId, field, value, onChange }) {
                     className="st-item-in group flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-black/5"
                     style={{ '--i': i }}
                   >
-                    <button
-                      type="button"
-                      title="Change colour"
-                      onClick={() => cycleColor(o)}
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: o.color }}
-                    />
+                    {viewerApi ? (
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: o.color }} />
+                    ) : (
+                      <button
+                        type="button"
+                        title="Change colour"
+                        onClick={() => cycleColor(o)}
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: o.color }}
+                      />
+                    )}
                     <button type="button" onClick={() => pick(o.id)} className="flex min-w-0 flex-1 items-center gap-1 text-left">
                       <Chip option={o} />
                       {ids.includes(o.id) && <Check size={9} style={{ color: 'var(--ta-accent)' }} />}
                     </button>
-                    <button
-                      type="button"
-                      title="Delete option"
-                      onClick={() => store().removeFieldOption(strategyId, field.id, o.id)}
-                      className="shrink-0 opacity-0 transition-opacity group-hover:opacity-60 hover:!opacity-100"
-                      style={{ color: 'var(--ta-slate)' }}
-                    >
-                      <X size={9} />
-                    </button>
+                    {!viewerApi && (
+                      <button
+                        type="button"
+                        title="Delete option"
+                        onClick={() => store().removeFieldOption(strategyId, field.id, o.id)}
+                        className="shrink-0 opacity-0 transition-opacity group-hover:opacity-60 hover:!opacity-100"
+                        style={{ color: 'var(--ta-slate)' }}
+                      >
+                        <X size={9} />
+                      </button>
+                    )}
                   </div>
                 ))}
                 {filtered.length === 0 && !q && (

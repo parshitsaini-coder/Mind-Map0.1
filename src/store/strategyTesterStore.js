@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { persist, createJSONStorage } from 'zustand/middleware'
+import { liteStorageOption } from '../lib/perfMode'
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient'
 import { SELECT_COLORS, migrateStrategies } from '../utils/strategyTesterFields'
 
@@ -407,6 +408,7 @@ export const useStrategyTesterStore = create(
     }),
     {
       name: 'mindmap-strategy-tester-storage',
+      ...liteStorageOption(createJSONStorage), // phones: coalesced writes
       merge: (persisted, current) => {
         const merged = { ...current, ...(persisted || {}) }
         merged.strategies = migrateStrategies(merged.strategies)

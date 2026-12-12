@@ -64,12 +64,18 @@ export default memo(function FieldCellMemo({ strategyId, field, dk, value, rowLa
   return <FieldCell strategyId={strategyId} field={field} value={value} onChange={onChange} rowLabel={rowLabel} />
 })
 
-function FieldCell({ strategyId, field, value, onChange, rowLabel }) {
+// Also used by the shared-link viewer in edit mode (with `viewerApi`), so a visitor
+// gets the exact same cells as the owner. Without `viewerApi` nothing changes.
+export function FieldCellBare(props) {
+  return <FieldCell {...props} />
+}
+
+function FieldCell({ strategyId, field, value, onChange, rowLabel, viewerApi }) {
   const [notesOpen, setNotesOpen] = useState(false)
 
   switch (field.type) {
     case 'checkbox':
-      return <CheckboxCell strategyId={strategyId} field={field} value={value} onChange={onChange} />
+      return <CheckboxCell strategyId={strategyId} field={field} value={value} onChange={onChange} viewerApi={viewerApi} />
 
     case 'buysell':
       return <BuySellCell value={value} onChange={onChange} label={field.label} />
@@ -169,7 +175,7 @@ function FieldCell({ strategyId, field, value, onChange, rowLabel }) {
       return <ImageCell value={value} onChange={onChange} />
 
     case 'multiselect':
-      return <SelectCell strategyId={strategyId} field={field} value={value} onChange={onChange} />
+      return <SelectCell strategyId={strategyId} field={field} value={value} onChange={onChange} viewerApi={viewerApi} />
 
     case 'text':
       return (
@@ -228,7 +234,7 @@ function FieldCell({ strategyId, field, value, onChange, rowLabel }) {
     }
 
     case 'select':
-      return <SelectCell strategyId={strategyId} field={field} value={value} onChange={onChange} />
+      return <SelectCell strategyId={strategyId} field={field} value={value} onChange={onChange} viewerApi={viewerApi} />
 
     default:
       return null

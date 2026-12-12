@@ -5,6 +5,7 @@ import { ROWS_KEY } from '../utils/strategyRows'
 export { LIVE_EXPIRY_OPTIONS }
 
 const SETUP_HINT = 'Run the "strategy_shares" SQL from SUPABASE_SETUP.md (section 3c-3) in Supabase, then try again.'
+const EDIT_SETUP_HINT = 'Run supabase-strategy-share-edit.sql (SUPABASE_SETUP.md, section 3c-3b) in Supabase to turn on viewer editing, then try again.'
 
 function expiryToTimestamp(expiryValue) {
   const opt = LIVE_EXPIRY_OPTIONS.find((o) => o.value === expiryValue)
@@ -13,16 +14,11 @@ function expiryToTimestamp(expiryValue) {
 }
 
 // `...?strategyShare=<id>` — the URL a visitor opens.
-// `name` is optional: it rides along as `&n=` only so the loading screen can
-// show the strategy's name instantly. It's a display hint — the viewer swaps it
-// for the real name from the database as soon as the share loads.
-export function strategyShareUrl(id, name) {
+export function strategyShareUrl(id) {
   const url = new URL(window.location.href)
   url.search = ''
   url.hash = ''
   url.searchParams.set('strategyShare', id)
-  const n = String(name || '').trim().slice(0, 60)
-  if (n) url.searchParams.set('n', n)
   return url.toString()
 }
 
@@ -62,11 +58,12 @@ export function buildStrategyPayload(strategy, entries, blurChartName = true, hi
 
 const mapError = (error) => {
   const m = error?.message || ''
+  if (/allow_edit|edit_seq|edits_applied|edit_strategy_share/i.test(m)) return EDIT_SETUP_HINT
   if (/relation .* does not exist|schema cache|could not find the table/i.test(m)) return SETUP_HINT
   return m || 'Something went wrong.'
 }
 
-export async function createStrategyShare({ userId, strategy, entries, themeName, expiryValue, blurChartName = true, hiddenFields = [] }) {
+export async function createStrategyShare({ userId, strategy, entries, themeName, expiryValue, blurChartName = true, hiddenFields = [], allowEdit = false }) {
   if (!isSupabaseConfigured) return { error: 'Cloud save isn’t set up yet (missing Supabase keys) — see SUPABASE_SETUP.md.' }
   if (!userId) return { error: 'Log in first — a share link needs somewhere to save to.' }
   const id = generateShareId()
@@ -80,6 +77,9 @@ export async function createStrategyShare({ userId, strategy, entries, themeName
     expires_at: expiryToTimestamp(expiryValue),
     ended_at: null,
     updated_at: new Date().toISOString(),
+    // Only sent when ON, so creating a normal view-only link keeps working
+    // even before the edit-mode SQL has been run.
+    ...(allowEdit ? { allow_edit: true } : {}),
   }
   const { data, error } = await supabase.from('strategy_shares').insert(row).select('id, expires_at').single()
   if (error) return { error: mapError(error) }
@@ -113,17 +113,54 @@ export async function updateStrategyShareData(id, { strategy, entries, themeName
 // Every live link this account owns (optionally for one strategy), with its view count.
 export async function fetchOwnStrategyShares(userId, strategyId) {
   if (!isSupabaseConfigured || !userId) return []
-  let q = supabase
-    .from('strategy_shares')
-    .select('id, strategy_id, strategy_name, expires_at, ended_at, view_count, updated_at, created_at, blur:payload->>blurChartName, hidden:payload->hiddenFields')
-    .eq('user_id', userId)
-    .is('ended_at', null)
-    .order('created_at', { ascending: false })
-  if (strategyId) q = q.eq('strategy_id', strategyId)
-  const { data, error } = await q
+  const base = 'id, strategy_id, strategy_name, expires_at, ended_at, view_count, updated_at, created_at, blur:payload->>blurChartName, hidden:payload->hiddenFields'
+  const run = async (cols) => {
+    let q = supabase.from('strategy_shares').select(cols).eq('user_id', userId).is('ended_at', null).order('created_at', { ascending: false })
+    if (strategyId) q = q.eq('strategy_id', strategyId)
+    return q
+  }
+  // Newer columns first; if the edit-mode SQL hasn't been run yet, fall back to the old list.
+  let { data, error } = await run(`${base}, allow_edit, edit_seq, edits_applied`)
+  if (error) ({ data, error } = await run(base))
   if (error || !data) return []
   const now = Date.now()
   return data.filter((r) => !r.expires_at || new Date(r.expires_at).getTime() > now)
+}
+
+// Owner: switch viewer editing on / off for one link.
+export async function setStrategyShareEditing(id, allow) {
+  if (!isSupabaseConfigured || !id) return { error: 'not-configured' }
+  const { data, error } = await supabase.from('strategy_shares').update({ allow_edit: !!allow }).eq('id', id).select('id')
+  if (error) return { error: mapError(error) }
+  if (!data || data.length === 0) return { error: 'Update blocked (0 rows) — check the strategy_shares RLS policy in SUPABASE_SETUP.md.' }
+  return {}
+}
+
+// Owner: edits visitors made that haven't been merged into the owner's data yet.
+export async function fetchPendingShareEdits(ids) {
+  if (!isSupabaseConfigured || !ids?.length) return []
+  const { data, error } = await supabase.from('strategy_shares').select('id, strategy_id, edit_seq, edits_applied, edits').in('id', ids)
+  if (error || !data) return []
+  return data
+}
+export async function markShareEditsApplied(id, seq) {
+  if (!isSupabaseConfigured || !id) return
+  await supabase.from('strategy_shares').update({ edits_applied: seq }).eq('id', id)
+}
+
+// Visitor: send one edit (only works while the owner has editing ON).
+export async function editStrategyShare(id, op) {
+  if (!isSupabaseConfigured || !id) return { error: 'not-configured' }
+  const { data, error } = await supabase.rpc('edit_strategy_share', { share_id: id, op })
+  if (error) {
+    const m = error.message || ''
+    if (/edit-disabled/.test(m)) return { error: 'disabled' }
+    if (/ended/.test(m)) return { error: 'ended' }
+    if (/too-large/.test(m)) return { error: 'too-large' }
+    if (/does not exist|schema cache/i.test(m)) return { error: 'not-configured' }
+    return { error: 'failed' }
+  }
+  return { seq: data }
 }
 
 export async function endStrategyShare(id) {
@@ -142,6 +179,22 @@ export async function fetchStrategyShare(id) {
   if (row.ended_at) return { error: 'ended' }
   if (row.expires_at && new Date(row.expires_at) < new Date()) return { error: 'expired' }
   return { data: row }
+}
+
+// Share-link open speed: main.jsx calls this the moment it sees
+// ?strategyShare=<id>, so the row is already on its way while the viewer's
+// code downloads and parses. The viewer then takes it (once) instead of
+// starting a second request.
+let prefetched = null // { id, promise }
+export function prefetchStrategyShare(id) {
+  if (!id) return
+  prefetched = { id, promise: fetchStrategyShare(id).catch(() => null) }
+}
+export function takePrefetchedStrategyShare(id) {
+  if (!prefetched || prefetched.id !== id) return null
+  const p = prefetched.promise
+  prefetched = null
+  return p
 }
 
 export async function registerStrategyShareView(id) {

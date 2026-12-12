@@ -393,6 +393,19 @@ $$;
 grant execute on function public.increment_strategy_share_view(text) to anon, authenticated;
 ```
 
+## 3c-3b. Let viewers edit a shared strategy (optional — Strategy Tester's "Allow viewers to edit")
+
+Adds an **Allow viewers to edit** switch to the Strategy Tester's Share popup.
+When it is ON, anyone with the link can pick options (Buy/Sell, SL/Target, RRR,
+Select…), type to create new options and edit cells; when it is OFF the link is
+view-only again instantly. Edits are saved through the `edit_strategy_share`
+function (only the one link, only while editing is ON, only shared columns) and
+merged into the owner's own Strategy Tester while it is open.
+
+Run `supabase-strategy-share-edit.sql` (same folder as this file) once in the
+Supabase SQL editor. It is safe to run again. Until you run it, the switch
+shows a hint and every link stays view-only — nothing else changes.
+
 ## 3c-2. Create the `project_maps` table (recommended — backs up every project, not just one)
 
 The `maps` table above only ever holds **one** map per user — whatever's

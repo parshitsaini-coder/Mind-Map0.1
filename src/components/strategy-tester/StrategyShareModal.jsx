@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Share2, X, Link2, Copy, Check, ExternalLink, Eye, Loader2, Clock3, RefreshCw, LogIn, Sparkles, Ban, Send, EyeOff, ChevronDown } from 'lucide-react'
+import { Share2, X, Link2, Copy, Check, ExternalLink, Eye, Loader2, Clock3, RefreshCw, LogIn, Sparkles, Ban, Send, EyeOff, ChevronDown, Pencil, PencilOff } from 'lucide-react'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 import { useAuthStore } from '../../store/authStore'
 import { useUiStore } from '../../store/uiStore'
 import { isSupabaseConfigured } from '../../lib/supabaseClient'
+import { pullViewerEditsNow } from '../../hooks/useStrategyShareSync'
 import {
   createStrategyShare,
   updateStrategyShareData,
   fetchOwnStrategyShares,
   endStrategyShare,
+  setStrategyShareEditing,
   strategyShareUrl,
   expiryLabel,
   LIVE_EXPIRY_OPTIONS,
@@ -48,6 +50,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
   const [justCreated, setJustCreated] = useState(null)
   const [syncing, setSyncing] = useState(null)
   const [blurName, setBlurName] = useState(true)
+  const [allowEdit, setAllowEdit] = useState(false) // viewers may edit the sheet
   const [hiddenIds, setHiddenIds] = useState([]) // field ids hidden from viewers
   const [showMore, setShowMore] = useState(false)
 
@@ -65,6 +68,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
     const rows = await fetchOwnStrategyShares(user.id, strategyId)
     setLinks(rows)
     if (rows.length) {
+      setAllowEdit(rows.some((r) => r.allow_edit === true))
       setBlurName(rows[0].blur !== 'false')
       setHiddenIds(Array.isArray(rows[0].hidden) ? rows[0].hidden : [])
     }
@@ -91,7 +95,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
   }, [open, onClose])
 
   const copy = async (id) => {
-    const ok = await copyText(strategyShareUrl(id, strategy?.name))
+    const ok = await copyText(strategyShareUrl(id))
     if (ok) {
       setCopiedId(id)
       setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1600)
@@ -110,6 +114,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
       expiryValue: expiry,
       blurChartName: blurName,
       hiddenFields: hiddenIds,
+      allowEdit,
     })
     setCreating(false)
     if (res.error) {
@@ -119,7 +124,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
     setJustCreated(res.id)
     notify()
     await reload()
-    if (await copyText(strategyShareUrl(res.id, strategy?.name))) {
+    if (await copyText(strategyShareUrl(res.id))) {
       setCopiedId(res.id)
       setTimeout(() => setCopiedId((c) => (c === res.id ? null : c)), 1600)
       useUiStore.getState().showToast('Link created & copied')
@@ -135,6 +140,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
 
   const sync = async (id) => {
     setSyncing(id)
+    await pullViewerEditsNow() // merge what viewers changed first, so a push never overwrites it
     const st = useStrategyTesterStore.getState()
     const res = await updateStrategyShareData(id, { strategy, entries: st.entries, themeName: st.theme })
     setSyncing(null)
@@ -150,15 +156,53 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
     const next = !blurName
     setBlurName(next)
     if (!links.length || !strategy) return
+    await pullViewerEditsNow()
     const st = useStrategyTesterStore.getState()
     await Promise.all(links.map((l) => updateStrategyShareData(l.id, { strategy, entries: st.entries, themeName: st.theme, blurChartName: next })))
     setLinks((ls) => ls.map((l) => ({ ...l, blur: String(next) })))
     useUiStore.getState().showToast(next ? 'Username blurred on shared charts' : 'Username visible on shared charts')
   }
 
+  // Viewer editing: ON → visitors can pick options, add options and edit cells;
+  // OFF → the link is view-only again right away. New links use the same setting.
+  const toggleEdit = async () => {
+    const next = !allowEdit
+    setAllowEdit(next)
+    if (!links.length) return
+    const results = await Promise.all(links.map((l) => setStrategyShareEditing(l.id, next)))
+    const failed = results.find((r) => r.error)
+    if (failed) {
+      setAllowEdit(!next)
+      setError(failed.error)
+      return
+    }
+    setError('')
+    setLinks((ls) => ls.map((l) => ({ ...l, allow_edit: next })))
+    notify()
+    useUiStore.getState().showToast(next ? 'Viewers can now edit this sheet' : 'Links are view-only again')
+  }
+  // One link only.
+  const toggleLinkEdit = async (id) => {
+    const cur = links.find((l) => l.id === id)
+    if (!cur) return
+    const next = !cur.allow_edit
+    const res = await setStrategyShareEditing(id, next)
+    if (res.error) {
+      setError(res.error)
+      return
+    }
+    setError('')
+    const nextLinks = links.map((l) => (l.id === id ? { ...l, allow_edit: next } : l))
+    setLinks(nextLinks)
+    setAllowEdit(nextLinks.some((l) => l.allow_edit))
+    notify()
+    useUiStore.getState().showToast(next ? 'Editing ON for this link' : 'Editing OFF for this link')
+  }
+
   // Hide / show one column for viewers. New links use it, live links switch right away.
   const pushHidden = async (next) => {
     if (!links.length || !strategy) return
+    await pullViewerEditsNow()
     const st = useStrategyTesterStore.getState()
     await Promise.all(links.map((l) => updateStrategyShareData(l.id, { strategy, entries: st.entries, themeName: st.theme, hiddenFields: next })))
     setLinks((ls) => ls.map((l) => ({ ...l, hidden: next })))
@@ -176,7 +220,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
   }
 
   const send = async (id) => {
-    const url = strategyShareUrl(id, strategy?.name)
+    const url = strategyShareUrl(id)
     if (navigator.share) {
       try {
         await navigator.share({ title: `${strategy?.name} — strategy`, url })
@@ -244,7 +288,8 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
                   <div className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-[9.5px]" style={{ backgroundColor: 'color-mix(in srgb, var(--ta-accent) 9%, transparent)' }}>
                     <Sparkles size={12} className="mt-[1px] shrink-0" style={{ color: 'var(--ta-accent)' }} />
                     <p>
-                      Anyone with the link sees this strategy's <b>Table</b> and <b>Analysis</b> (all months) — view-only, no login needed. Other strategies and
+                      Anyone with the link sees this strategy's <b>Table</b> and <b>Analysis</b> (all months) —{' '}
+                      {allowEdit ? <b>they can also edit the sheet</b> : 'view-only'}, no login needed. Other strategies and
                       your account stay private. It updates by itself while you edit.
                     </p>
                   </div>
@@ -278,6 +323,38 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
                       {blurName
                         ? 'Blurred — the TradingView username in the top-left of chart screenshots is hidden for viewers, even when they zoom.'
                         : 'Shown — viewers see the chart screenshots exactly as uploaded, including the TradingView username.'}
+                    </p>
+                  </div>
+
+                  {/* Let viewers edit the sheet */}
+                  <div className="flex flex-col gap-1 rounded-xl border p-2.5" style={{ borderColor: allowEdit ? 'var(--ta-accent)' : 'var(--ta-slate)', transition: 'border-color .2s' }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-[10.5px] font-semibold">
+                        <AnimatePresence mode="wait" initial={false}>
+                          <motion.span key={allowEdit ? 'on' : 'off'} initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={SPRING} className="flex">
+                            {allowEdit ? <Pencil size={13} /> : <PencilOff size={13} style={{ color: 'var(--ta-slate)' }} />}
+                          </motion.span>
+                        </AnimatePresence>
+                        Allow viewers to edit
+                      </span>
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.9 }}
+                        onClick={toggleEdit}
+                        role="switch"
+                        aria-checked={allowEdit}
+                        title={allowEdit ? 'Viewers can edit — tap to make links view-only' : 'View-only — tap to let viewers edit'}
+                        className="relative flex h-5 w-9 shrink-0 items-center rounded-full p-0.5"
+                        animate={{ backgroundColor: allowEdit ? 'var(--ta-accent)' : 'color-mix(in srgb, var(--ta-slate) 60%, transparent)' }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        <motion.span layout transition={{ type: 'spring', stiffness: 500, damping: 30 }} className="h-4 w-4 rounded-full shadow" style={{ backgroundColor: '#fffcf2', marginLeft: allowEdit ? 'auto' : 0 }} />
+                      </motion.button>
+                    </div>
+                    <p className="text-[9px] leading-snug" style={{ color: 'var(--ta-slate)' }}>
+                      {allowEdit
+                        ? 'ON — people with the link can pick options, add new options and edit cells. Their changes appear in your sheet while the Strategy Tester is open. Hidden columns stay hidden.'
+                        : 'OFF — the link is view-only. Switch it on to let viewers pick options and edit the sheet; you can turn it off again anytime.'}
                     </p>
                   </div>
 
@@ -405,7 +482,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
                       <div className="flex flex-col gap-2">
                         <AnimatePresence initial={false}>
                           {links.map((l) => {
-                            const url = strategyShareUrl(l.id, l.strategy_name || strategy?.name)
+                            const url = strategyShareUrl(l.id)
                             const fresh = justCreated === l.id
                             return (
                               <motion.div
@@ -447,7 +524,15 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
                                   <span className="flex items-center gap-0.5">
                                     <Clock3 size={10} /> {expiryLabel(l.expires_at)}
                                   </span>
+                                  {l.allow_edit && (
+                                    <span className="flex items-center gap-0.5 font-semibold" style={{ color: 'var(--ta-accent)' }} title="Viewers can edit this link">
+                                      <Pencil size={10} /> Editable
+                                    </span>
+                                  )}
                                   <span className="ml-auto flex items-center gap-1">
+                                    <IconBtn title={l.allow_edit ? 'Editing ON — tap to make this link view-only' : 'View-only — tap to let viewers edit this link'} onClick={() => toggleLinkEdit(l.id)}>
+                                      {l.allow_edit ? <Pencil size={11} style={{ color: 'var(--ta-accent)' }} /> : <PencilOff size={11} />}
+                                    </IconBtn>
                                     <IconBtn title="Send / share" onClick={() => send(l.id)}>
                                       <Send size={11} />
                                     </IconBtn>

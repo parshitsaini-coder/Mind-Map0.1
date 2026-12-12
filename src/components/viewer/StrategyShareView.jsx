@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import {
   Camera,
@@ -19,8 +19,10 @@ import {
   ExternalLink,
   Star,
   Check,
+  Loader2,
+  Pencil,
 } from 'lucide-react'
-import { fetchStrategyShare, registerStrategyShareView } from '../../lib/strategyShare'
+import { fetchStrategyShare, registerStrategyShareView, editStrategyShare } from '../../lib/strategyShare'
 import { tradeThemeCssVars, tradeHeaderCssVars, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
 import {
   MONTH_NAMES,
@@ -30,7 +32,9 @@ import {
   dateKey,
   defaultFieldWidth,
   optionTextStyle,
+  SELECT_COLORS,
 } from '../../utils/strategyTesterFields'
+import ShareEditCell from './ShareEditCell'
 import { categoriesOf, rowHasOption, rowHasValue, computeBreakdown } from '../../utils/strategyBreakdown'
 import { computeStats } from '../../utils/strategyStats'
 import StrategyCompare from '../strategy-tester/StrategyCompare'
@@ -38,9 +42,8 @@ import ShareMonthsCalendar from './ShareMonthsCalendar'
 import { Card, Grid, Stat, HBar, SectionHeader, fmtPct, CountUp } from '../trade-analysis/analysis/primitives'
 import { useUiStore } from '../../store/uiStore'
 import ImageLightbox from '../common/ImageLightbox'
-import StrategyShareLoader from './StrategyShareLoader'
-import { useScrollingFlag } from '../../hooks/useScrollingFlag'
-import { usePerfGovernor } from '../../hooks/usePerfGovernor'
+import { LITE, thumbUrl, liteImgProps, useProgressiveCount } from '../../lib/perfMode'
+import { takePrefetchedStrategyShare } from '../../lib/strategyShare'
 
 const EASE = [0.23, 1, 0.32, 1]
 
@@ -55,7 +58,7 @@ function ErrorScreen({ kind, onRetry }) {
   const cfg = ERRORS[kind] || ERRORS['not-found']
   const Icon = cfg.icon
   return (
-    <div className="flex h-dvh w-full items-center justify-center bg-[#ecebe4] px-6 text-[#242423]">
+    <div className="flex h-screen w-screen items-center justify-center bg-[#ecebe4] px-6 text-[#242423]">
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }} className="flex max-w-sm flex-col items-center gap-3 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: `${cfg.accent}1f`, color: cfg.accent }}>
           <Icon size={26} />
@@ -84,8 +87,8 @@ function ReadOnlyCell({ field, value }) {
   switch (field.type) {
     case 'image':
       return value ? (
-        <button type="button" onClick={() => useUiStore.getState().openImageLightbox(value)} className="h-6 w-9 overflow-hidden rounded-[3px] border" style={{ borderColor: 'var(--tad-border)' }}>
-          <img src={value} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />
+        <button type="button" onClick={() => useUiStore.getState().openImageLightbox(value)} className="h-6 w-9 overflow-hidden rounded-[3px] border transition-transform hover:scale-[1.15]" style={{ borderColor: 'var(--tad-border)' }}>
+          <img src={thumbUrl(value, 112, 76)} alt="" className="h-full w-full object-cover" loading="lazy" {...liteImgProps} />
         </button>
       ) : (
         dash
@@ -196,7 +199,12 @@ function ShareStrategyTitle({ name, strategy }) {
       className="flex min-w-0 items-center gap-2"
     >
       <h1 className="st-name min-w-0" style={{ fontSize: 13, padding: '3px 10px 3px 8px' }} title={text}>
-        <span className="st-name-dot ssv-pulse" aria-hidden="true" />
+        <motion.span
+          className="st-name-dot"
+          aria-hidden="true"
+          animate={{ scale: [1, 1.35, 1] }}
+          transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+        />
         <span key={text} className="st-name-text truncate" aria-label={text}>
           {Array.from(text).map((ch, i) => (
             <span key={i} className="st-name-ch" style={{ '--i': Math.min(i, 24) }} aria-hidden="true">
@@ -233,7 +241,7 @@ function ShareStrategyTitle({ name, strategy }) {
             className={`st-side ${img ? 'is-set' : ''}`}
             style={{ '--sc': side.c, '--sc2': side.c2, height: 26, ...(img ? { width: 44 } : { minWidth: 44, cursor: 'default' }) }}
           >
-            {img ? <img src={img} alt={`${side.label} chart`} draggable={false} className="st-side-img" /> : <Camera size={12} strokeWidth={2.4} />}
+            {img ? <img src={thumbUrl(img, 132, 78)} alt={`${side.label} chart`} draggable={false} className="st-side-img" {...liteImgProps} /> : <Camera size={12} strokeWidth={2.4} />}
             <span className="st-side-tag">{img ? side.tag : side.label}</span>
           </motion.button>
         )
@@ -285,7 +293,14 @@ function WinRateChip({ pct, wins, losses, label }) {
       className="relative flex items-center gap-2 overflow-hidden rounded-full py-1 pl-1.5 pr-3"
       style={{ backgroundColor: '#0b0b0c', color: '#fff' }}
     >
-      <span aria-hidden className="ssv-glow pointer-events-none absolute inset-0 rounded-full" />
+      {/* breathing glow: box-shadow can't run on the compositor, so it repaints
+          every frame forever — desktop only. */}
+      {!LITE && <motion.span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 rounded-full"
+        animate={{ boxShadow: ['0 0 0 0 rgba(255,255,255,0.0)', '0 0 14px 2px rgba(255,255,255,0.22)', '0 0 0 0 rgba(255,255,255,0.0)'] }}
+        transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+      />}
       <motion.span
         aria-hidden
         className="pointer-events-none absolute inset-y-0 w-1/3"
@@ -324,43 +339,6 @@ function WinRateChip({ pct, wins, losses, label }) {
   )
 }
 
-// One read-only row. Memoised and animated with CSS only (first 12 rows), so
-// a month of rows costs no JS animation and re-renders only when its data does.
-const ShareRow = memo(function ShareRow({ i, day, wd, n, row, fields }) {
-  return (
-    <tr className="ssv-row-in" style={{ '--i': i }}>
-      <td className="ssv-date px-2 py-1">
-        <span className="flex items-center gap-1">
-          <b className="w-4 text-right text-[11px]">{day}</b>
-          <span className="rounded-full px-1.5 py-[1px] text-[8px] font-bold" style={{ backgroundColor: `${WEEKDAY_COLORS[wd]}26`, color: '#000' }}>
-            {WEEKDAY_SHORT[wd].toUpperCase()}
-          </span>
-          {n > 0 && <span className="text-[8px] font-semibold" style={{ color: 'var(--ta-slate)' }}>#{n + 1}</span>}
-        </span>
-      </td>
-      {fields.map((f) => (
-        <td key={f.id} className="px-1.5 py-1 text-center">
-          <div className="flex min-h-[18px] items-center justify-center">
-            <ReadOnlyCell field={f} value={row?.[f.id]} />
-          </div>
-        </td>
-      ))}
-    </tr>
-  )
-})
-
-function useTick(ms) {
-  const [, setTick] = useState(0)
-  useEffect(() => {
-    const t = setInterval(() => setTick((n) => n + 1), ms)
-    return () => clearInterval(t)
-  }, [ms])
-}
-function TimeAgo({ iso }) {
-  useTick(30000)
-  return <>{timeAgo(iso)}</>
-}
-
 function timeAgo(iso) {
   if (!iso) return ''
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
@@ -370,49 +348,90 @@ function timeAgo(iso) {
   return `${Math.floor(s / 86400)} d ago`
 }
 
+// Apply one visitor edit to the shared payload (pure) — used for the instant,
+// optimistic update; the same edit is also sent to the link.
+function patchPayload(p, op) {
+  if (!p) return p
+  if (op.k === 'cell') return { ...p, entries: { ...(p.entries || {}), [op.rk]: { ...((p.entries || {})[op.rk] || {}), [op.f]: op.v } } }
+  if (op.k === 'addOption') {
+    return {
+      ...p,
+      strategy: {
+        ...p.strategy,
+        fields: p.strategy.fields.map((f) =>
+          f.id !== op.f || (f.options || []).some((o) => o.id === op.o.id) ? f : { ...f, options: [...(f.options || []), op.o] }
+        ),
+      },
+    }
+  }
+  return p
+}
+
+// Table row. Desktop: the same fade-up motion row as before. Phone / tablet: a
+// plain <tr> — a transform on a row with a sticky first cell forces the whole
+// row into its own layer and re-rasters it while scrolling sideways.
+function ShareRow({ i, children, ...rest }) {
+  if (LITE) return <tr {...rest}>{children}</tr>
+  return (
+    <motion.tr
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18, delay: Math.min(i, 14) * 0.012, ease: EASE }}
+      {...rest}
+    >
+      {children}
+    </motion.tr>
+  )
+}
+
+// Phone / tablet: the "updated 3 min ago" text refreshes itself, so the
+// 30-second tick no longer re-renders the whole table mid-scroll.
+function TimeAgo({ iso }) {
+  const [, setN] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setN((n) => n + 1), 30000)
+    return () => clearInterval(t)
+  }, [])
+  return timeAgo(iso)
+}
+
+
 // `?strategyShare=<id>` — a read-only Table + Analysis for ONE strategy.
 // Rendered by main.jsx instead of <App/>, so it never touches the visitor's
 // own projects, account or local data.
-const NAME_KEY = (id) => `strategyShareName:${id}`
-const cachedName = (id) => { try { return localStorage.getItem(NAME_KEY(id)) } catch { return null } }
-
-export default function StrategyShareView({ shareId, nameHint }) {
+export default function StrategyShareView({ shareId }) {
   const [state, setState] = useState({ status: 'loading', row: null, error: null })
-  const [loaderGone, setLoaderGone] = useState(false)
-  // Sticky header lifts (deeper shadow) once the table is scrolled.
-  // Only flips an attribute when the state changes — no work per scroll frame.
-  const headShadowRef = (el) => {
-    if (!el) return
-    let on = false
-    const check = () => {
-      const next = el.scrollTop > 2
-      if (next !== on) { on = next; el.toggleAttribute('data-scrolled', on) }
-    }
-    el.addEventListener('scroll', check, { passive: true })
-    check()
-    return () => el.removeEventListener('scroll', check)
-  }
   const [refreshing, setRefreshing] = useState(false)
   const [views, setViews] = useState(null)
   const counted = useRef(false)
+  const [notice, setNotice] = useState('')
+  const noticeTimer = useRef(0)
+  const flash = useCallback((msg) => {
+    setNotice(msg)
+    clearTimeout(noticeTimer.current)
+    noticeTimer.current = setTimeout(() => setNotice(''), 3200)
+  }, [])
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    if (LITE) return undefined // phones: <TimeAgo> ticks on its own
+    const t = setInterval(() => setTick((n) => n + 1), 30000)
+    return () => clearInterval(t)
+  }, [])
   const now = new Date()
   const [ym, setYm] = useState({ year: now.getFullYear(), month: now.getMonth() })
   const [tab, setTab] = useState('table')
   const [onlyLogged, setOnlyLogged] = useState(true)
   const [filter, setFilter] = useState({})
   const [filterOpen, setFilterOpen] = useState(false)
-  // Freeze hover / transitions / looping animations while scrolling.
-  useScrollingFlag(true)
-  usePerfGovernor(true)
 
   const load = async (initial) => {
     if (!initial) setRefreshing(true)
-    const res = await fetchStrategyShare(shareId)
+    // First load: reuse the request main.jsx started while this screen's code
+    // was still downloading (null if there wasn't one).
+    const res = (initial && (await takePrefetchedStrategyShare(shareId))) || (await fetchStrategyShare(shareId))
     if (res.error) setState({ status: 'error', row: null, error: res.error })
     else {
       setState({ status: 'ready', row: res.data, error: null })
-      const realName = res.data.strategy_name || res.data.payload?.strategy?.name
-      if (realName) { try { localStorage.setItem(NAME_KEY(shareId), realName) } catch { /* private mode */ } }
       setViews(res.data.view_count ?? null)
       // Count this visitor once per link — refreshes / reopens don't add views.
       if (initial && !counted.current) {
@@ -433,6 +452,96 @@ export default function StrategyShareView({ shareId, nameHint }) {
     load(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shareId])
+
+  // ── Viewer editing (only when the owner switched "Allow viewers to edit" ON) ──
+  const editable = state.status === 'ready' && state.row?.allow_edit === true
+  const editVersion = useRef(0) // bumps on every local edit, so a slow refresh can't undo it
+  const timers = useRef(new Map()) // `${rk}|${field}` → { t, op } — typing is sent after a short pause
+  const sendOp = useCallback(
+    async (op) => {
+      const res = await editStrategyShare(shareId, op)
+      if (!res.error) return
+      if (res.error === 'disabled') {
+        setState((st) => (st.row ? { ...st, row: { ...st.row, allow_edit: false } } : st))
+        flash('The owner turned editing off — this link is view-only now.')
+      } else if (res.error === 'ended') flash('This link was closed — your last change was not saved.')
+      else if (res.error === 'too-large') flash('That value is too large to save.')
+      else flash('Could not save your change — check your connection.')
+    },
+    [shareId, flash]
+  )
+  const queueEdit = useCallback(
+    (op) => {
+      editVersion.current += 1
+      setState((st) => (st.row ? { ...st, row: { ...st.row, payload: patchPayload(st.row.payload, op) } } : st))
+      if (op.k !== 'cell') {
+        sendOp(op) // new options go straight away, before any cell that uses them
+        return
+      }
+      const key = `${op.rk}|${op.f}`
+      const cur = timers.current.get(key)
+      if (cur) clearTimeout(cur.t)
+      const t = setTimeout(() => {
+        timers.current.delete(key)
+        sendOp(op)
+      }, 450)
+      timers.current.set(key, { t, op })
+    },
+    [sendOp]
+  )
+  const flushEdits = useCallback(() => {
+    timers.current.forEach(({ t, op }) => {
+      clearTimeout(t)
+      sendOp(op)
+    })
+    timers.current.clear()
+  }, [sendOp])
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === 'hidden') flushEdits() }
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', flushEdits)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', flushEdits)
+    }
+  }, [flushEdits])
+  const onCell = useCallback((rk, f, v) => queueEdit({ k: 'cell', rk, f, v }), [queueEdit])
+  const viewerApi = useMemo(
+    () => ({
+      addOption: (fieldId, label) => {
+        const id = `v${Math.random().toString(36).slice(2, 9)}`
+        const n = state.row?.payload?.strategy?.fields?.find((f) => f.id === fieldId)?.options?.length || 0
+        queueEdit({ k: 'addOption', f: fieldId, o: { id, label: String(label).trim().slice(0, 60), color: SELECT_COLORS[(n + 1) % SELECT_COLORS.length] } })
+        return id
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [queueEdit, state.row?.payload?.strategy]
+  )
+  // The owner's changes and other visitors' edits show up by themselves.
+  useEffect(() => {
+    if (state.status !== 'ready') return undefined
+    const poll = setInterval(async () => {
+      if (document.visibilityState !== 'visible' || timers.current.size) return
+      const v = editVersion.current
+      const res = await fetchStrategyShare(shareId)
+      if (res.error || v !== editVersion.current || timers.current.size) return
+      setState((st) => {
+        if (!st.row) return st
+        const same = st.row.updated_at === res.data.updated_at && st.row.allow_edit === res.data.allow_edit
+        return same ? st : { status: 'ready', row: res.data, error: null }
+      })
+    }, 15000)
+    return () => clearInterval(poll)
+  }, [state.status, shareId])
+  // Editing needs the empty days visible too.
+  const openedAll = useRef(false)
+  useEffect(() => {
+    if (editable && !openedAll.current) {
+      openedAll.current = true
+      setOnlyLogged(false)
+    }
+  }, [editable])
 
   const payload = state.row?.payload
   const strategy = payload?.strategy
@@ -479,6 +588,8 @@ export default function StrategyShareView({ shareId, nameHint }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [strategy, entries, extra, year, month, onlyLogged, filter])
 
+  const shownCount = useProgressiveCount(rows.length, `${year}-${month}-${onlyLogged}-${JSON.stringify(filter)}-${tab}`)
+
   const stats = useMemo(() => (strategy ? computeStats(strategy, entries, year, month) : null), [strategy, entries, year, month])
   const breakdown = useMemo(() => (strategy ? computeBreakdown(strategy, entries, year, month) : null), [strategy, entries, year, month])
 
@@ -500,34 +611,22 @@ export default function StrategyShareView({ shareId, nameHint }) {
     return null
   })()
 
-  // Animated loader stays on top until data is in AND it has finished its exit.
-  const loader = !loaderGone && (
-    <StrategyShareLoader
-      done={state.status !== 'loading'}
-      name={state.row?.strategy_name || state.row?.payload?.strategy?.name || nameHint || cachedName(shareId)}
-      onGone={() => setLoaderGone(true)}
-    />
-  )
-  if (state.status === 'loading') return loader
-  if (state.status === 'error') {
+  if (state.status === 'loading') {
     return (
-      <>
-        <ErrorScreen kind={state.error} onRetry={() => { setLoaderGone(false); setState({ status: 'loading' }); load(true) }} />
-        {loader}
-      </>
+      <div className="flex h-screen w-screen items-center justify-center bg-[#ecebe4]">
+        <Loader2 className="animate-spin text-[#242423]/50" />
+      </div>
     )
   }
+  if (state.status === 'error') return <ErrorScreen kind={state.error} onRetry={() => { setState({ status: 'loading' }); load(true) }} />
   const accent = 'var(--ta-accent)'
 
   return (
-    <>
-    {loader}
     <MotionConfig reducedMotion="user">
       <div
         data-ta-theme={theme}
-        data-scroll-root=""
         data-ta-density="dense"
-        className={`flex h-dvh w-full flex-col overflow-hidden ${themeBackdropClass(theme)}`}
+        className={`flex h-screen w-screen flex-col ${themeBackdropClass(theme)}`}
         style={hasThemedBackdrop(theme) ? { ...tradeThemeCssVars(theme), ...tradeHeaderCssVars(theme) } : { backgroundColor: '#ffffff', ...tradeThemeCssVars(theme), ...tradeHeaderCssVars(theme) }}
       >
         {/* Header */}
@@ -541,7 +640,11 @@ export default function StrategyShareView({ shareId, nameHint }) {
           <div className="min-w-0">
             <ShareStrategyTitle name={state.row.strategy_name || strategy?.name} strategy={strategy} />
             <div className="mt-1 flex flex-wrap items-center gap-1">
-              <HeaderChip icon={Lock} i={0} title="Read-only view">View only</HeaderChip>
+              {editable ? (
+                <HeaderChip icon={Pencil} i={0} tint="#2563eb" title="The owner lets you edit this sheet — your changes are saved to the link">Can edit</HeaderChip>
+              ) : (
+                <HeaderChip icon={Lock} i={0} title="Read-only view">View only</HeaderChip>
+              )}
               {views != null && (
                 <HeaderChip icon={Eye} i={1} tint="#2563eb" title="Unique visitors — each person is counted once">
                   <CountUp value={views} duration={0.9} /> {views === 1 ? 'view' : 'views'}
@@ -550,10 +653,10 @@ export default function StrategyShareView({ shareId, nameHint }) {
               {state.row.updated_at && (
                 <HeaderChip i={2} tint="#16a34a" title="Updates by itself while the owner edits">
                   <span className="relative flex h-1.5 w-1.5">
-                    <span className="ssv-ping absolute inset-0 rounded-full" style={{ backgroundColor: '#16a34a' }} />
+                    <motion.span className="absolute inset-0 rounded-full" style={{ backgroundColor: '#16a34a' }} animate={{ scale: [1, 2.6], opacity: [0.6, 0] }} transition={{ duration: 1.6, repeat: Infinity, ease: 'easeOut' }} />
                     <span className="relative h-1.5 w-1.5 rounded-full" style={{ backgroundColor: '#16a34a' }} />
                   </span>
-                  updated <TimeAgo iso={state.row.updated_at} />
+                  updated {LITE ? <TimeAgo iso={state.row.updated_at} /> : timeAgo(state.row.updated_at)}
                 </HeaderChip>
               )}
             </div>
@@ -597,10 +700,10 @@ export default function StrategyShareView({ shareId, nameHint }) {
           </button>
         </motion.header>
 
-        <div className={`ta-scroll min-h-0 flex-1 ${tab === 'table' ? 'overflow-hidden' : 'overflow-y-auto'}`} style={{ color: 'var(--ta-ink)', overscrollBehavior: 'contain' }}>
+        <div className="ssv-scroll min-h-0 flex-1 overflow-y-auto ta-scroll" style={{ color: 'var(--ta-ink)' }}>
           <AnimatePresence mode="wait" initial={false}>
             {tab === 'table' ? (
-              <motion.div key="table" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14, ease: EASE }} className="flex h-full min-h-0 flex-col p-3">
+              <motion.div key="table" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease: EASE }} className="p-3">
                 {/* Controls */}
                 <div className="mb-2 flex flex-wrap items-center gap-1.5">
                   <button
@@ -677,16 +780,16 @@ export default function StrategyShareView({ shareId, nameHint }) {
                   )}
                 </AnimatePresence>
 
-                <div ref={headShadowRef} className="ssv-scroller ta-scroll min-h-0 flex-1 rounded-xl border" style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'var(--ta-surface)' }}>
-                  <table className="ssv-table">
+                <div className="ssv-table-wrap overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'var(--ta-surface)' }}>
+                  <table className="w-full border-collapse text-[10px]">
                     <thead>
-                      <tr>
-                        <th className="ssv-th ssv-date w-[84px] px-2 py-2 text-left text-[9px] font-bold uppercase tracking-wide" style={{ '--i': 0 }}>
-                          <span className="ssv-th-label">Date</span>
+                      <tr style={{ backgroundColor: 'var(--ta-bg)' }}>
+                        <th className="sticky left-0 z-10 w-[84px] px-2 py-1.5 text-left text-[9px] font-bold uppercase tracking-wide" style={{ backgroundColor: 'var(--ta-bg)' }}>
+                          Date
                         </th>
-                        {strategy.fields.map((f, i) => (
-                          <th key={f.id} className="ssv-th px-2 py-2 text-center text-[9px] font-bold uppercase tracking-wide" style={{ minWidth: Math.max(60, Math.min(defaultFieldWidth(f.type), 220)), '--i': i + 1 }}>
-                            <span className="ssv-th-label">{f.label}</span>
+                        {strategy.fields.map((f) => (
+                          <th key={f.id} className="px-2 py-1.5 text-center text-[9px] font-bold uppercase tracking-wide" style={{ minWidth: Math.max(60, Math.min(defaultFieldWidth(f.type), 220)) }}>
+                            {f.label}
                           </th>
                         ))}
                       </tr>
@@ -699,8 +802,34 @@ export default function StrategyShareView({ shareId, nameHint }) {
                           </td>
                         </tr>
                       )}
-                      {rows.map(({ rk, day, wd, n, row }, i) => (
-                        <ShareRow key={rk} i={i} day={day} wd={wd} n={n} row={row} fields={strategy.fields} />
+                      {rows.slice(0, shownCount).map(({ rk, day, wd, n, row }, i) => (
+                        <ShareRow
+                          key={rk}
+                          i={i}
+                          className="border-t"
+                          style={{ borderColor: 'color-mix(in srgb, var(--ta-slate) 30%, transparent)' }}
+                        >
+                          <td className="sticky left-0 z-10 px-2 py-1" style={{ backgroundColor: 'var(--ta-surface)' }}>
+                            <span className="flex items-center gap-1">
+                              <b className="w-4 text-right text-[11px]">{day}</b>
+                              <span className="rounded-full px-1.5 py-[1px] text-[8px] font-bold" style={{ backgroundColor: `${WEEKDAY_COLORS[wd]}26`, color: '#000' }}>
+                                {WEEKDAY_SHORT[wd].toUpperCase()}
+                              </span>
+                              {n > 0 && <span className="text-[8px] font-semibold" style={{ color: 'var(--ta-slate)' }}>#{n + 1}</span>}
+                            </span>
+                          </td>
+                          {strategy.fields.map((f) => (
+                            <td key={f.id} className="px-1.5 py-1 text-center">
+                              {editable ? (
+                                <ShareEditCell strategyId={strategy.id} field={f} rk={rk} value={row?.[f.id]} rowLabel={`${MONTH_NAMES[month]} ${day}`} onCell={onCell} viewerApi={viewerApi} />
+                              ) : (
+                                <div className="flex min-h-[18px] items-center justify-center">
+                                  <ReadOnlyCell field={f} value={row?.[f.id]} />
+                                </div>
+                              )}
+                            </td>
+                          ))}
+                        </ShareRow>
                       ))}
                     </tbody>
                   </table>
@@ -733,9 +862,25 @@ export default function StrategyShareView({ shareId, nameHint }) {
             )}
           </AnimatePresence>
         </div>
+        <AnimatePresence>
+          {notice && (
+            <motion.div
+              key="ssv-notice"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 10 }}
+              transition={{ duration: 0.18, ease: EASE }}
+              role="status"
+              className="pointer-events-none fixed inset-x-0 bottom-4 z-[300] flex justify-center px-4"
+            >
+              <span className="rounded-full px-3.5 py-2 text-[11px] font-semibold shadow-xl" style={{ backgroundColor: '#1f1f1e', color: '#fffcf2' }}>
+                {notice}
+              </span>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <ImageLightbox blurCorner={state.row?.payload?.blurChartName !== false} unmasked={state.row?.payload?.blurChartName === false} />
       </div>
     </MotionConfig>
-    </>
   )
 }

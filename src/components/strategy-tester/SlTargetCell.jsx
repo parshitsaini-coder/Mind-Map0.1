@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Check } from 'lucide-react'
+import TapButton from './TapButton'
 
 const OPTIONS = [
   { key: 'sl', label: 'SL', color: '#dc2626' },
@@ -41,7 +42,7 @@ export default function SlTargetCell({ value, onChange, label }) {
 
   return (
     <div ref={rootRef} className="relative flex h-full w-full items-center justify-center">
-      <motion.button
+      <TapButton
         type="button"
         whileTap={{ scale: 0.94 }}
         onClick={() => setOpen((o) => !o)}
@@ -66,7 +67,7 @@ export default function SlTargetCell({ value, onChange, label }) {
             —
           </span>
         )}
-      </motion.button>
+      </TapButton>
 
       <AnimatePresence>
         {open && (

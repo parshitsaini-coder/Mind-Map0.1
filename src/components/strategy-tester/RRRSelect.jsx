@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Check, ChevronDown } from 'lucide-react'
 import { RRR_OPTIONS } from '../../utils/strategyTesterFields'
+import { LITE } from '../../lib/perfMode'
+import TapButton from './TapButton'
 
 // Replaces the native <select> for the RRR cell with a small popover menu
 // so it can actually be styled/animated (native <select> option lists
@@ -36,7 +38,7 @@ export default function RRRSelect({ value, onChange, label }) {
 
   return (
     <div ref={rootRef} className="relative flex h-full w-full items-center justify-center">
-      <motion.button
+      <TapButton
         type="button"
         whileTap={{ scale: 0.94 }}
         onClick={() => setOpen((o) => !o)}
@@ -45,14 +47,20 @@ export default function RRRSelect({ value, onChange, label }) {
         style={{ color: value ? 'var(--ta-ink)' : 'var(--ta-slate)', opacity: value ? 1 : 0.55 }}
       >
         <span key={value || 'none'} className={`text-[9px] font-semibold tabular-nums ${value ? 'st-val-in' : ''}`}>{value || '—'}</span>
-        <motion.span
-          animate={{ rotate: open ? 180 : 0 }}
-          transition={{ type: 'spring', stiffness: 420, damping: 26 }}
-          className="flex shrink-0"
-        >
-          <ChevronDown size={9} style={{ opacity: 0.7 }} />
-        </motion.span>
-      </motion.button>
+        {LITE ? (
+          <span className="st-chev flex shrink-0" data-open={open ? '1' : '0'}>
+            <ChevronDown size={9} style={{ opacity: 0.7 }} />
+          </span>
+        ) : (
+          <motion.span
+            animate={{ rotate: open ? 180 : 0 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+            className="flex shrink-0"
+          >
+            <ChevronDown size={9} style={{ opacity: 0.7 }} />
+          </motion.span>
+        )}
+      </TapButton>
 
       <AnimatePresence>
         {open && (

@@ -10,12 +10,13 @@ import { Tick } from './motionBits'
 //            toggled directly with a click (no popup). Hover a box to see
 //            its name; the column header shows the names too.
 // Named mode stores an array of ticked option ids; plain mode a boolean.
-export default function CheckboxCell({ strategyId, field, value, onChange }) {
+export default function CheckboxCell({ strategyId, field, value, onChange, viewerApi }) {
   const items = field.options || []
   const boxColor = field.color || null
   const [menuAt, setMenuAt] = useState(null)
 
   const onContextMenu = (e) => {
+    if (viewerApi) return // shared-link editing: options can't be managed from here
     e.preventDefault()
     setMenuAt({ x: e.clientX, y: e.clientY })
   }

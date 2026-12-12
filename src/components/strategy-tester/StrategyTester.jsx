@@ -3,7 +3,6 @@ import { ArrowLeft, ChevronLeft, ChevronRight, LayoutGrid, LineChart, List, Pane
 import { useEffect, useState } from 'react'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 import { useScrollingFlag } from '../../hooks/useScrollingFlag'
-import { usePerfGovernor } from '../../hooks/usePerfGovernor'
 import { tradeThemeCssVars, tradeHeaderCssVars, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
 import { MONTH_NAMES } from '../../utils/strategyTesterFields'
 import StrategyTesterThemePicker from './StrategyTesterThemePicker'
@@ -13,6 +12,7 @@ import StrategyTesterAnalysis from './StrategyTesterAnalysis'
 import StrategyShareModal from './StrategyShareModal'
 import { useStrategyShareSync } from '../../hooks/useStrategyShareSync'
 import { EASE_OUT, useNavDirection } from './motionBits'
+import { LITE } from '../../lib/perfMode'
 
 // Body cross-slide between Table and Analysis (direction follows the tab order).
 // (x / y / scale shorthands on purpose: they render `transform: none` at rest,
@@ -171,8 +171,24 @@ export default function StrategyTester() {
   const isOpen = useStrategyTesterStore((s) => s.isOpen)
   // Freezes hover/transitions/looping animations while a finger or wheel is
   // scrolling (same flag Trade Analysis uses; the root carries data-ta-theme).
-  useScrollingFlag(isOpen)
-  usePerfGovernor(isOpen)
+  // Phone / tablet: hover and transitions are already off in the mobile CSS
+  // block, and toggling the flag restyles every cell (`.st-scroller *`) on the
+  // first frame of each swipe — exactly the frame that must not drop. So the
+  // flag only runs on desktop.
+  useScrollingFlag(isOpen && !LITE)
+  // Phone / tablet: once the overlay has faded in, park the mind-map canvas
+  // underneath it (hidden + its looping edge / node animations paused, see
+  // `html[data-st-open]` in index.css). It is fully covered anyway, but it was
+  // still being animated and painted every frame behind the table.
+  useEffect(() => {
+    if (!LITE || !isOpen) return undefined
+    const root = document.documentElement
+    const t = setTimeout(() => { root.dataset.stOpen = '1' }, 320)
+    return () => {
+      clearTimeout(t)
+      delete root.dataset.stOpen
+    }
+  }, [isOpen])
   const theme = useStrategyTesterStore((s) => s.theme)
   const activeView = useStrategyTesterStore((s) => s.activeView)
   const entriesView = useStrategyTesterStore((s) => s.entriesView) || 'list'
