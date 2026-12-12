@@ -1,215 +1,198 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
+import { useEffect, useState } from 'react'
+import './ShareLoader.css'
 
-// Loading screen for shared Strategy links.
-//
-// Look: a dark trading-desk "terminal at night" — ink black, warm gold light
-// (it's a gold / XAUUSD journal), emerald and red candles. One hero moment: a
-// candlestick chart that builds itself, candle by candle, while a gold price
-// line traces over it and a glowing marker rides the line. Around it: slow
-// aurora light, a rotating ring, scanning line, drifting dust, corner brackets.
-//
-// Performance: every looping effect is transform / opacity only (compositor).
-// Nothing is blurred with filter. Reduced-motion users get a calm static layout.
-// `ready` = data arrived; the progress runs to 100 % and the parent unmounts
-// this component, which plays the exit (scale + fade).
+// Full-screen loading page for ?strategyShare= links.
+// Pure SVG + CSS keyframes (no animation library, no WebGL) so it can ship in
+// the tiny entry chunk and paint before the viewer's JS has even arrived.
+// Time lives at module level, so the Suspense fallback and the in-component
+// "loading" state show ONE continuous progress bar / caption sequence.
+const T0 = typeof performance !== 'undefined' ? performance.now() : 0
+const CAPTIONS = ['Opening strategy', 'Fetching trades', 'Drawing charts', 'Counting wins', 'Almost there']
 
-const EASE = [0.23, 1, 0.32, 1]
-
-// Candle centres (x, y of the close). y grows downward, so smaller = higher.
-const MID = [120, 112, 118, 100, 106, 92, 98, 84, 90, 74, 80, 66, 70, 56]
-const CANDLES = MID.map((y, i) => {
-  const x = 24 + i * 20.5
-  const prev = i ? MID[i - 1] : y + 6
-  const up = y <= prev
-  const body = 9 + ((i * 7) % 9)
-  const wick = 6 + ((i * 5) % 7)
-  return { x, y, up, body, top: y - body / 2, wick }
-})
-const LINE = CANDLES.map((c, i) => `${i ? 'L' : 'M'}${c.x.toFixed(1)} ${c.y}`).join(' ')
-
-const STAGES = [
-  [0, 'Securing connection'],
-  [18, 'Fetching the strategy'],
-  [42, 'Reading every entry'],
-  [66, 'Crunching win rate'],
-  [86, 'Polishing the view'],
-  [100, 'Ready'],
+// candle: [centre x, body bottom, body height, green?]
+const CANDLES = [
+  [184, 222, 20, 1],
+  [209, 214, 24, 0],
+  [234, 210, 16, 1],
+  [259, 198, 26, 1],
+  [284, 190, 22, 0],
+  [309, 176, 34, 1],
+  [334, 162, 40, 1],
 ]
-const stageAt = (v) => {
-  let k = 0
-  for (let i = 0; i < STAGES.length; i++) if (v >= STAGES[i][0]) k = i
-  return k
+const TREND = CANDLES.map(([x, b, h]) => `${x},${b - h - 14}`).join(' ')
+
+export default function ShareLoader() {
+  const [elapsed, setElapsed] = useState(() => performance.now() - T0)
+  useEffect(() => {
+    const id = setInterval(() => setElapsed(performance.now() - T0), 120)
+    return () => clearInterval(id)
+  }, [])
+
+  const pct = Math.round(94 * (1 - Math.exp(-elapsed / 4200)))
+  const cap = Math.floor(elapsed / 1700) % CAPTIONS.length
+  const slow = elapsed > 9000
+
+  return (
+    <div className="ssl-root" role="status" aria-live="polite" aria-label="Loading shared strategy">
+      {/* Sky */}
+      <div className="ssl-sun" aria-hidden="true" />
+      <Cloud className="ssl-cloud ssl-c1" />
+      <Cloud className="ssl-cloud ssl-c2" />
+      <Cloud className="ssl-cloud ssl-c3" />
+      <div className="ssl-vignette" aria-hidden="true" />
+
+      <div className="ssl-stage">
+        <svg className="ssl-svg" viewBox="0 50 420 400" aria-hidden="true">
+          <defs>
+            <linearGradient id="ssl-shirt" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor="#60a5fa" />
+              <stop offset="1" stopColor="#2563eb" />
+            </linearGradient>
+            <linearGradient id="ssl-board" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#ffffff" />
+              <stop offset="1" stopColor="#eaf3ff" />
+            </linearGradient>
+            <radialGradient id="ssl-coin" cx=".35" cy=".3" r=".8">
+              <stop offset="0" stopColor="#fff3b0" />
+              <stop offset="1" stopColor="#f5b301" />
+            </radialGradient>
+          </defs>
+
+          {/* floor + shadows */}
+          <ellipse cx="210" cy="440" rx="196" ry="13" fill="rgba(255,255,255,.55)" />
+          <ellipse className="ssl-shadow" cx="82" cy="438" rx="44" ry="8" fill="rgba(20,33,61,.22)" />
+
+          {/* ── easel + chart board ── */}
+          <g stroke="#14213d" strokeWidth="5" strokeLinecap="round" fill="none">
+            <path d="M205 250 L186 428" />
+            <path d="M322 250 L342 428" />
+            <path d="M264 250 L264 410" />
+          </g>
+          <g className="ssl-board">
+            <rect x="150" y="80" width="225" height="172" rx="16" fill="url(#ssl-board)" stroke="#14213d" strokeWidth="5" />
+            <rect x="150" y="80" width="225" height="26" rx="14" fill="#dbeafe" stroke="#14213d" strokeWidth="5" />
+            <circle cx="166" cy="93" r="4" fill="#ef4444" />
+            <circle cx="180" cy="93" r="4" fill="#f59e0b" />
+            <circle cx="194" cy="93" r="4" fill="#22c55e" />
+            <g stroke="#14213d" strokeOpacity=".12" strokeWidth="1.5">
+              <path d="M166 140H360M166 166H360M166 192H360M166 218H360" />
+            </g>
+
+            {CANDLES.map(([x, b, h, up], i) => (
+              <g key={x} className="ssl-candle" style={{ '--i': i }}>
+                <line x1={x} x2={x} y1={b - h - 9} y2={b + 6} stroke="#14213d" strokeWidth="2.4" strokeLinecap="round" />
+                <rect x={x - 7.5} y={b - h} width="15" height={h} rx="3.5" fill={up ? '#22c55e' : '#ef4444'} stroke="#14213d" strokeWidth="2.6" />
+              </g>
+            ))}
+
+            <polyline className="ssl-trend" points={TREND} fill="none" stroke="#2563eb" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" pathLength="1" />
+
+            <g className="ssl-flag">
+              <rect x="308" y="100" width="50" height="22" rx="11" fill="#22c55e" stroke="#14213d" strokeWidth="3" />
+              <text x="333" y="116" textAnchor="middle" fontSize="12" fontWeight="800" fill="#fff" fontFamily="system-ui, sans-serif">TP</text>
+            </g>
+          </g>
+
+          {/* red force ripple (the signature beat) */}
+          <circle className="ssl-ripple" cx="334" cy="140" r="8" fill="none" stroke="#ff3b3b" strokeWidth="5" />
+          <circle className="ssl-ripple ssl-ripple2" cx="334" cy="140" r="8" fill="none" stroke="#ff3b3b" strokeWidth="3" />
+
+          {/* coins */}
+          {[
+            [372, 270, 0],
+            [392, 300, 1.1],
+            [356, 296, 2.2],
+            [128, 120, 1.6],
+          ].map(([x, y, d], i) => (
+            <g key={i} className="ssl-coin" style={{ '--d': `${d}s` }}>
+              <circle cx={x} cy={y} r="11" fill="url(#ssl-coin)" stroke="#14213d" strokeWidth="2.6" />
+              <text x={x} y={y + 4.5} textAnchor="middle" fontSize="13" fontWeight="800" fill="#92400e" fontFamily="system-ui, sans-serif">$</text>
+            </g>
+          ))}
+
+          {/* ── the trader ── */}
+          <g className="ssl-man">
+            {/* legs + shoes */}
+            <rect x="60" y="364" width="17" height="62" rx="7" fill="#1e3a5f" stroke="#14213d" strokeWidth="4" />
+            <rect x="86" y="364" width="17" height="62" rx="7" fill="#1e3a5f" stroke="#14213d" strokeWidth="4" />
+            <ellipse cx="66" cy="430" rx="17" ry="8" fill="#fff" stroke="#14213d" strokeWidth="4" />
+            <ellipse cx="97" cy="430" rx="17" ry="8" fill="#fff" stroke="#14213d" strokeWidth="4" />
+
+            {/* left arm: waving */}
+            <g className="ssl-arm-l">
+              <path d="M54 292 L30 250" stroke="#14213d" strokeWidth="19" strokeLinecap="round" />
+              <path d="M54 292 L30 250" stroke="#3b82f6" strokeWidth="12" strokeLinecap="round" />
+              <circle cx="28" cy="244" r="10" fill="#ffd2a8" stroke="#14213d" strokeWidth="4" />
+            </g>
+
+            {/* torso */}
+            <rect x="48" y="266" width="68" height="106" rx="24" fill="url(#ssl-shirt)" stroke="#14213d" strokeWidth="4.5" />
+            <path d="M82 270 L70 284 L82 292 L94 284 Z" fill="#fff" stroke="#14213d" strokeWidth="3" strokeLinejoin="round" />
+            <path d="M82 292 L76 312 L82 336 L88 312 Z" fill="#ef4444" stroke="#14213d" strokeWidth="3" strokeLinejoin="round" />
+
+            {/* right arm: pointing at the chart */}
+            <g className="ssl-arm-r">
+              <path d="M110 292 L148 262" stroke="#14213d" strokeWidth="19" strokeLinecap="round" />
+              <path d="M110 292 L148 262" stroke="#3b82f6" strokeWidth="12" strokeLinecap="round" />
+              <path d="M148 262 L206 206" stroke="#14213d" strokeWidth="7" strokeLinecap="round" />
+              <path d="M148 262 L206 206" stroke="#d97706" strokeWidth="3.4" strokeLinecap="round" />
+              <circle cx="206" cy="206" r="4.4" fill="#ef4444" stroke="#14213d" strokeWidth="2" />
+              <circle cx="150" cy="260" r="10" fill="#ffd2a8" stroke="#14213d" strokeWidth="4" />
+            </g>
+
+            {/* head */}
+            <g className="ssl-head">
+              <rect x="72" y="248" width="20" height="22" rx="8" fill="#f5b98c" stroke="#14213d" strokeWidth="4" />
+              <circle cx="38" cy="214" r="9" fill="#ffd2a8" stroke="#14213d" strokeWidth="4" />
+              <circle cx="126" cy="214" r="9" fill="#ffd2a8" stroke="#14213d" strokeWidth="4" />
+              <circle cx="82" cy="212" r="46" fill="#ffd2a8" stroke="#14213d" strokeWidth="4.5" />
+              {/* hair */}
+              <path d="M36 204 C32 160 66 150 86 158 C112 150 134 176 128 204 C118 184 102 178 82 180 C62 180 46 186 36 204 Z" fill="#2b1b17" stroke="#14213d" strokeWidth="4" strokeLinejoin="round" />
+              {/* brows */}
+              <g className="ssl-brows" stroke="#14213d" strokeWidth="4" strokeLinecap="round" fill="none">
+                <path d="M56 194 Q66 188 76 194" />
+                <path d="M92 194 Q102 188 112 194" />
+              </g>
+              {/* eyes */}
+              <g className="ssl-eyes">
+                <ellipse cx="66" cy="212" rx="11" ry="13" fill="#fff" stroke="#14213d" strokeWidth="3.4" />
+                <ellipse cx="102" cy="212" rx="11" ry="13" fill="#fff" stroke="#14213d" strokeWidth="3.4" />
+                <g className="ssl-pupils">
+                  <circle cx="68" cy="214" r="5.6" fill="#14213d" />
+                  <circle cx="104" cy="214" r="5.6" fill="#14213d" />
+                  <circle cx="70" cy="211.5" r="1.9" fill="#fff" />
+                  <circle cx="106" cy="211.5" r="1.9" fill="#fff" />
+                </g>
+              </g>
+              {/* cheeks + mouth */}
+              <circle cx="52" cy="234" r="7" fill="#ff8a8a" opacity=".5" />
+              <circle cx="116" cy="234" r="7" fill="#ff8a8a" opacity=".5" />
+              <g className="ssl-mouth">
+                <path d="M70 236 Q84 262 98 236 Z" fill="#7f1d1d" stroke="#14213d" strokeWidth="3.4" strokeLinejoin="round" />
+                <path d="M74 244 Q84 252 94 244 Q84 248 74 244 Z" fill="#fb7185" />
+              </g>
+            </g>
+          </g>
+        </svg>
+
+        <p key={cap} className="ssl-caption">{CAPTIONS[cap]}</p>
+
+        <div className="ssl-bar" aria-hidden="true">
+          <div className="ssl-bar-fill" style={{ width: `${pct}%` }} />
+        </div>
+        <div className="ssl-meta" aria-hidden="true">
+          <span>{slow ? 'Slow network, still loading…' : 'Loading shared strategy'}</span>
+          <b>{pct}%</b>
+        </div>
+      </div>
+    </div>
+  )
 }
 
-const WORD = 'STRATEGY TESTER'.split('')
-
-function Chart({ cycle }) {
+function Cloud({ className }) {
   return (
-    <svg key={cycle} viewBox="0 0 320 170" className="sl-chart" role="img" aria-label="Chart loading">
-      <defs>
-        <linearGradient id="slGold" x1="0" x2="1">
-          <stop offset="0" stopColor="#f6d27a" />
-          <stop offset="1" stopColor="#ffb02e" />
-        </linearGradient>
-        <linearGradient id="slFade" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#ffb02e" stopOpacity="0.22" />
-          <stop offset="1" stopColor="#ffb02e" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {/* grid draws itself */}
-      {[30, 62, 94, 126, 158].map((y, i) => (
-        <line key={y} x1="8" x2="312" y1={y} y2={y} className="sl-grid" style={{ '--i': i }} />
-      ))}
-      {/* candles grow from their centre, one after another */}
-      {CANDLES.map((c, i) => (
-        <g key={i} className={`sl-candle ${c.up ? 'is-up' : 'is-down'}`} style={{ '--i': i }}>
-          <line x1={c.x} x2={c.x} y1={c.top - c.wick} y2={c.top + c.body + c.wick} />
-          <rect x={c.x - 4.2} y={c.top} width="8.4" height={c.body} rx="1.6" />
-        </g>
-      ))}
-      {/* area under the line fades in as the line finishes */}
-      <path d={`${LINE} L${CANDLES[CANDLES.length - 1].x} 166 L${CANDLES[0].x} 166 Z`} className="sl-area" fill="url(#slFade)" />
-      {/* soft glow stroke + crisp stroke, both trace the same path */}
-      <path d={LINE} pathLength="1" className="sl-line sl-line-glow" />
-      <path d={LINE} pathLength="1" className="sl-line" stroke="url(#slGold)" />
-      {/* marker riding the line */}
-      <g className="sl-rider" style={{ offsetPath: `path('${LINE}')` }}>
-        <circle r="9" className="sl-rider-halo" />
-        <circle r="3.2" className="sl-rider-dot" />
-      </g>
+    <svg className={className} viewBox="0 0 160 70" aria-hidden="true">
+      <path d="M26 62 C6 62 4 38 24 36 C24 14 52 8 64 24 C72 6 104 8 108 30 C130 24 148 40 138 56 C136 61 130 62 126 62 Z" fill="#fff" stroke="#14213d" strokeOpacity=".18" strokeWidth="3" strokeLinejoin="round" />
     </svg>
-  )
-}
-
-export default function ShareLoader({ ready = false }) {
-  const reduce = useReducedMotion()
-  const progress = useMotionValue(0)
-  const barScale = useTransform(progress, [0, 100], [0, 1])
-  const pctRef = useRef(null)
-  const [stage, setStage] = useState(0)
-  const [cycle, setCycle] = useState(0)
-
-  // eased fake progress: fast start, crawls toward 90 and waits for the data
-  useEffect(() => {
-    const c = animate(progress, 90, { duration: reduce ? 0.01 : 7, ease: [0.12, 0.8, 0.2, 1] })
-    return () => c.stop()
-  }, [progress, reduce])
-  useEffect(() => {
-    if (!ready) return
-    const c = animate(progress, 100, { duration: 0.4, ease: EASE })
-    return () => c.stop()
-  }, [ready, progress])
-  useEffect(
-    () =>
-      progress.on('change', (v) => {
-        if (pctRef.current) pctRef.current.textContent = String(Math.round(v))
-        const k = stageAt(v)
-        setStage((s) => (s === k ? s : k))
-      }),
-    [progress]
-  )
-  // replay the chart build every ~6.4 s while we are still waiting
-  useEffect(() => {
-    if (reduce) return undefined
-    const t = setInterval(() => setCycle((n) => n + 1), 6400)
-    return () => clearInterval(t)
-  }, [reduce])
-
-  const dust = useMemo(
-    () => Array.from({ length: 16 }, (_, i) => ({ left: (i * 37 + 11) % 100, d: 6 + ((i * 13) % 9), delay: -((i * 17) % 11), s: 1 + (i % 3) })),
-    []
-  )
-
-  return (
-    <motion.div
-      className={`sl-root ${ready ? 'is-ready' : ''}`}
-      initial={{ opacity: 1 }}
-      exit={{ opacity: 0, scale: 1.05, transition: { duration: 0.55, ease: EASE } }}
-      role="status"
-      aria-live="polite"
-      aria-label="Loading shared strategy"
-    >
-      {/* atmosphere */}
-      <div className="sl-aurora sl-a1" />
-      <div className="sl-aurora sl-a2" />
-      <div className="sl-aurora sl-a3" />
-      <div className="sl-gridbg" />
-      <div className="sl-scan" />
-      <div className="sl-dust" aria-hidden="true">
-        {dust.map((p, i) => (
-          <i key={i} style={{ left: `${p.left}%`, animationDuration: `${p.d}s`, animationDelay: `${p.delay}s`, '--s': p.s }} />
-        ))}
-      </div>
-
-      {/* corner HUD */}
-      <motion.div className="sl-hud sl-hud-l" initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3, duration: 0.5, ease: EASE }}>
-        <span className="sl-blink" /> SECURE LINK
-      </motion.div>
-      <motion.div className="sl-hud sl-hud-r" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4, duration: 0.5, ease: EASE }}>
-        READ-ONLY VIEW
-      </motion.div>
-
-      <div className="sl-center">
-        {/* chart stage */}
-        <motion.div className="sl-stage" initial={{ opacity: 0, scale: 0.92, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE }}>
-          <div className="sl-ring" />
-          <div className="sl-ring sl-ring-2" />
-          <i className="sl-br sl-br-tl" />
-          <i className="sl-br sl-br-tr" />
-          <i className="sl-br sl-br-bl" />
-          <i className="sl-br sl-br-br" />
-          <div className="sl-cycle" key={`c${cycle}`}>
-            <Chart cycle={cycle} />
-          </div>
-        </motion.div>
-
-        {/* wordmark: letters rise through a mask, then a gold sheen sweeps */}
-        <h1 className="sl-word" aria-label="Strategy Tester">
-          {WORD.map((ch, i) => (
-            <span key={i} className="sl-wc" aria-hidden="true">
-              <span style={{ '--i': i }}>{ch === ' ' ? '\u00A0' : ch}</span>
-            </span>
-          ))}
-        </h1>
-
-        {/* status line */}
-        <div className="sl-status">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={stage}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.22, ease: EASE }}
-            >
-              {STAGES[stage][1]}
-              {stage < STAGES.length - 1 && <b className="sl-dots"><i /><i /><i /></b>}
-            </motion.span>
-          </AnimatePresence>
-        </div>
-
-        {/* progress */}
-        <div className="sl-bar" aria-hidden="true">
-          <motion.i className="sl-bar-fill" style={{ scaleX: barScale }} />
-          <span className="sl-bar-sheen" />
-        </div>
-        <div className="sl-pct" aria-hidden="true">
-          <span ref={pctRef}>0</span>
-          <small>%</small>
-        </div>
-      </div>
-
-      {/* bottom marquee */}
-      <div className="sl-marquee" aria-hidden="true">
-        <div>
-          {[0, 1].map((k) => (
-            <span key={k}>
-              TABLE <em>◆</em> ANALYSIS <em>◆</em> WIN RATE <em>◆</em> LIVE SYNC <em>◆</em> MONTHLY VIEW <em>◆</em> FILTERS <em>◆</em> CHARTS <em>◆</em>
-            </span>
-          ))}
-        </div>
-      </div>
-    </motion.div>
   )
 }

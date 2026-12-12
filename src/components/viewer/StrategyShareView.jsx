@@ -19,8 +19,11 @@ import {
   ExternalLink,
   Star,
   Check,
-  Loader2,
   Pencil,
+  CalendarDays,
+  CalendarCheck2,
+  SlidersHorizontal,
+  Rows3,
 } from 'lucide-react'
 import { fetchStrategyShare, registerStrategyShareView, editStrategyShare } from '../../lib/strategyShare'
 import { tradeThemeCssVars, tradeHeaderCssVars, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
@@ -35,6 +38,7 @@ import {
   SELECT_COLORS,
 } from '../../utils/strategyTesterFields'
 import ShareEditCell from './ShareEditCell'
+import ShareLoader from './ShareLoader'
 import { categoriesOf, rowHasOption, rowHasValue, computeBreakdown } from '../../utils/strategyBreakdown'
 import { computeStats } from '../../utils/strategyStats'
 import StrategyCompare from '../strategy-tester/StrategyCompare'
@@ -421,6 +425,7 @@ export default function StrategyShareView({ shareId }) {
   const [ym, setYm] = useState({ year: now.getFullYear(), month: now.getMonth() })
   const [tab, setTab] = useState('table')
   const [onlyLogged, setOnlyLogged] = useState(true)
+  const [tblScrolled, setTblScrolled] = useState(false)
   const [filter, setFilter] = useState({})
   const [filterOpen, setFilterOpen] = useState(false)
 
@@ -612,11 +617,7 @@ export default function StrategyShareView({ shareId }) {
   })()
 
   if (state.status === 'loading') {
-    return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#ecebe4]">
-        <Loader2 className="animate-spin text-[#242423]/50" />
-      </div>
-    )
+    return <ShareLoader />
   }
   if (state.status === 'error') return <ErrorScreen kind={state.error} onRetry={() => { setState({ status: 'loading' }); load(true) }} />
   const accent = 'var(--ta-accent)'
@@ -700,39 +701,97 @@ export default function StrategyShareView({ shareId }) {
           </button>
         </motion.header>
 
-        <div className="ssv-scroll min-h-0 flex-1 overflow-y-auto ta-scroll" style={{ color: 'var(--ta-ink)' }}>
+        <div className={`ssv-scroll min-h-0 flex-1 ta-scroll ${tab === 'table' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`} style={{ color: 'var(--ta-ink)' }}>
           <AnimatePresence mode="wait" initial={false}>
             {tab === 'table' ? (
-              <motion.div key="table" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease: EASE }} className="p-3">
+              <motion.div key="table" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease: EASE }} className="flex min-h-0 flex-1 flex-col px-3 pb-3 pt-2">
                 {/* Controls */}
-                <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setOnlyLogged((v) => !v)}
-                    className="rounded-full px-2.5 py-1 text-[9px] font-semibold"
-                    style={onlyLogged ? { backgroundColor: accent, color: '#fffcf2' } : { backgroundColor: 'var(--ta-bg)', color: 'var(--ta-ink)' }}
-                  >
-                    {onlyLogged ? 'Logged days only' : 'All days'}
-                  </button>
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.22, ease: EASE }}
+                  className="mb-1.5 flex shrink-0 flex-wrap items-center gap-1.5"
+                >
+                  <div className="ssv-seg relative flex items-center rounded-full p-0.5" style={{ backgroundColor: 'var(--ta-bg)' }}>
+                    {[
+                      { v: false, label: 'All days', icon: CalendarDays },
+                      { v: true, label: 'Logged', icon: CalendarCheck2 },
+                    ].map((o) => {
+                      const on = onlyLogged === o.v
+                      const Icon = o.icon
+                      return (
+                        <button
+                          key={o.label}
+                          type="button"
+                          onClick={() => setOnlyLogged(o.v)}
+                          title={o.v ? 'Show only days that have entries' : 'Show every day of the month'}
+                          className="relative flex items-center gap-1 rounded-full px-2.5 py-[3px] text-[9px] font-semibold"
+                          style={{ color: on ? '#fffcf2' : 'var(--ta-ink)', transition: 'color 0.15s ease' }}
+                        >
+                          {on && <motion.span layoutId="ssv-seg" transition={{ type: 'spring', stiffness: 640, damping: 40 }} className="absolute inset-0 rounded-full" style={{ backgroundColor: accent }} />}
+                          <motion.span className="relative flex" animate={{ rotate: on ? 0 : -12, scale: on ? 1.08 : 1 }} transition={{ type: 'spring', stiffness: 500, damping: 22 }}>
+                            <Icon size={10} />
+                          </motion.span>
+                          <span className="relative">{o.label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+
                   {cats.length > 0 && (
-                    <button
+                    <motion.button
                       type="button"
+                      whileHover={{ y: -1 }}
+                      whileTap={{ scale: 0.93 }}
                       onClick={() => setFilterOpen((v) => !v)}
-                      className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[9px] font-semibold"
-                      style={filterActive ? { backgroundColor: accent, color: '#fffcf2' } : { backgroundColor: 'var(--ta-bg)', color: 'var(--ta-ink)' }}
+                      className="ssv-filter-btn relative flex items-center gap-1 rounded-full px-2.5 py-[5px] text-[9px] font-semibold"
+                      style={filterActive || filterOpen ? { backgroundColor: accent, color: '#fffcf2' } : { backgroundColor: 'var(--ta-bg)', color: 'var(--ta-ink)' }}
                     >
-                      <Filter size={9} /> Filter
-                    </button>
+                      <motion.span className="flex" animate={{ rotate: filterOpen ? 90 : 0 }} transition={{ type: 'spring', stiffness: 420, damping: 24 }}>
+                        <SlidersHorizontal size={10} />
+                      </motion.span>
+                      Filter
+                      <AnimatePresence>
+                        {filterActive && (
+                          <motion.span
+                            key="n"
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                            exit={{ scale: 0 }}
+                            transition={{ type: 'spring', stiffness: 700, damping: 18 }}
+                            className="flex h-3 min-w-[12px] items-center justify-center rounded-full px-1 text-[8px] font-bold tabular-nums"
+                            style={{ backgroundColor: '#fffcf2', color: '#161a2b' }}
+                          >
+                            {Object.values(filter).reduce((n, a) => n + a.length, 0)}
+                          </motion.span>
+                        )}
+                      </AnimatePresence>
+                    </motion.button>
                   )}
-                  {filterActive && (
-                    <button type="button" onClick={() => setFilter({})} className="flex items-center gap-0.5 text-[9px] font-semibold" style={{ color: 'var(--ta-slate)' }}>
-                      <X size={9} /> Clear
-                    </button>
-                  )}
-                  <span className="ml-auto text-[9px] tabular-nums" style={{ color: 'var(--ta-slate)' }}>
-                    {rows.length} row{rows.length === 1 ? '' : 's'}
+
+                  <AnimatePresence>
+                    {filterActive && (
+                      <motion.button
+                        key="clr"
+                        initial={{ opacity: 0, x: -6, scale: 0.9 }}
+                        animate={{ opacity: 1, x: 0, scale: 1 }}
+                        exit={{ opacity: 0, x: -6, scale: 0.9 }}
+                        whileTap={{ scale: 0.92 }}
+                        type="button"
+                        onClick={() => setFilter({})}
+                        className="flex items-center gap-0.5 rounded-full px-2 py-[5px] text-[9px] font-semibold"
+                        style={{ color: 'var(--ta-slate)', backgroundColor: 'var(--ta-bg)' }}
+                      >
+                        <X size={9} /> Clear
+                      </motion.button>
+                    )}
+                  </AnimatePresence>
+
+                  <span className="flex items-center gap-1 rounded-full px-2 py-[5px] text-[9px] font-semibold tabular-nums" style={{ backgroundColor: 'var(--ta-bg)', color: 'var(--ta-slate)' }}>
+                    <Rows3 size={10} />
+                    <CountUp value={rows.length} duration={0.5} /> row{rows.length === 1 ? '' : 's'}
                   </span>
-                </div>
+                </motion.div>
 
                 <AnimatePresence initial={false}>
                   {filterOpen && (
@@ -741,7 +800,7 @@ export default function StrategyShareView({ shareId }) {
                       animate={{ opacity: 1, height: 'auto' }}
                       exit={{ opacity: 0, height: 0 }}
                       transition={{ duration: 0.18, ease: EASE }}
-                      className="mb-2 overflow-hidden rounded-xl border"
+                      className="mb-1.5 shrink-0 overflow-hidden rounded-xl border"
                       style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'var(--ta-surface)' }}
                     >
                       <div className="flex flex-col gap-1.5 p-2.5">
@@ -780,15 +839,20 @@ export default function StrategyShareView({ shareId }) {
                   )}
                 </AnimatePresence>
 
-                <div className="ssv-table-wrap overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'var(--ta-surface)' }}>
+                <div
+                  className="ssv-table-wrap ta-scroll min-h-0 flex-1 overflow-auto rounded-xl border"
+                  data-scrolled={tblScrolled ? '1' : '0'}
+                  onScroll={(e) => { const v = e.currentTarget.scrollTop > 2; setTblScrolled((p) => (p === v ? p : v)) }}
+                  style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'var(--ta-surface)' }}
+                >
                   <table className="w-full border-collapse text-[10px]">
                     <thead>
-                      <tr style={{ backgroundColor: 'var(--ta-bg)' }}>
-                        <th className="sticky left-0 z-10 w-[84px] px-2 py-1.5 text-left text-[9px] font-bold uppercase tracking-wide" style={{ backgroundColor: 'var(--ta-bg)' }}>
+                      <tr>
+                        <th className="ssv-th ssv-th-corner sticky left-0 top-0 z-30 w-[84px] px-2 py-1.5 text-left text-[9px] font-bold uppercase tracking-wide">
                           Date
                         </th>
                         {strategy.fields.map((f) => (
-                          <th key={f.id} className="px-2 py-1.5 text-center text-[9px] font-bold uppercase tracking-wide" style={{ minWidth: Math.max(60, Math.min(defaultFieldWidth(f.type), 220)) }}>
+                          <th key={f.id} className="ssv-th sticky top-0 z-20 px-2 py-1.5 text-center text-[9px] font-bold uppercase tracking-wide" style={{ minWidth: Math.max(60, Math.min(defaultFieldWidth(f.type), 220)) }}>
                             {f.label}
                           </th>
                         ))}

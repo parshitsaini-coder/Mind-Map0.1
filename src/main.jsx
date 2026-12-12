@@ -8,6 +8,8 @@ import InstallPrompt from './components/common/InstallPrompt.jsx'
 // ~2.5 MB) before showing a single row — on a phone that is seconds of a blank
 // screen. Now `?strategyShare=` only fetches the viewer, and the editor only
 // fetches the editor. Nothing about what each screen shows has changed.
+import ShareLoader from './components/viewer/ShareLoader.jsx'
+
 const App = lazy(() => import('./App.jsx'))
 const LiveMapView = lazy(() => import('./components/viewer/LiveMapView.jsx'))
 const TradeShareView = lazy(() => import('./components/viewer/TradeShareView.jsx'))
@@ -78,7 +80,7 @@ if (strategyShareParam) {
 function Root() {
   if (strategyShareParam) {
     return (
-      <Suspense fallback={<ViewerFallback />}>
+      <Suspense fallback={<ShareLoader />}>
         <StrategyShareView shareId={strategyShareParam} />
       </Suspense>
     )

@@ -2873,3 +2873,43 @@ body {
   .ssv-table-wrap button { touch-action: manipulation; }
   .ssv-table-wrap button:hover { transform: none; }
 }
+
+
+/* ── Shared strategy link: pinned table header + toolbar polish ─────────
+   The header cells are sticky inside the table's OWN scroller. On the
+   translucent Liquid Glass theme --ta-bg has alpha, so the cell paints it
+   over a solid base (the theme's backdrop colour) and frosts what scrolls
+   underneath — rows never show through the header any more. */
+.ssv-th {
+  background-color: var(--lg-base, var(--ssv-solid, #ffffff));
+  background-image: linear-gradient(var(--ta-bg), var(--ta-bg));
+  background-clip: padding-box;
+  border-bottom: 1px solid color-mix(in srgb, var(--ta-slate) 35%, transparent);
+  transition: box-shadow 0.2s ease;
+  overflow: hidden;
+}
+.ssv-th::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: ssv-sheen 5.5s ease-in-out 0.8s infinite;
+}
+.ssv-th-corner { border-right: 1px solid color-mix(in srgb, var(--ta-slate) 25%, transparent); }
+.ssv-table-wrap[data-scrolled='1'] .ssv-th { box-shadow: 0 6px 10px -6px rgba(0, 0, 0, 0.35); }
+.ssv-table-wrap tbody tr { transition: background-color 0.15s ease; }
+.ssv-table-wrap tbody tr:hover > td:not(:first-child) { background-color: color-mix(in srgb, var(--ta-accent) 7%, transparent); }
+.ssv-filter-btn, .ssv-seg { transition: box-shadow 0.2s ease; }
+.ssv-filter-btn:hover { box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.35); }
+@keyframes ssv-sheen {
+  0%, 70% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+@media (min-width: 1025px) and (hover: hover) {
+  [data-ta-theme='liquidglass'] .ssv-th { backdrop-filter: blur(14px) saturate(1.5); }
+}
+@media (hover: none), (max-width: 1024px), (prefers-reduced-motion: reduce) {
+  .ssv-th::after { display: none; }
+}

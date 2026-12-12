@@ -1,0 +1,124 @@
+/* Shared-strategy loading page: sky stage, cartoon trader, chart that draws itself.
+   Only transform / opacity / stroke-dashoffset are animated. */
+.ssl-root {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: linear-gradient(180deg, #5fb4ff 0%, #9ad5ff 48%, #e3f4ff 100%);
+  color: #fff;
+  font-family: ui-rounded, 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+.ssl-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(20, 33, 61, 0.22) 100%);
+}
+.ssl-sun {
+  position: absolute;
+  top: -12vmin;
+  right: -8vmin;
+  width: 46vmin;
+  height: 46vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffbe0 0 28%, rgba(255, 244, 170, 0.75) 40%, rgba(255, 244, 170, 0) 70%);
+  animation: ssl-sun 6s ease-in-out infinite;
+}
+.ssl-cloud { position: absolute; left: 0; width: clamp(110px, 22vw, 240px); opacity: 0.95; will-change: transform; }
+.ssl-c1 { top: 9%; animation: ssl-drift 46s linear infinite; animation-delay: -12s; }
+.ssl-c2 { top: 24%; width: clamp(80px, 15vw, 170px); opacity: 0.8; animation: ssl-drift 62s linear infinite; animation-delay: -40s; }
+.ssl-c3 { top: 66%; width: clamp(90px, 18vw, 200px); opacity: 0.7; animation: ssl-drift 54s linear infinite; animation-delay: -26s; }
+
+.ssl-stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(92vw, 560px);
+  padding: 0 4px;
+  animation: ssl-in 0.5s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.ssl-svg { width: 100%; height: auto; max-height: 58vh; overflow: visible; filter: drop-shadow(0 14px 18px rgba(20, 33, 61, 0.16)); }
+
+/* character */
+.ssl-man { animation: ssl-bob 1.6s ease-in-out infinite; }
+.ssl-shadow { transform-box: fill-box; transform-origin: center; animation: ssl-shadow 1.6s ease-in-out infinite; }
+.ssl-head { transform-origin: 82px 262px; animation: ssl-tilt 3.2s ease-in-out infinite; }
+.ssl-arm-r { transform-origin: 110px 292px; animation: ssl-point 1.6s ease-in-out infinite; }
+.ssl-arm-l { transform-origin: 54px 292px; animation: ssl-wave 0.9s ease-in-out infinite; }
+.ssl-eyes { transform-box: fill-box; transform-origin: center; animation: ssl-blink 4s infinite; }
+.ssl-pupils { animation: ssl-look 4.8s ease-in-out infinite; }
+.ssl-brows { animation: ssl-brows 4.8s ease-in-out infinite; }
+.ssl-mouth { transform-box: fill-box; transform-origin: 50% 0; animation: ssl-talk 0.62s ease-in-out infinite; }
+
+/* chart: one 4.8 s cycle, candles land one by one, the last one pops the TP flag + red ripple */
+.ssl-candle { transform-box: fill-box; transform-origin: 50% 100%; animation: ssl-grow 4.8s cubic-bezier(0.23, 1, 0.32, 1) infinite; animation-delay: calc(var(--i) * 0.26s); }
+.ssl-trend { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ssl-draw 4.8s ease-in-out infinite; animation-delay: 0.5s; }
+.ssl-flag { transform-box: fill-box; transform-origin: 50% 100%; animation: ssl-flagpop 4.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; animation-delay: 1.9s; opacity: 0; }
+.ssl-board { transform-box: fill-box; transform-origin: 50% 100%; animation: ssl-boardshake 4.8s ease-out infinite; animation-delay: 2s; }
+.ssl-ripple { transform-box: fill-box; transform-origin: center; opacity: 0; animation: ssl-ripple 4.8s cubic-bezier(0.2, 0.7, 0.3, 1) infinite; animation-delay: 2s; }
+.ssl-ripple2 { animation-delay: 2.18s; }
+.ssl-coin { transform-box: fill-box; transform-origin: center; opacity: 0; animation: ssl-coin 3.4s ease-out infinite; animation-delay: var(--d); }
+
+/* lower third + progress */
+.ssl-caption {
+  margin: 6px 0 12px;
+  font-size: clamp(24px, 6.2vw, 34px);
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  color: #fff;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 7px #14213d;
+  text-shadow: 0 4px 0 rgba(20, 33, 61, 0.4);
+  animation: ssl-cap 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  white-space: nowrap;
+}
+.ssl-bar { width: min(78vw, 360px); height: 14px; border-radius: 999px; background: rgba(20, 33, 61, 0.28); border: 3px solid #14213d; overflow: hidden; }
+.ssl-bar-fill { position: relative; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #22c55e, #86efac); transition: width 0.14s linear; overflow: hidden; }
+.ssl-bar-fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.65) 50%, transparent 70%); transform: translateX(-100%); animation: ssl-shimmer 1.3s linear infinite; }
+.ssl-meta { display: flex; justify-content: space-between; width: min(78vw, 360px); margin-top: 7px; font-size: 12px; font-weight: 800; color: #14213d; }
+.ssl-meta b { font-variant-numeric: tabular-nums; }
+
+@keyframes ssl-in { from { opacity: 0; transform: translateY(14px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes ssl-drift { from { transform: translateX(-30vw); } to { transform: translateX(110vw); } }
+@keyframes ssl-sun { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes ssl-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes ssl-shadow { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.9); opacity: 0.75; } }
+@keyframes ssl-tilt { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(3deg); } }
+@keyframes ssl-point { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(6deg); } }
+@keyframes ssl-wave { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(16deg); } }
+@keyframes ssl-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.08); } }
+@keyframes ssl-look { 0%, 8% { transform: translateX(4px); } 40%, 62% { transform: translateX(4px); } 78%, 92% { transform: translateX(-6px); } 100% { transform: translateX(4px); } }
+@keyframes ssl-brows { 0%, 55%, 100% { transform: translateY(0); } 62%, 72% { transform: translateY(-4px); } }
+@keyframes ssl-talk { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.45); } }
+@keyframes ssl-grow {
+  0% { transform: scaleY(0); opacity: 1; }
+  9% { transform: scaleY(1.16); }
+  14% { transform: scaleY(1); }
+  86% { transform: scaleY(1); opacity: 1; }
+  96%, 100% { transform: scaleY(1); opacity: 0; }
+}
+@keyframes ssl-draw { 0% { stroke-dashoffset: 1; opacity: 1; } 38% { stroke-dashoffset: 0; } 86% { stroke-dashoffset: 0; opacity: 1; } 96%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes ssl-flagpop { 0% { transform: scale(0) rotate(-12deg); opacity: 0; } 10% { transform: scale(1) rotate(0); opacity: 1; } 56% { transform: scale(1); opacity: 1; } 66%, 100% { transform: scale(0.6); opacity: 0; } }
+@keyframes ssl-boardshake { 0% { transform: translate(0, 0) rotate(0); } 2% { transform: translate(-2px, 1px) rotate(-0.6deg); } 4% { transform: translate(2px, -1px) rotate(0.5deg); } 7% { transform: translate(-1px, 0) rotate(-0.2deg); } 10%, 100% { transform: none; } }
+@keyframes ssl-ripple { 0% { transform: scale(0.4); opacity: 0.95; } 55% { opacity: 0.35; } 70%, 100% { transform: scale(9); opacity: 0; } }
+@keyframes ssl-coin { 0% { transform: translateY(14px) scaleX(1) scale(0.5); opacity: 0; } 15% { opacity: 1; } 50% { transform: translateY(-26px) scaleX(-1) scale(1); } 85% { transform: translateY(-58px) scaleX(1) scale(1); opacity: 1; } 100% { transform: translateY(-74px) scaleX(-1) scale(0.8); opacity: 0; } }
+@keyframes ssl-cap { 0% { opacity: 0; transform: translateY(14px) scale(0.85); } 100% { opacity: 1; transform: none; } }
+@keyframes ssl-shimmer { to { transform: translateX(100%); } }
+
+/* Phones: fewer moving layers. */
+@media (hover: none), (max-width: 700px) {
+  .ssl-cloud.ssl-c3, .ssl-sun { display: none; }
+  .ssl-svg { filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ssl-root *, .ssl-root *::before, .ssl-root *::after { animation: none !important; }
+  .ssl-candle, .ssl-flag { opacity: 1; }
+  .ssl-trend { stroke-dashoffset: 0; }
+  .ssl-ripple, .ssl-coin { opacity: 0; }
+  .ssl-bar-fill { transition: none; }
+}
