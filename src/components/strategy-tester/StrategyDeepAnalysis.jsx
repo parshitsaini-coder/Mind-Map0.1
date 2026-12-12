@@ -5,10 +5,11 @@ import { CountUp } from '../trade-analysis/analysis/primitives'
 import { categoriesOf, rowHasOption, rowHasValue, rowsForMonth } from '../../utils/strategyBreakdown'
 
 const EASE = [0.16, 1, 0.3, 1]
-const GREEN = '#15803d'
-const RED = '#b91c1c'
+// Mixed with the theme's ink, so they read dark on light themes and bright on dark ones.
+const GREEN = 'color-mix(in srgb, #15803d 72%, var(--ta-ink))'
+const RED = 'color-mix(in srgb, #b91c1c 72%, var(--ta-ink))'
 const CARD = { backgroundColor: 'var(--ta-surface)', borderColor: 'color-mix(in srgb, var(--ta-slate) 30%, transparent)' }
-const MUTED = { color: 'var(--ta-slate)' }
+const MUTED = { color: 'var(--ta-ink)' }
 // Same scrollbar space above and below, so the pinned columns line up.
 const GUTTER = { scrollbarGutter: 'stable' }
 
@@ -18,12 +19,40 @@ const ANIM = `
 @keyframes sda-bar { from { transform: scaleX(0) } }
 .sda-in { animation: sda-in .36s cubic-bezier(.16,1,.3,1) backwards }
 .sda-bar { transform-origin: left; animation: sda-bar .6s cubic-bezier(.16,1,.3,1) .12s backwards }
+/* Heading letters rise one by one, then a light passes over the underline. */
+@keyframes sda-shine { from { transform: translateX(-100%) } to { transform: translateX(350%) } }
+.sda-shine { animation: sda-shine 1.1s ease-in-out .55s 2 both }
 .sda-row { border-radius: 4px; transition: background-color .15s ease }
 @media (hover: hover) { .sda-row:hover { background-color: color-mix(in srgb, var(--ta-slate) 14%, transparent) } }
 /* Off-screen fields are not laid out or painted until they scroll near. */
 .sda-section { content-visibility: auto; contain-intrinsic-size: auto 150px }
-@media (prefers-reduced-motion: reduce) { .sda-in, .sda-bar { animation: none } }
+@media (prefers-reduced-motion: reduce) { .sda-in, .sda-bar, .sda-shine { animation: none } }
 `
+
+const WORD = { hidden: {}, shown: { transition: { staggerChildren: 0.028 } } }
+const LETTER = {
+  hidden: { opacity: 0, y: 9, rotateX: -80 },
+  shown: { opacity: 1, y: 0, rotateX: 0, transition: { type: 'spring', stiffness: 520, damping: 24 } },
+}
+
+// Animated heading; replays each time it scrolls back into view.
+function Title({ text, className = '' }) {
+  return (
+    <motion.h3 aria-label={text} initial="hidden" whileInView="shown" viewport={{ amount: 0.8 }} className={`inline-flex items-stretch gap-1.5 font-extrabold ${className}`} style={{ color: 'var(--ta-ink)' }}>
+      <motion.span aria-hidden variants={{ hidden: { scaleY: 0 }, shown: { scaleY: 1 } }} className="w-[3px] rounded-full" style={{ backgroundColor: 'var(--ta-accent)' }} />
+      <span aria-hidden className="relative pb-[3px]">
+        <motion.span variants={WORD} className="inline-block whitespace-pre" style={{ perspective: 300 }}>
+          {Array.from(text).map((ch, i) => (
+            <motion.span key={i} variants={LETTER} className="inline-block">{ch}</motion.span>
+          ))}
+        </motion.span>
+        <motion.span variants={{ hidden: { scaleX: 0 }, shown: { scaleX: 1, transition: { delay: 0.15, duration: 0.45, ease: EASE } } }} className="absolute inset-x-0 bottom-0 h-[2px] origin-left overflow-hidden rounded-full" style={{ backgroundColor: 'var(--ta-ink)' }}>
+          <span className="sda-shine block h-full w-1/3" style={{ background: 'linear-gradient(90deg, transparent, #fff, transparent)' }} />
+        </motion.span>
+      </span>
+    </motion.h3>
+  )
+}
 
 // Count, wins, losses and win % of a list of rows.
 function tally(rows, result) {
@@ -38,20 +67,20 @@ function tally(rows, result) {
 }
 
 const rateText = (t) => (t.rate == null ? '–' : `${t.rate.toFixed(0)}%`)
-const rateColor = (t) => (t.rate == null ? 'var(--ta-slate)' : t.rate >= 50 ? GREEN : RED)
+const rateColor = (t) => (t.rate == null ? 'var(--ta-ink)' : t.rate >= 50 ? GREEN : RED)
 
 function SummaryCard({ col, total, hasResult, delay }) {
   const t = col.total
   return (
     <div className="sda-in rounded-xl border px-2 py-1.5" style={{ ...CARD, borderTop: `3px solid ${col.color}`, animationDelay: `${delay}ms` }}>
       <div className="flex items-baseline justify-between gap-1">
-        <span className="text-[11px] font-bold">{col.label}</span>
-        <span className="text-[8.5px] tabular-nums" style={MUTED}>{total > 0 ? `${((t.count / total) * 100).toFixed(0)}%` : '–'}</span>
+        <span className="text-[13px] font-extrabold">{col.label}</span>
+        <span className="text-[10px] font-bold tabular-nums" style={MUTED}>{total > 0 ? `${((t.count / total) * 100).toFixed(0)}%` : '–'}</span>
       </div>
       <div className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
         <span className="text-[17px] font-extrabold leading-tight"><CountUp value={t.count} duration={0.6} /></span>
         {hasResult && (
-          <span className="text-[9px] font-semibold">
+          <span className="text-[10px] font-bold">
             <span style={{ color: GREEN }}>{t.wins} W</span> <span style={{ color: RED }}>{t.losses} L</span>{' '}
             <span style={{ color: rateColor(t) }}>{rateText(t)}</span>
           </span>
@@ -66,7 +95,7 @@ function FieldCard({ options, stats, total, hasResult }) {
   return (
     <div className="min-w-0 rounded-xl border px-1.5 py-1 sm:px-2" style={CARD}>
       {hasResult && (
-        <div className="flex justify-end gap-1 text-[7.5px] font-bold" style={MUTED}>
+        <div className="flex justify-end gap-1 text-[8.5px] font-extrabold" style={MUTED}>
           <span className="w-4 text-right sm:w-5">No.</span>
           <span className="hidden w-5 text-right sm:block">W</span>
           <span className="hidden w-5 text-right sm:block">L</span>
@@ -78,10 +107,10 @@ function FieldCard({ options, stats, total, hasResult }) {
         const share = total > 0 ? (t.count / total) * 100 : 0
         const color = o.color || 'var(--ta-accent)'
         return (
-          <div key={o.key} className="sda-row relative py-[2px]" style={{ opacity: t.count ? 1 : 0.45 }}>
-            <div className="flex items-center gap-1 text-[9px] tabular-nums">
+          <div key={o.key} className="sda-row relative py-[2px]" style={{ opacity: t.count ? 1 : 0.62 }}>
+            <div className="flex items-center gap-0.5 text-[9px] font-semibold tabular-nums sm:gap-1 sm:text-[10.5px]">
               <span className="hidden h-1.5 w-1.5 shrink-0 rounded-full sm:block" style={{ backgroundColor: color }} />
-              <span className="min-w-0 flex-1 truncate font-medium leading-tight" title={o.label}>{o.label}</span>
+              <span className="min-w-0 flex-1 truncate leading-tight" title={o.label}>{o.label}</span>
               <span className="w-4 text-right font-bold sm:w-5">{t.count}</span>
               {hasResult && (
                 <>
@@ -168,9 +197,9 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year, 
       style={{ ...panelStyle, color: 'var(--ta-ink)' }}
     >
       <style>{ANIM}</style>
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2" style={CARD}>
-        <Microscope size={14} style={{ color: 'var(--ta-accent)' }} />
-        <span className="text-[12px] font-bold">Deep analysis</span>
+      <div className="flex shrink-0 items-center gap-1.5 border-b px-2 py-2 sm:gap-2 sm:px-3" style={CARD}>
+        <Microscope size={14} className="hidden shrink-0 sm:block" style={{ color: 'var(--ta-accent)' }} />
+        <Title text="Deep analysis" className="text-[12px] sm:text-[14px]" />
         <div className="ml-auto flex rounded-full p-0.5" style={{ backgroundColor: 'var(--ta-bg)' }}>
           {[['month', monthLabel], ['all', 'All months']].map(([id, label]) => (
             <button
@@ -178,7 +207,7 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year, 
               type="button"
               aria-pressed={scope === id}
               onClick={() => setScope(id)}
-              className="relative rounded-full px-2.5 py-1 text-[9.5px] font-semibold"
+              className="relative whitespace-nowrap rounded-full px-2 py-1 text-[9px] font-bold sm:px-2.5 sm:text-[10px]"
               style={{ color: scope === id ? '#fffcf2' : 'var(--ta-ink)', transition: 'color .15s ease' }}
             >
               {scope === id && <motion.span layoutId="sda-scope" transition={{ type: 'spring', stiffness: 640, damping: 40 }} className="absolute inset-0 rounded-full" style={{ backgroundColor: 'var(--ta-accent)' }} />}
@@ -208,7 +237,7 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year, 
         ) : (
           data.fields.map((cat, n) => (
             <section key={cat.fieldId} className="sda-section sda-in pt-3" style={{ animationDelay: `${120 + Math.min(n, 6) * 55}ms` }}>
-              <h3 className="mb-1 text-[10.5px] font-bold">{cat.label}</h3>
+              <Title text={cat.label} className="mb-1.5 text-[13px]" />
               <div className="grid items-start gap-1.5" style={grid}>
                 {data.columns.map((col, i) => (
                   <FieldCard key={col.id} options={cat.options} stats={cat.stats[i]} total={col.total.count} hasResult={data.hasResult && cat.fieldId !== data.resultField} />

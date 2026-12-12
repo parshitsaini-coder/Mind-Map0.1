@@ -44,6 +44,7 @@ import { categoriesOf, rowHasOption, rowHasValue, computeBreakdown } from '../..
 import { computeStats } from '../../utils/strategyStats'
 import StrategyCompare from '../strategy-tester/StrategyCompare'
 import ShareMonthsCalendar from './ShareMonthsCalendar'
+import ShareFilterStats from './ShareFilterStats'
 import StrategyDeepAnalysis from '../strategy-tester/StrategyDeepAnalysis'
 import { Card, Grid, Stat, HBar, SectionHeader, fmtPct, CountUp } from '../trade-analysis/analysis/primitives'
 import { useUiStore } from '../../store/uiStore'
@@ -912,6 +913,10 @@ export default function StrategyShareView({ shareId }) {
                     <Rows3 size={10} />
                     <CountUp value={rows.length} duration={0.5} /> row{rows.length === 1 ? '' : 's'}
                   </span>
+
+                  <AnimatePresence>
+                    {filterActive && <ShareFilterStats key="fstats" rows={rows} cats={cats} />}
+                  </AnimatePresence>
                 </motion.div>
 
                 <div
