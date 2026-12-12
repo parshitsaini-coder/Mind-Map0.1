@@ -1016,6 +1016,7 @@ export default function StrategyShareView({ shareId }) {
               key="ssv-deep"
               strategy={strategy}
               strategyEntries={entries}
+              extraRows={extra}
               year={year}
               month={month}
               monthLabel={`${MONTH_NAMES[month]} ${year}`}

@@ -25,7 +25,8 @@ import WeekdayFilterPopup from './WeekdayFilterPopup'
 import MonthPickerPopup from './MonthPickerPopup'
 import DateRowMenu from './DateRowMenu'
 import TableFilter from './TableFilter'
-import { categoriesOf, rowHasOption } from '../../utils/strategyBreakdown'
+import { categoriesOf, rowHasOption, rowHasValue } from '../../utils/strategyBreakdown'
+import ShareFilterStats from '../viewer/ShareFilterStats'
 import StrategyRenamePopup from './StrategyRenamePopup'
 import StrategySideImages from './StrategySideImages'
 import { useProgressiveCount } from '../../lib/perfMode'
@@ -189,7 +190,7 @@ function StrategyName({ strategy }) {
   )
 }
 
-function StrategyGroupHeader({ strategy, isOnly, isNew }) {
+function StrategyGroupHeader({ strategy, isOnly, isNew, statRows, statCats }) {
   const colSpan = strategy.fields.length || 1
 
   const handleRemove = () => {
@@ -205,6 +206,11 @@ function StrategyGroupHeader({ strategy, isOnly, isNew }) {
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <StrategyName strategy={strategy} />
           <StrategySideImages strategy={strategy} />
+          <AnimatePresence>
+            {statRows && statRows.length > 0 && (
+              <ShareFilterStats key="hdr-stats" rows={statRows} cats={statCats} compact />
+            )}
+          </AnimatePresence>
         </div>
         <span style={{ color: 'var(--ta-ink)' }}>
           <AddFieldMenu
@@ -558,6 +564,7 @@ export default function StrategyTesterTable() {
   // weekday filter changes.
   // Rows matching the filter (main + extra rows), counted for the badge.
   let shownCount = 0
+  const statRows = [] // filled rows currently shown -> header stats
   if (filterActive && activeStrategy) {
     const own = entries?.[activeStrategy.id] || {}
     for (const day of rows) {
@@ -576,6 +583,7 @@ export default function StrategyTesterTable() {
               const dk = id ? `${baseKey}#${id}` : baseKey
               const rowData = entries?.[activeStrategy?.id]?.[dk]
               if (!rowPasses(rowData)) return null
+              if (rowHasValue(activeStrategy, rowData)) statRows.push({ row: rowData })
               return (
                 <TableRow
                   key={dk}
@@ -687,7 +695,7 @@ export default function StrategyTesterTable() {
               />
             </th>
             {visibleStrategies.map((st) => (
-              <StrategyGroupHeader key={st.id} strategy={st} isOnly={strategies.length === 1} isNew={fresh.has(st.id)} />
+              <StrategyGroupHeader key={st.id} strategy={st} isOnly={strategies.length === 1} isNew={fresh.has(st.id)} statRows={statRows} statCats={filterCats} />
             ))}
             {showAddStrategy && (
               <th rowSpan={2} className="st-th-group px-1 text-center align-middle">
