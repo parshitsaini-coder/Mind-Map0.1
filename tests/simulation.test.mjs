@@ -1,4 +1,4 @@
-import { combos, prepareTrades, simulate, leaderboard, filterCats, passesFilters, project, DEFAULT_SIM, riskPerTrade } from '../src/utils/strategySimulation.js'
+import { rrLadder, combos, prepareTrades, simulate, leaderboard, filterCats, passesFilters, project, DEFAULT_SIM, riskPerTrade } from '../src/utils/strategySimulation.js'
 
 let fail = 0
 const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m) } else console.log('ok  ', m) }
@@ -45,6 +45,17 @@ ok(lb.find((x) => x.label === 'London').count === 3, 'leaderboard counts')
 
 const cb = combos(p.trades, cats, sim, 2)
 ok(cb.length > 0 && cb.every((c) => c.count >= 2 && c.parts[0].fieldId !== c.parts[1].fieldId), 'combos across different fields')
+const lad = rrLadder(p.trades, sim)
+ok(lad.length === 10 && lad[0].rr === 1 && lad[9].rr === 10, 'ladder 1..10')
+// 1:1: reached 5>=1 -> +1R=20; 10 -> 20; untagged 20; losses -40 => 20
+ok(near(lad[0].net, 20), `ladder 1:1 net (got ${lad[0].net})`)
+// 1:10: reached 5<10 -> 5R=100; 10 -> 200; untagged 10R=200; -40 => 460
+ok(near(lad[9].net, 460), `ladder 1:10 net (got ${lad[9].net})`)
+const off = simulate(p.trades, { ...sim, tp2On: false })
+// 2nd TP off: whole position closes at 1st TP (1:5). reached 5->5R=100, 10->100, untagged->100 ; -40 => 260
+ok(near(off.net, 260) && off.tp2Hits === 0, `2nd TP off closes everything at 1st TP (got ${off.net})`)
+const q100 = simulate(p.trades, { ...sim, tp1Share: 100 })
+ok(near(q100.net, 260), 'reduce 100% at 1st TP equals TP2 off')
 const lowTp = simulate(p.trades, { ...sim, tp1: 12, tp2: 15 })
 // reached 5 < tp1 -> whole position at 5R=100 ; reached 10 < 12 -> 10R=200 ; untagged 0.5*12=6R=120 ; -40
 ok(near(lowTp.net, 380), `below-TP1 closes at tagged R (got ${lowTp.net})`)

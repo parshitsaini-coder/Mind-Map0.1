@@ -23,6 +23,7 @@ export const DEFAULT_SIM = {
   tp1: 5,
   tp2: 10,
   tp1Share: 50,
+  tp2On: true, // false = the whole position closes at the 1st TP
   commission: 0,
   winMode: 'entries', // 'entries' = replay logged results, 'manual' = what-if win rate
   manualWin: 40,
@@ -36,15 +37,18 @@ const num = (v, d = 0) => {
 
 export const cleanSim = (s) => {
   const x = { ...DEFAULT_SIM, ...s }
+  const tp2On = x.tp2On !== false
+  const tp1 = Math.max(0, num(x.tp1))
   return {
     ...x,
+    tp2On,
     capital: Math.max(0, num(x.capital)),
     lot: Math.max(0, num(x.lot)),
     pipValue: Math.max(0, num(x.pipValue)),
     slPips: Math.max(0, num(x.slPips)),
     tp1: Math.max(0, num(x.tp1)),
-    tp2: Math.max(num(x.tp1), num(x.tp2)),
-    tp1Share: Math.min(100, Math.max(0, num(x.tp1Share, 50))),
+    tp2: tp2On ? Math.max(tp1, num(x.tp2)) : tp1,
+    tp1Share: tp2On ? Math.min(100, Math.max(0, num(x.tp1Share, 50))) : 100,
     commission: Math.max(0, num(x.commission)),
     manualWin: Math.min(100, Math.max(0, num(x.manualWin, 40))),
     manualTrades: Math.max(0, Math.round(num(x.manualTrades))),
@@ -93,6 +97,11 @@ export function reachedR(row, f) {
 // What one winning entry pays, in R.
 export function winPayoutR(reached, s) {
   const share = s.tp1Share / 100
+  // No 2nd TP (off, or the whole lot already closed at the 1st): 1st TP only.
+  if (!s.tp2On || share >= 1) {
+    if (reached == null || reached >= s.tp1) return { r: s.tp1, tp: 1 }
+    return { r: reached, tp: 0 }
+  }
   if (reached == null) return { r: share * s.tp1, tp: 1 }
   if (reached >= s.tp2) return { r: share * s.tp1 + (1 - share) * s.tp2, tp: 2 }
   if (reached >= s.tp1) return { r: share * s.tp1, tp: 1 }
@@ -374,6 +383,18 @@ export function combos(trades, cats, sim, minTrades = 3) {
         count: r.count, wins: r.wins, losses: r.losses, winRate: r.winRate, net: r.net, pf: r.profitFactor,
       })
     }
+  }
+  return out
+}
+
+// "What if my target had been 1:X?" for X = 1..max, with the whole position
+// closing at 1:X. A winner that only went as far as a lower tagged RRR closes
+// there; an untagged winner is assumed to have reached it. Losses stay 1R.
+export function rrLadder(trades, sim, max = 10) {
+  const out = []
+  for (let x = 1; x <= max; x++) {
+    const r = simulate(trades, { ...sim, tp1: x, tp2: x, tp1Share: 100 })
+    out.push({ rr: x, net: r.net, winRate: r.winRate, wins: r.wins, losses: r.losses, full: r.tp1Hits, pf: r.profitFactor, maxDDPct: r.maxDDPct, returnPct: r.returnPct, count: r.count })
   }
   return out
 }
