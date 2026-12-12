@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import {
+  Microscope,
   Camera,
   Table2,
   LineChart,
@@ -43,6 +44,7 @@ import { categoriesOf, rowHasOption, rowHasValue, computeBreakdown } from '../..
 import { computeStats } from '../../utils/strategyStats'
 import StrategyCompare from '../strategy-tester/StrategyCompare'
 import ShareMonthsCalendar from './ShareMonthsCalendar'
+import StrategyDeepAnalysis from '../strategy-tester/StrategyDeepAnalysis'
 import { Card, Grid, Stat, HBar, SectionHeader, fmtPct, CountUp } from '../trade-analysis/analysis/primitives'
 import { useUiStore } from '../../store/uiStore'
 import ImageLightbox from '../common/ImageLightbox'
@@ -424,6 +426,7 @@ export default function StrategyShareView({ shareId }) {
   const now = new Date()
   const [ym, setYm] = useState({ year: now.getFullYear(), month: now.getMonth() })
   const [tab, setTab] = useState('table')
+  const [deepOpen, setDeepOpen] = useState(false)
   const [onlyLogged, setOnlyLogged] = useState(true)
   const [tblScrolled, setTblScrolled] = useState(false)
   const [loaderDone, setLoaderDone] = useState(false)
@@ -973,7 +976,11 @@ export default function StrategyShareView({ shareId }) {
               </motion.div>
             ) : (
               <motion.div key="analysis" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease: EASE }} className="px-3 pb-8 pt-1">
-                <SectionHeader title={`${MONTH_NAMES[month]} ${year}`} subtitle={`${stats.filledDays}/${stats.numDays} days logged · ${breakdown.total} entries`} />
+                <SectionHeader title={`${MONTH_NAMES[month]} ${year}`} subtitle={`${stats.filledDays}/${stats.numDays} days logged · ${breakdown.total} entries`} action={
+                  <button type="button" onClick={() => setDeepOpen(true)} aria-haspopup="dialog" className="ml-2 flex items-center gap-1 rounded-full px-2.5 py-1 text-[9.5px] font-semibold" style={{ backgroundColor: 'var(--ta-accent)', color: '#fffcf2' }}>
+                    <Microscope size={11} /> Deep analysis
+                  </button>
+                } />
                 <Grid cols="grid-cols-2 sm:grid-cols-4">
                   <Card><Stat label="Entries" value={breakdown.total} accent /></Card>
                   <Card><Stat label="Days logged" value={stats.filledDays} /></Card>
@@ -998,6 +1005,21 @@ export default function StrategyShareView({ shareId }) {
             )}
           </AnimatePresence>
         </div>
+        <AnimatePresence>
+          {deepOpen && strategy && (
+            <StrategyDeepAnalysis
+              key="ssv-deep"
+              strategy={strategy}
+              strategyEntries={entries}
+              year={year}
+              month={month}
+              monthLabel={`${MONTH_NAMES[month]} ${year}`}
+              onClose={() => setDeepOpen(false)}
+              panelClass={themeBackdropClass(theme)}
+              panelStyle={hasThemedBackdrop(theme) ? undefined : { backgroundColor: '#ffffff' }}
+            />
+          )}
+        </AnimatePresence>
         <AnimatePresence>
           {notice && (
             <motion.div

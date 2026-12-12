@@ -86,7 +86,7 @@ export function Card({ children, className = '', delay = 0, span = '' }) {
   )
 }
 
-export function SectionHeader({ icon: Icon, title, subtitle, badge }) {
+export function SectionHeader({ icon: Icon, title, subtitle, badge, action }) {
   return (
     <motion.div
       className="mb-2 mt-5 flex items-center gap-1.5 first:mt-0"
@@ -107,6 +107,7 @@ export function SectionHeader({ icon: Icon, title, subtitle, badge }) {
           {badge}
         </span>
       )}
+      {action}
       {subtitle && (
         <span className="ml-auto text-[9px]" style={{ color: 'var(--ta-slate)' }}>
           {subtitle}
