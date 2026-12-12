@@ -1431,6 +1431,47 @@ body {
   box-shadow: 8px 8px 10px -8px var(--st-shadow);
 }
 
+/* ── Frozen Image column + strategy title ────────────────────────────────
+   Sideways scroll keeps Date, the Image column and the strategy name in place.
+   --st-date-w is the live Date column width (set from a ResizeObserver). */
+.st-frozen-td {
+  position: sticky;
+  left: var(--st-date-w, 64px);
+  z-index: 2;
+  background-color: var(--ta-surface);
+}
+.st-table tbody tr:nth-child(even) .st-frozen-td {
+  background-color: color-mix(in srgb, var(--ta-surface) 96%, var(--ta-slate) 4%);
+}
+.st-table tbody tr:hover .st-frozen-td,
+.st-table tbody tr:focus-within .st-frozen-td {
+  background-color: color-mix(in srgb, var(--ta-accent) 12%, var(--ta-surface) 88%);
+}
+.st-table tbody tr.st-today .st-frozen-td {
+  background-color: color-mix(in srgb, var(--ta-accent) 22%, var(--ta-surface) 78%);
+}
+.st-th-field.st-frozen-th {
+  left: var(--st-date-w, 64px);
+  z-index: 4;
+}
+.st-table .st-frozen-td,
+.st-table .st-frozen-th {
+  border-right: 2px solid color-mix(in srgb, var(--ta-ink) 16%, var(--tad-border));
+}
+.st-scroller[data-st-x='1'] .st-frozen-td,
+.st-scroller[data-st-x='1'] .st-frozen-th {
+  box-shadow: 8px 0 10px -8px var(--st-shadow);
+}
+.st-group-lead {
+  position: sticky;
+  left: calc(var(--st-date-w, 64px) + 6px);
+  max-width: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-scroller[data-st-x='1'] .st-frozen-td,
+  .st-scroller[data-st-x='1'] .st-frozen-th { box-shadow: none; }
+}
+
 /* ── Date column: bold day number + coloured weekday pill ─────────────── */
 .st-th-corner,
 .st-table .st-td-date {

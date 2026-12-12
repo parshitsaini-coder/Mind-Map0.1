@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { CalendarDays, GripVertical, Trash2, Eye, EyeOff, Pencil } from 'lucide-react'
 import { useStrategyTesterStore, ROWS_KEY } from '../../store/strategyTesterStore'
@@ -26,9 +26,9 @@ import MonthPickerPopup from './MonthPickerPopup'
 import DateRowMenu from './DateRowMenu'
 import TableFilter from './TableFilter'
 import { categoriesOf, rowHasOption, rowHasValue } from '../../utils/strategyBreakdown'
-import ShareFilterStats from '../viewer/ShareFilterStats'
 import StrategyRenamePopup from './StrategyRenamePopup'
 import StrategySideImages from './StrategySideImages'
+import ShareFilterStats from '../viewer/ShareFilterStats'
 import { useProgressiveCount } from '../../lib/perfMode'
 
 
@@ -203,15 +203,12 @@ function StrategyGroupHeader({ strategy, isOnly, isNew, statRows, statCats }) {
   return (
     <th colSpan={colSpan} className={`st-th-group px-1.5 text-left align-middle ${isNew ? 'st-col-new' : ''}`}>
       <div className="flex items-center gap-1">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="st-group-lead flex min-w-0 flex-none items-center gap-2">
           <StrategyName strategy={strategy} />
           <StrategySideImages strategy={strategy} />
-          <AnimatePresence>
-            {statRows && statRows.length > 0 && (
-              <ShareFilterStats key="hdr-stats" rows={statRows} cats={statCats} compact />
-            )}
-          </AnimatePresence>
+          {statRows && statRows.length > 0 && <ShareFilterStats compact rows={statRows} cats={statCats} />}
         </div>
+        <div className="min-w-0 flex-1" />
         <span style={{ color: 'var(--ta-ink)' }}>
           <AddFieldMenu
             compact
@@ -280,8 +277,8 @@ const TableRow = memo(function TableRow({ strategy: st, dk, baseKey, id, n, day,
       </td>
       {st &&
         (st.fields.length > 0 ? (
-          st.fields.map((f) => (
-            <td key={f.id} data-field-id={f.id} className={`text-center ${fresh.has(f.id) || fresh.has(st.id) ? 'st-col-new' : ''}`}>
+          st.fields.map((f, fi) => (
+            <td key={f.id} data-field-id={f.id} className={`text-center ${fi === 0 && f.type === 'image' ? 'st-frozen-td' : ''} ${fresh.has(f.id) || fresh.has(st.id) ? 'st-col-new' : ''}`}>
               <FieldCell strategyId={st.id} field={f} dk={dk} rowLabel={rowLabel} value={rowData?.[f.id]} />
             </td>
           ))
@@ -376,7 +373,7 @@ function HiddenStrategiesBar({ hiddenStrategies }) {
   )
 }
 
-function FieldHeaderCell({ strategy, field, index = 0, isNew, onColDragStart }) {
+function FieldHeaderCell({ strategy, field, index = 0, isNew, frozen = false, onColDragStart }) {
   const meta = FIELD_TYPE_MAP[field.type]
   const [menuAt, setMenuAt] = useState(null)
   const isSelect = ['select', 'multiselect', 'checkbox'].includes(field.type)
@@ -388,7 +385,7 @@ function FieldHeaderCell({ strategy, field, index = 0, isNew, onColDragStart }) 
   return (
     <th
       data-field-id={field.id}
-      className={`st-th-field st-th-drag group px-1 py-0.5 text-center align-middle ${isNew ? 'st-col-new' : ''}`}
+      className={`st-th-field st-th-drag group px-1 py-0.5 text-center align-middle ${frozen ? 'st-frozen-th' : ''} ${isNew ? 'st-col-new' : ''}`}
       style={{ minWidth: meta?.width ?? 50 }}
       onPointerDown={onColDragStart}
       onContextMenu={
@@ -505,6 +502,21 @@ export default function StrategyTesterTable() {
   const dateColWidth = useStrategyTesterStore((s) => s.dateColWidth) || DEFAULT_DATE_WIDTH
   const scrollerRef = useRef(null)
 
+  // The frozen Image column (and the strategy title) stick right after the Date
+  // column, so they need its live width — also while it is being dragged.
+  useLayoutEffect(() => {
+    const sc = scrollerRef.current
+    const corner = sc?.querySelector('.st-th-corner')
+    if (!sc || !corner) return undefined
+    const apply = () => sc.style.setProperty('--st-date-w', `${corner.getBoundingClientRect().width}px`)
+    apply()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const ro = new ResizeObserver(apply)
+    ro.observe(corner)
+    return () => ro.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateColWidth])
+
   const numDays = daysInMonth(year, month)
   const rows = Array.from({ length: numDays }, (_, i) => i + 1).filter((d) =>
     visibleWeekdays.includes(new Date(year, month, d).getDay())
@@ -564,12 +576,23 @@ export default function StrategyTesterTable() {
   // weekday filter changes.
   // Rows matching the filter (main + extra rows), counted for the badge.
   let shownCount = 0
-  const statRows = [] // filled rows currently shown -> header stats
   if (filterActive && activeStrategy) {
     const own = entries?.[activeStrategy.id] || {}
     for (const day of rows) {
       const base = dateKey(year, month, day)
       for (const id of [null, ...(extraRows[base] || [])]) if (rowPasses(own[id ? `${base}#${id}` : base])) shownCount++
+    }
+  }
+  // Live totals for the header: every filled row of the shown month/filter.
+  const statRows = []
+  if (activeStrategy) {
+    const own = entries?.[activeStrategy.id] || {}
+    for (const day of rows) {
+      const base = dateKey(year, month, day)
+      for (const id of [null, ...(extraRows[base] || [])]) {
+        const rd = own[id ? `${base}#${id}` : base]
+        if (rowPasses(rd) && rowHasValue(activeStrategy, rd)) statRows.push({ row: rd })
+      }
     }
   }
   const bodyKey = `${activeStrategy?.id}-${year}-${month}-${visibleWeekdays.join('')}-${filterActive ? 'f' : ''}`
@@ -583,7 +606,6 @@ export default function StrategyTesterTable() {
               const dk = id ? `${baseKey}#${id}` : baseKey
               const rowData = entries?.[activeStrategy?.id]?.[dk]
               if (!rowPasses(rowData)) return null
-              if (rowHasValue(activeStrategy, rowData)) statRows.push({ row: rowData })
               return (
                 <TableRow
                   key={dk}
@@ -727,6 +749,7 @@ export default function StrategyTesterTable() {
                     field={f}
                     index={base + fi}
                     isNew={fresh.has(f.id) || fresh.has(st.id)}
+                    frozen={fi === 0 && f.type === 'image'}
                     onColDragStart={(e) => startColDrag(e, st, f)}
                   />
                 ))
