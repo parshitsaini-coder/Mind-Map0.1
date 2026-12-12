@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import {
   Microscope,
+  FlaskConical,
   Camera,
   Table2,
   LineChart,
@@ -46,6 +47,7 @@ import StrategyCompare from '../strategy-tester/StrategyCompare'
 import ShareMonthsCalendar from './ShareMonthsCalendar'
 import ShareFilterStats from './ShareFilterStats'
 import StrategyDeepAnalysis from '../strategy-tester/StrategyDeepAnalysis'
+import StrategySimulation from '../strategy-tester/StrategySimulation'
 import { Card, Grid, Stat, HBar, SectionHeader, fmtPct, CountUp } from '../trade-analysis/analysis/primitives'
 import { useUiStore } from '../../store/uiStore'
 import ImageLightbox from '../common/ImageLightbox'
@@ -428,6 +430,7 @@ export default function StrategyShareView({ shareId }) {
   const [ym, setYm] = useState({ year: now.getFullYear(), month: now.getMonth() })
   const [tab, setTab] = useState('table')
   const [deepOpen, setDeepOpen] = useState(false)
+  const [simOpen, setSimOpen] = useState(false)
   const [onlyLogged, setOnlyLogged] = useState(true)
   const [tblScrolled, setTblScrolled] = useState(false)
   const [loaderDone, setLoaderDone] = useState(false)
@@ -716,7 +719,7 @@ export default function StrategyShareView({ shareId }) {
           </button>
         </motion.header>
 
-        <div className={`ssv-scroll min-h-0 flex-1 ta-scroll ${tab === 'table' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`} style={{ color: 'var(--ta-ink)', visibility: deepOpen ? 'hidden' : 'visible', transition: deepOpen ? 'visibility 0s linear .26s' : 'none' }}>
+        <div className={`ssv-scroll min-h-0 flex-1 ta-scroll ${tab === 'table' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`} style={{ color: 'var(--ta-ink)', visibility: deepOpen || simOpen ? 'hidden' : 'visible', transition: deepOpen || simOpen ? 'visibility 0s linear .26s' : 'none' }}>
           <AnimatePresence mode="wait" initial={false}>
             {tab === 'table' ? (
               <motion.div key="table" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease: EASE }} className="flex min-h-0 flex-1 flex-col px-3 pb-3 pt-2">
@@ -918,7 +921,7 @@ export default function StrategyShareView({ shareId }) {
                   </span>
 
                   <AnimatePresence>
-                    {statRows.length > 0 && <ShareFilterStats key="fstats" rows={statRows} cats={cats} />}
+                    {filterActive && statRows.length > 0 && <ShareFilterStats key="fstats" rows={statRows} cats={cats} />}
                   </AnimatePresence>
                 </motion.div>
 
@@ -985,9 +988,14 @@ export default function StrategyShareView({ shareId }) {
             ) : (
               <motion.div key="analysis" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16, ease: EASE }} className="px-3 pb-8 pt-1">
                 <SectionHeader title={`${MONTH_NAMES[month]} ${year}`} subtitle={`${stats.filledDays}/${stats.numDays} days logged · ${breakdown.total} entries`} action={
-                  <button type="button" onClick={() => setDeepOpen(true)} aria-haspopup="dialog" className="ml-2 flex items-center gap-1 rounded-full px-2.5 py-1 text-[9.5px] font-semibold" style={{ backgroundColor: 'var(--ta-accent)', color: '#fffcf2' }}>
-                    <Microscope size={11} /> Deep analysis
-                  </button>
+                  <>
+                    <button type="button" onClick={() => setDeepOpen(true)} aria-haspopup="dialog" className="ml-2 flex items-center gap-1 rounded-full px-2.5 py-1 text-[9.5px] font-semibold" style={{ backgroundColor: 'var(--ta-accent)', color: '#fffcf2' }}>
+                      <Microscope size={11} /> Deep analysis
+                    </button>
+                    <button type="button" onClick={() => setSimOpen(true)} aria-haspopup="dialog" className="ml-1.5 flex items-center gap-1 rounded-full px-2.5 py-1 text-[9.5px] font-semibold" style={{ backgroundColor: 'var(--ta-accent)', color: '#fffcf2' }}>
+                      <FlaskConical size={11} /> Simulation
+                    </button>
+                  </>
                 } />
                 <Grid cols="grid-cols-2 sm:grid-cols-4">
                   <Card><Stat label="Entries" value={breakdown.total} accent /></Card>
@@ -1023,6 +1031,20 @@ export default function StrategyShareView({ shareId }) {
               month={month}
               monthLabel={`${MONTH_NAMES[month]} ${year}`}
               onClose={() => setDeepOpen(false)}
+              panelClass={themeBackdropClass(theme)}
+              panelStyle={hasThemedBackdrop(theme) ? undefined : { backgroundColor: '#ffffff' }}
+            />
+          )}
+        </AnimatePresence>
+        <AnimatePresence>
+          {simOpen && strategy && (
+            <StrategySimulation
+              key="ssv-sim"
+              strategy={strategy}
+              strategyEntries={entries}
+              year={year}
+              month={month}
+              onClose={() => setSimOpen(false)}
               panelClass={themeBackdropClass(theme)}
               panelStyle={hasThemedBackdrop(theme) ? undefined : { backgroundColor: '#ffffff' }}
             />

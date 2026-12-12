@@ -12,6 +12,7 @@ import {
   Minus,
   Plus,
   ImagePlus,
+  Download,
   Loader2,
   Palette,
 } from 'lucide-react'
@@ -375,6 +376,28 @@ export default function Whiteboard() {
       useUiStore.getState().showToast(err.message || 'Could not save the whiteboard image to that node.')
     } finally {
       setSavingToNode(false)
+    }
+  }
+
+  // Download button — saves everything on the board as a PNG file on the
+  // device (same capture as "Add to node", just without the upload).
+  const [downloading, setDownloading] = useState(false)
+  const handleDownloadWhiteboard = async () => {
+    setDownloading(true)
+    try {
+      const { elements: els, boardColor: bg } = useWhiteboardStore.getState()
+      const dataUrl = await captureWhiteboardAsDataUrl(els, bg || undefined)
+      const a = document.createElement('a')
+      a.href = dataUrl
+      a.download = `whiteboard-${new Date().toISOString().slice(0, 10)}.png`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      useUiStore.getState().showToast('Whiteboard downloaded as PNG')
+    } catch (err) {
+      useUiStore.getState().showToast(err.message || 'Could not download the whiteboard.')
+    } finally {
+      setDownloading(false)
     }
   }
 
@@ -962,6 +985,13 @@ export default function Whiteboard() {
             />
             {addToNodeOpen && <NodePicker onPick={handleAddWhiteboardToNode} onClose={() => setAddToNodeOpen(false)} />}
           </div>
+
+          <ToolButton
+            icon={downloading ? (props) => <Loader2 {...props} className="animate-spin" /> : Download}
+            label="Download whiteboard as image (PNG)"
+            disabled={!elements.length || downloading}
+            onClick={handleDownloadWhiteboard}
+          />
 
           <PinnedTools />
 

@@ -8,6 +8,7 @@ run() { echo; echo "▸ $1"; shift; "$@" > /tmp/out.txt 2>&1 && tail -2 /tmp/out
 echo "▸ import graph"; node tests/check-imports.mjs || FAIL=1
 run "stats primitives"   ./tests/run.sh t1.mjs
 run "analytics engine"   ./tests/run.sh analytics.test.mjs
+run "simulation engine"  ./tests/run.sh simulation.test.mjs
 run "tools engine"       ./tests/run.sh tools.test.mjs
 run "edge tools"         ./tests/run.sh edgetools.test.mjs
 run "density & CSS"      node tests/density.test.mjs

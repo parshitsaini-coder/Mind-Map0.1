@@ -42,6 +42,7 @@ export default function MonthPickerPopup({ x, y, onClose }) {
   const curMonth = useStrategyTesterStore((s) => s.month)
   const strategies = useStrategyTesterStore((s) => s.strategies)
   const entries = useStrategyTesterStore((s) => s.entries)
+  const tableStrategyId = useStrategyTesterStore((s) => s.tableStrategyId)
   const [hover, setHover] = useState(null) // { m, side, top, left }
   const [year, setYear] = useState(curYear)
   const [pos, setPos] = useState(null)
@@ -49,9 +50,11 @@ export default function MonthPickerPopup({ x, y, onClose }) {
   const rootRef = useRef(document.querySelector('[data-ta-theme]') || document.body)
   const now = new Date()
   const counts = useMemo(() => {
+    // The table shows one strategy at a time, so the badges count only that one.
     const shown = strategies.filter((st) => !st.hidden)
-    return Array.from({ length: 12 }, (_, m) => countMonth(shown, entries, year, m))
-  }, [strategies, entries, year])
+    const active = shown.find((st) => st.id === tableStrategyId) || shown[0]
+    return Array.from({ length: 12 }, (_, m) => countMonth(active ? [active] : [], entries, year, m))
+  }, [strategies, entries, year, tableStrategyId])
 
   useLayoutEffect(() => {
     const root = rootRef.current.getBoundingClientRect()
