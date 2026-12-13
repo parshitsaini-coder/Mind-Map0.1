@@ -1,4 +1,4 @@
-// Trade Analysis — the calculation layer behind the Tools tab.
+// Trade Journal — the calculation layer behind the Tools tab.
 //
 // Every function here is a real calculator with real formulas, taking the
 // numbers the person types in (or the ones their own journal already

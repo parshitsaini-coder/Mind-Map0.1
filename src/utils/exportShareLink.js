@@ -25,7 +25,7 @@ import { useTradeAnalysisStore } from '../store/tradeAnalysisStore'
 // after the domain/path prefix.
 const MAX_URL_PARAM_LENGTH = 7000
 
-// Section — bring Checklist Library + linked Trade Analysis data along in
+// Section — bring Checklist Library + linked Trade Journal data along in
 // the share link. Both `node.data.checklists` (applied checklists) and
 // `node.data.linkedTradeId` are just ids pointing at records that live in
 // checklistStore/tradeAnalysisStore — stores the *viewer* (a stranger

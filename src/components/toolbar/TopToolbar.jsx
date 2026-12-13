@@ -221,7 +221,7 @@ export default function TopToolbar() {
         />
         <FxBtn
           kind="trade"
-          label="Trade Analysis — log trades with screenshots, notes & a validation checklist"
+          label="Trade Journal — log trades with screenshots, notes & a validation checklist"
           onClick={() => useTradeAnalysisStore.getState().open()}
         />
         <IconBtn

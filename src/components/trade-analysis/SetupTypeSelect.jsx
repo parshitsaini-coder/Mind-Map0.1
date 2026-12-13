@@ -4,7 +4,7 @@ import { Check, ChevronDown, Plus, X } from 'lucide-react'
 
 // Closes right after a pick (or after adding a new option) — reopen to add
 // more. Spring open, staggered rows, popping tick, themed via the --ta-* /
-// --lg-* tokens so it matches every Trade Analysis theme.
+// --lg-* tokens so it matches every Trade Journal theme.
 // Multi-select dropdown for a trade's strategy / setup type. Selected
 // values show as removable chips inside the trigger; the popover lists every
 // option with a checkbox (menu stays open across picks), and has an inline

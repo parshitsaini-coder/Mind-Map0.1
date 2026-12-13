@@ -9,7 +9,7 @@ import { terminalCloud } from './terminal/terminalCloud'
 // Wipes the signed-in person's data — both this browser's copy and the
 // cloud copy — for whichever groups are selected. Used by the "Clear all
 // data" action in the account popup (behind its ID + password gate).
-//   trades   -> Trade Analysis (trades, validation rules/categories)
+//   trades   -> Trade Journal (trades, validation rules/categories)
 //   strategy -> Strategy Tester (strategies + entries)
 //   maps     -> every mind map; a single blank "My Mind Map" is left behind
 //   terminal -> Demo Terminal (virtual account, positions, history, drawings, indicators)

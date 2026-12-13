@@ -1,4 +1,4 @@
-// Trade Analysis — instrument, timeframe and setup edge analytics.
+// Trade Journal — instrument, timeframe and setup edge analytics.
 //
 // Where the edge actually lives. Everything here groups the real trade log
 // by a real field (instrument, timeframe, direction, instrument type) and

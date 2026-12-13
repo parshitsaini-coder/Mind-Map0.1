@@ -44,7 +44,7 @@ export default function StrategyTesterAnalysis() {
 
   return (
     <div className="h-full overflow-y-auto ta-scroll px-1 pb-6">
-      {/* Strategy picker — same segmented-pill idea as Trade Analysis's
+      {/* Strategy picker — same segmented-pill idea as Trade Journal's
           ViewSwitch, just driven by the strategy list instead of a fixed
           pair of tabs. */}
       <div className="mb-3 flex flex-wrap items-center gap-1 pt-1">

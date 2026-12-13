@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, animate, useMotionValue, useTransform } from 'framer-motion'
 import { Check } from 'lucide-react'
 
-// Shared motion primitives for the Trade Analysis popups (Download Report, Share trades).
+// Shared motion primitives for the Trade Journal popups (Download Report, Share trades).
 // Defined at module level on purpose: components declared inside another component's
 // render get a new identity each render and would remount (killing their animations).
 

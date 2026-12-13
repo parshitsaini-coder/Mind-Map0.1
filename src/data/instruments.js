@@ -1,4 +1,4 @@
-// Trade Analysis — instrument lists used by the pair-picker combobox
+// Trade Journal — instrument lists used by the pair-picker combobox
 // (Step 3's field 3, filtered by Step 3's field 4 "Type" toggle).
 //
 // Step 4 of trade-analysis-master-prompt.md: 150 NSE symbols (Nifty 100 +

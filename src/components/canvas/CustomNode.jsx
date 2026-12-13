@@ -71,7 +71,7 @@ function CustomNode({ id, data, selected }) {
   // menu item (NodeContextMenu.jsx) or the inspector's Linked Trade
   // section; stored as just an id on data.linkedTradeId so the trade
   // itself always lives in tradeAnalysisStore, not duplicated here. Look
-  // the trade up live so renaming/deleting it in Trade Analysis is
+  // the trade up live so renaming/deleting it in Trade Journal is
   // reflected immediately; a stale id (trade deleted) simply renders no
   // badge rather than erroring.
   const linkedTrade = useTradeAnalysisStore((s) =>

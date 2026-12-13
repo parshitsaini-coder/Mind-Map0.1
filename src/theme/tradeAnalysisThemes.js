@@ -1,4 +1,4 @@
-// Trade Analysis — selectable color themes. Each theme maps to the same
+// Trade Journal — selectable color themes. Each theme maps to the same
 // five --ta-* tokens the feature already uses (see index.css), so picking
 // a theme just overrides those CSS custom properties on the overlay's root
 // element instead of touching any component styling.

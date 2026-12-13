@@ -4,7 +4,7 @@ import { Check, Palette } from 'lucide-react'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 import { TRADE_THEMES } from '../../theme/tradeAnalysisThemes'
 
-// Same popover/palette as Trade Analysis's ThemePicker, pointed at
+// Same popover/palette as Trade Journal's ThemePicker, pointed at
 // strategyTesterStore instead — kept as its own small file rather than a
 // shared prop-driven component so each feature's store stays the single
 // source of truth for its own theme with zero indirection.

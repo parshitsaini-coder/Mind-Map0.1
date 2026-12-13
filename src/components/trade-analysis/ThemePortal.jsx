@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-// Renders children on the Trade Analysis root (the element that carries the
+// Renders children on the Trade Journal root (the element that carries the
 // theme variables) instead of where they sit in the tree. A transformed
 // parent (an animated card or panel) turns `position: fixed` into
 // "fixed inside that parent", which is what squeezed full-screen layers into

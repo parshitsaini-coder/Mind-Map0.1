@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, useInView, animate as fmAnimate } from 'framer-motion'
 
-// Trade Analysis — Analysis tab shared primitives. Every widget component
+// Trade Journal — Analysis tab shared primitives. Every widget component
 // in this folder builds on these instead of hand-rolling its own card/bar/
 // gauge markup, so the whole tab stays visually consistent and every color
 // used traces back to the same handful of constants (see the master
@@ -66,7 +66,7 @@ const fadeUp = {
 }
 
 // Every card in the Analysis tab — same radius/border/surface treatment as
-// the rest of the Trade Analysis feature (Table panel, form panel), plus a
+// the rest of the Trade Journal feature (Table panel, form panel), plus a
 // scroll-triggered fade/scale-up reveal that replays on every pass through
 // the viewport, and a gentle hover lift for a pro, tactile feel.
 export function Card({ children, className = '', delay = 0, span = '' }) {

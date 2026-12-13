@@ -13,7 +13,7 @@ const GREEN = 'color-mix(in srgb, #15803d 72%, var(--ta-ink))'
 const RED = 'color-mix(in srgb, #b91c1c 72%, var(--ta-ink))'
 const CARD = { backgroundColor: 'var(--ta-surface)', borderColor: 'color-mix(in srgb, var(--ta-slate) 30%, transparent)' }
 const MUTED = { color: 'var(--ta-ink)' }
-// Frosted-glass card, like the Trade Analysis cards: light sheen, bright rim and
+// Frosted-glass card, like the Trade Journal cards: light sheen, bright rim and
 // a soft drop shadow. No backdrop blur, so scrolling stays smooth. Dark glass
 // themes supply their own dimmer rim and sheen through the --lg-* variables.
 const GLASS = {

@@ -18,18 +18,7 @@ import { useTerminalStore } from '../../store/terminalStore'
 
 const EASE = [0.22, 1, 0.36, 1]
 
-function CandlesIcon({ size = 26 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M7 3v3M7 14v4M7 6h0" />
-      <rect x="5" y="6" width="4" height="8" rx="1" />
-      <path d="M17 6v3M17 17v3" />
-      <rect x="15" y="9" width="4" height="8" rx="1" />
-    </svg>
-  )
-}
-
-// Close whatever was left open from the last session (Trade Analysis and the
+// Close whatever was left open from the last session (Trade Journal and the
 // Strategy Tester remember "open" across a refresh), then open the chosen one.
 function closeAllModes() {
   useTradeAnalysisStore.getState().close()
@@ -45,7 +34,7 @@ const MODES = [
     action: () => {},
   },
   {
-    id: 'analysis', key: '2', title: 'Trade Analysis', tint: '#f5cb5c', Icon: Activity,
+    id: 'analysis', key: '2', title: 'Trade Journal', tint: '#f5cb5c', Icon: Activity,
     blurb: 'Journal every trade and see where your edge really is.',
     action: () => useTradeAnalysisStore.getState().open(),
   },
@@ -55,12 +44,7 @@ const MODES = [
     action: () => useStrategyTesterStore.getState().open(),
   },
   {
-    id: 'terminal', key: '4', title: 'Trading Terminal', tint: '#f4b6b6', Icon: CandlesIcon,
-    blurb: 'Practice live XAUUSD charts with virtual money.',
-    action: () => useTerminalStore.getState().open(),
-  },
-  {
-    id: 'board', key: '5', title: 'Whiteboard', tint: '#cbc5f0', Icon: PenSquare,
+    id: 'board', key: '4', title: 'Whiteboard', tint: '#cbc5f0', Icon: PenSquare,
     blurb: 'Sketch, write notes, then pin them to any node.',
     action: () => useWhiteboardStore.getState().open(),
   },
@@ -76,7 +60,6 @@ function useStats() {
     mindmap: plural(maps, 'map'),
     analysis: plural(trades, 'trade'),
     tester: plural(strategies, 'strategy').replace('strategys', 'strategies'),
-    terminal: 'XAUUSD · virtual cash',
     board: plural(items, 'item'),
   }
 }
@@ -269,7 +252,7 @@ export default function LaunchScreen() {
 
   const cx = vp.w / 2
   const cy = vp.h / 2
-  const targets = [10, 30, 50, 70, 90]
+  const targets = [12.5, 37.5, 62.5, 87.5]
 
   return (
     <AnimatePresence>
@@ -311,7 +294,7 @@ export default function LaunchScreen() {
               animate={{ opacity: 1 }}
               transition={{ delay: 0.45, duration: 0.6 }}
             >
-              Pick a workspace to start. Press 1–5, use ← →, or just click.
+              Pick a workspace to start. Press 1–4, use ← →, or just click.
             </motion.p>
 
             {/* the root "node" of the workspace */}
@@ -343,7 +326,7 @@ export default function LaunchScreen() {
               })}
             </svg>
 
-            <div className="mt-8 grid w-full grid-cols-1 gap-y-4 sm:grid-cols-2 lg:mt-0 lg:grid-cols-5 lg:gap-y-0">
+            <div className="mt-8 grid w-full grid-cols-1 gap-y-4 sm:grid-cols-2 lg:mt-0 lg:grid-cols-4 lg:gap-y-0">
               {MODES.map((m, i) => (
                 <div key={m.id} className="px-2 lg:px-2.5">
                   <ModeCard mode={m} stat={stats[m.id]} index={i} picked={picked} onPick={pick} reduce={reduce} />

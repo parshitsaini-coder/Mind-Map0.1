@@ -1,4 +1,4 @@
-// Trade Analysis — behavioural & discipline analytics.
+// Trade Journal — behavioural & discipline analytics.
 //
 // The metrics here are about the trader, not the market: what happens
 // after a loss, whether the checklist is doing any work, whether size and

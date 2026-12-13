@@ -1,4 +1,4 @@
-// Trade Analysis — time, session and seasonality analytics.
+// Trade Journal — time, session and seasonality analytics.
 //
 // Answers "when do I actually make money?". Everything derives from two
 // real fields already on every trade: `date` (the trade date the person

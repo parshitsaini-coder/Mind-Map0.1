@@ -27,7 +27,7 @@ export const useUiStore = create(
       jumpToken: null, // { id, ts } — set to ask the canvas to pan/zoom to and select a node (used by Linked Nodes / Backlinks jump buttons)
 
       // Section — Link a Trade to a node. `tradeLinkPickerNodeId` opens the
-      // "pick a trade from Trade Analysis" popup for that node id (from the
+      // "pick a trade from Trade Journal" popup for that node id (from the
       // node's right-click menu or the inspector's Linked Trade section).
       // `tradeDetail` opens the read-only trade detail popup; it keeps the
       // triggering nodeId alongside the tradeId so that popup can offer an

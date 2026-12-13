@@ -29,10 +29,10 @@ function Field({ label, children }) {
 
 // Opened by clicking a node's linked-trade badge on the canvas (or "View"
 // in the inspector's Linked Trade section). Read-only snapshot of
-// everything logged for that trade in Trade Analysis — including every
+// everything logged for that trade in Trade Journal — including every
 // validation-rule/checklist entry that was ticked — so the person doesn't
 // have to leave the mind map to see why that node is tied to that trade.
-// "Edit in Trade Analysis" hands off to the real editable form there.
+// "Edit in Trade Journal" hands off to the real editable form there.
 export default function TradeDetailModal() {
   const detail = useUiStore((s) => s.tradeDetail)
   const close = useUiStore((s) => s.closeTradeDetail)
@@ -228,7 +228,7 @@ export default function TradeDetailModal() {
                 className="flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium text-white"
                 style={{ backgroundColor: 'var(--color-accent)' }}
               >
-                <Pencil size={11} /> Edit in Trade Analysis <ArrowUpRight size={11} />
+                <Pencil size={11} /> Edit in Trade Journal <ArrowUpRight size={11} />
               </button>
             </div>
           </motion.div>

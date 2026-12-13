@@ -2,7 +2,7 @@ import './fxBtn.css'
 import { useId, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 
-// Two "hero" toolbar buttons — Trade Analysis (candles) and Strategy Tester
+// Two "hero" toolbar buttons — Trade Journal (candles) and Strategy Tester
 // (lab flask). Same props as the plain IconBtn (label, onClick, active) plus
 // kind="trade" | "lab". Motion follows the apple-design rules: feedback on
 // press (not release), springs for hover/press, only transform + opacity are

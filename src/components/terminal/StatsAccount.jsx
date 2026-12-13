@@ -150,7 +150,7 @@ export function AccountView() {
         </div>
       </Section>
 
-      <Section title="Trade Analysis journal">
+      <Section title="Trade Journal">
         <div className="flex items-center justify-between gap-3">
           <div className="text-[12px] text-slate-300">Auto-add every trade I close
             <div className="text-[10px] text-slate-500">Only trades closed after you switch this on are added.</div>

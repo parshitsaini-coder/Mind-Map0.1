@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 // While the user is scrolling (wheel, touch, scrollbar drag) set
-// data-scrolling="1" on the Trade Analysis root and clear it ~140 ms after the
+// data-scrolling="1" on the Trade Journal root and clear it ~140 ms after the
 // last scroll event. CSS uses it to switch off hover effects, transitions and
 // looping backdrop animations, so scrolling only has to paint, never restyle.
 // One passive, capturing listener on the document — scroll doesn't bubble, so

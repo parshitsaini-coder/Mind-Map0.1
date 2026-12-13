@@ -1,5 +1,5 @@
-// Bridge: demo-terminal closed trade  ->  an entry for the existing Trade Analysis journal.
-// The entry uses ONLY the fields TradeForm/importTrades already produce (Trade Analysis has no
+// Bridge: demo-terminal closed trade  ->  an entry for the existing Trade Journal.
+// The entry uses ONLY the fields TradeForm/importTrades already produce (Trade Journal has no
 // SL/TP columns, so those go into the notes) — its data shape is left untouched.
 
 const TA_INSTRUMENT = {
@@ -16,7 +16,7 @@ const REASON_TEXT = { manual: 'closed manually', sl: 'stop loss', tp: 'take prof
 export const journalKey = (h) => `${h.id}@${h.closeTime}`
 export const TA_INSTRUMENT_MAP = TA_INSTRUMENT
 
-// Target Hit / SL Hit are the only outcomes Trade Analysis has, so: profit = Target Hit,
+// Target Hit / SL Hit are the only outcomes Trade Journal has, so: profit = Target Hit,
 // loss = SL Hit, and a flat trade follows how it ended.
 export function journalStatus(h) {
   if (h.pnl > 0) return 'Target Hit'
@@ -32,7 +32,7 @@ const localDate = (sec) => {
 
 export function toJournalEntry(h, { timeframeId = 'M15', usdInr = 83 } = {}) {
   const ta = TA_INSTRUMENT[h.symbol] || { pair: h.symbol, name: h.symbol, type: 'Forex' }
-  const index = ta.type === 'Index' // index P&L is kept in ₹ in Trade Analysis
+  const index = ta.type === 'Index' // index P&L is kept in ₹ in Trade Journal
   const pnl = index ? Math.round(h.pnl * usdInr * 100) / 100 : h.pnl
   const fmt = (n) => (n == null ? '—' : String(n))
   const side = h.side === 'buy' ? 'Buy' : 'Sell'

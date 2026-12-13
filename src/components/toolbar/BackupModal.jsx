@@ -20,7 +20,7 @@ const rise = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transiti
 
 const ITEMS = [
   { key: 'maps', label: 'Mind maps', icon: Brain, count: (s) => `${s.maps} map${s.maps === 1 ? '' : 's'} · ${s.nodes} nodes`, always: true },
-  { key: 'trades', label: 'Trade Analysis', icon: CandlestickChart, count: (s) => `${s.trades} trade${s.trades === 1 ? '' : 's'} + validation rules` },
+  { key: 'trades', label: 'Trade Journal', icon: CandlestickChart, count: (s) => `${s.trades} trade${s.trades === 1 ? '' : 's'} + validation rules` },
   { key: 'whiteboard', label: 'Whiteboard', icon: PenSquare, count: (s) => `${s.whiteboard} drawing${s.whiteboard === 1 ? '' : 's'}` },
   { key: 'strategy', label: 'Strategy Tester', icon: FlaskConical, count: (s) => `${s.strategies} strateg${s.strategies === 1 ? 'y' : 'ies'} + entries` },
 ]

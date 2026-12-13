@@ -32,7 +32,7 @@ function Field({ label, children }) {
 // rules from the `trades`/`validationRules` snapshot embedded in the share
 // link itself (viewerStore) rather than the editor's live
 // tradeAnalysisStore, since a visitor opening someone else's link has no
-// access to that store. No "Unlink" or "Edit in Trade Analysis" actions —
+// access to that store. No "Unlink" or "Edit in Trade Journal" actions —
 // this is a pure snapshot, just a Close button.
 export default function ViewerTradeDetailModal() {
   const detail = useViewerStore((s) => s.tradeDetail)

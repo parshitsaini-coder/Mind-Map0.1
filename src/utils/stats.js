@@ -1,4 +1,4 @@
-// Trade Analysis — shared statistical primitives.
+// Trade Journal — shared statistical primitives.
 //
 // Every function here is pure and defensive: it takes a plain array of
 // finite numbers and returns `null` rather than NaN/Infinity when there

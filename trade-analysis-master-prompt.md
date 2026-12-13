@@ -1,4 +1,4 @@
-# Trade Analysis — Master Prompt (v2)
+# Trade Journal — Master Prompt (v2)
 
 Paste this whole file into a new chat, with the current mind-map-app project
 zip attached, to build this feature. It is split into numbered **STEPS** —
@@ -64,7 +64,7 @@ lucide-react icons + Cloudinary for image hosting (reuse the pattern in
 
 ## Step 1 — Toolbar icon + full-screen overlay shell
 - Add one new icon button to `TopToolbar.jsx` (lucide's
-  `CandlestickChart` or `LineChart`), tooltip **"Trade Analysis"**.
+  `CandlestickChart` or `LineChart`), tooltip **"Trade Journal"**.
 - Clicking it opens a full-screen overlay (`fixed inset-0 z-[60]`, same
   pattern as `Whiteboard.jsx`) with a top bar containing, left to right:
   - **Back button** (closes the overlay, returns to the mind map; also

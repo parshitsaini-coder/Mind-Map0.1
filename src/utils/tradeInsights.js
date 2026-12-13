@@ -1,4 +1,4 @@
-// Trade Analysis — the insights engine.
+// Trade Journal — the insights engine.
 //
 // Reads every other analytics module and writes plain-English findings
 // about this specific trade log. Each insight carries the numbers it was

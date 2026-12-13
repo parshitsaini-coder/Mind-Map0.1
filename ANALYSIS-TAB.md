@@ -1,4 +1,4 @@
-# Trade Analysis — Analysis tab
+# Trade Journal — Analysis tab
 
 What was added, where it lives, and how to verify it.
 

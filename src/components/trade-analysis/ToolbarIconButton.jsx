@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useState } from 'react'
 
-// Icon-only toolbar controls for the Trade Analysis top bar.
+// Icon-only toolbar controls for the Trade Journal top bar.
 //
 // Pattern borrowed from the animated-component libraries:
 //   • Magic UI "ShimmerButton"  → light sweep across the button on hover

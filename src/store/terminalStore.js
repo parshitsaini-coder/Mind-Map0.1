@@ -175,7 +175,7 @@ export const useTerminalStore = create(
       settings: { ...DEFAULT_SETTINGS },
       notices: [],
       historyOpen: false, // full-screen History / Stats / Account view
-      journaled: {}, // journalKey(trade) -> true, for trades already sent to Trade Analysis
+      journaled: {}, // journalKey(trade) -> true, for trades already sent to Trade Journal
       pickReq: null, // 'price' | 'limit' | 'sl' | 'tp' — the ticket is waiting for a chart tap
       pickRes: null, // { field, price, n }
       // ── Phase 7: cloud sync ──
@@ -425,8 +425,8 @@ export const useTerminalStore = create(
         return { ok: true }
       },
 
-      // ── Trade Analysis journal bridge ──
-      // Adds the given closed trades to the existing Trade Analysis journal (once each).
+      // ── Trade Journal bridge ──
+      // Adds the given closed trades to the existing Trade Journal (once each).
       sendToJournal: (trades, { quiet = false } = {}) => {
         const s = get()
         const ta = useTradeAnalysisStore.getState()
@@ -440,7 +440,7 @@ export const useTerminalStore = create(
           n++
         }
         if (n) set({ journaled })
-        if (n && !quiet) get().notify(`Added ${n} trade${n > 1 ? 's' : ''} to the Trade Analysis journal`, 'info')
+        if (n && !quiet) get().notify(`Added ${n} trade${n > 1 ? 's' : ''} to the Trade Journal`, 'info')
         return n
       },
       setAutoJournal: (on) => get().setSettings({ autoJournal: on, autoSince: on ? nowSec() : get().settings.autoSince }),

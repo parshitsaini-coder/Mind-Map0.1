@@ -2,7 +2,7 @@ import { motion, useInView } from 'framer-motion'
 import { useId, useMemo, useRef, useState } from 'react'
 import { EASE, NEG, POS, fmtNum, signColor } from './format'
 
-// Trade Analysis — SVG chart primitives.
+// Trade Journal — SVG chart primitives.
 //
 // Hand-built rather than pulled from a chart library, for three reasons:
 // the whole tab runs on --ta-* theme variables that a library would fight,

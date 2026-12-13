@@ -237,7 +237,7 @@ export default function App() {
     }
   }, [])
 
-  // Account-switch guard. Trade Analysis / Strategy Tester data is cached
+  // Account-switch guard. Trade Journal / Strategy Tester data is cached
   // in this browser's localStorage, which isn't tied to an account — so
   // without this, logging in as a DIFFERENT user showed the previous
   // user's data (and the first-sync "push local data up" rule then copied
@@ -292,7 +292,7 @@ export default function App() {
   }, [user, authInitialized])
 
   // Step 9 (stretch goal) — same online sync pattern as the mind map
-  // above, applied to the Trade Analysis feature's trades/validation
+  // above, applied to the Trade Journal feature's trades/validation
   // rules. Independent debounce/timers so a burst of edits in either
   // feature doesn't cancel the other's pending save.
   useEffect(() => {
@@ -336,7 +336,7 @@ export default function App() {
   // (strategies + entries — the images inside them are already
   // cloud-hosted URLs via imageUpload.js, so this is what makes the
   // whole grid, screenshots included, show up on another device).
-  // Independent debounce/timer so it doesn't cancel the Trade Analysis
+  // Independent debounce/timer so it doesn't cancel the Trade Journal
   // save above.
   useEffect(() => {
     if (!authInitialized) return

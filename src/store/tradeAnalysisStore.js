@@ -27,7 +27,7 @@ const debouncedStorage = (() => {
   }
 })()
 
-// Section — Trade Analysis. A separate full-screen feature (own overlay,
+// Section — Trade Journal. A separate full-screen feature (own overlay,
 // own left "new trade" form, own entries table) for logging trades against
 // a stock/forex/commodity instrument with a screenshot, notes, a
 // user-defined checklist of "validation rules", and an outcome status.

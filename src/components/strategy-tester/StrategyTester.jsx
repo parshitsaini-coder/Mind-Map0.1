@@ -62,7 +62,7 @@ function ViewSwitch({ activeView, onChange }) {
   )
 }
 
-// List | Cards switch for the Table tab — same idea as Trade Analysis's
+// List | Cards switch for the Table tab — same idea as Trade Journal's
 // List/Cards toggle. 'list' is the spreadsheet grid, 'cards' one card per day.
 function EntriesViewSwitch({ view, onChange }) {
   const tabs = [
@@ -170,7 +170,7 @@ function MonthNav() {
 export default function StrategyTester() {
   const isOpen = useStrategyTesterStore((s) => s.isOpen)
   // Freezes hover/transitions/looping animations while a finger or wheel is
-  // scrolling (same flag Trade Analysis uses; the root carries data-ta-theme).
+  // scrolling (same flag Trade Journal uses; the root carries data-ta-theme).
   // Phone / tablet: hover and transitions are already off in the mobile CSS
   // block, and toggling the flag restyles every cell (`.st-scroller *`) on the
   // first frame of each swipe — exactly the frame that must not drop. So the

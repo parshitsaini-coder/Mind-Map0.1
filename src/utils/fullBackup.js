@@ -6,7 +6,7 @@ import { useStrategyTesterStore } from '../store/strategyTesterStore'
 
 // ---------------------------------------------------------------------------
 // Whole-account backup: every mind map (not just the open one) plus, if
-// asked, Trade Analysis, the Whiteboard and the Strategy Tester, in ONE .json
+// asked, Trade Journal, the Whiteboard and the Strategy Tester, in ONE .json
 // file the person keeps on their own PC. Import only ever ADDS — nothing that
 // already exists is overwritten or deleted.
 // ---------------------------------------------------------------------------

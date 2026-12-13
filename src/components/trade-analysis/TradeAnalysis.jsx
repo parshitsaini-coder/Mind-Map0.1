@@ -380,7 +380,7 @@ export default function TradeAnalysis() {
             <div className="mx-0.5 h-4 w-px shrink-0" style={{ backgroundColor: 'var(--ta-slate)', opacity: 0.25 }} />
 
             <span className="shrink-0 text-[11px] font-semibold" style={{ color: 'var(--ta-ink)' }}>
-              📊 Trade Analysis
+              📊 Trade Journal
             </span>
 
             <ThemePicker />

@@ -1,4 +1,4 @@
-# Trade Analysis — Analytics Tab — Master Prompt (v1)
+# Trade Journal — Analytics Tab — Master Prompt (v1)
 
 **Status: all 17 steps built (v1 shipped).** If you're picking this up
 fresh, there's nothing left to build from this document — it's kept as the
@@ -14,12 +14,12 @@ when it is fully done, and if a session runs out of room, the next session
 skip ahead.
 
 **Depends on:** `trade-analysis-master-prompt.md` (v2) already being fully
-built — Steps 0–10 there are all `[x]`, so the Trade Analysis overlay,
+built — Steps 0–10 there are all `[x]`, so the Trade Journal overlay,
 store, and table already exist. This prompt only ADDS a second view inside
 that same feature.
 
 **Assumption locked in (change Step 1 if this is wrong):** "Analysis" is a
-second tab inside the *existing* Trade Analysis overlay, not a new
+second tab inside the *existing* Trade Journal overlay, not a new
 top-toolbar icon or a separate page. A **Table / Analysis** segmented
 toggle sits in the overlay's top bar, in the empty space between the title
 area and the Filters button. **Filters** and **Add Validation Rule** stay
@@ -88,7 +88,7 @@ of this is computed on read).
 
 ## Terminology mapping (reference screenshots → this app)
 The reference dashboard is from a different module (zones/DZ-SZ). Map its
-concepts onto Trade Analysis's actual fields — do not carry over "zone"
+concepts onto Trade Journal's actual fields — do not carry over "zone"
 language into the UI:
 
 | Reference term | This app's equivalent |
@@ -305,7 +305,7 @@ Do this last, once every widget above renders real numbers:
   documented Buy/Sell and status-tint exceptions — no leftover blue/
   purple/navy from the reference screenshots.
 - Re-check `Table / Analysis` tab switch keeps `activeView` correct after
-  closing/reopening the Trade Analysis overlay.
+  closing/reopening the Trade Journal overlay.
 
 ---
 

@@ -15,7 +15,7 @@ those. Run everything with `bash tests/all.sh`.
 | 5 | Dragging SL/TP on the chart updates the order and persists after refresh | **PARTIAL** | Modify-position logic and persistence are tested; the **drag gesture itself is not verified** (needs a browser). |
 | 6 | Refresh / close / reopen: positions & orders intact; missed triggers replayed | **PARTIAL** | Offline catch-up replay is unit-tested (`terminal-phase4`); persistence is zustand `persist`. A real close-and-reopen is not verified. |
 | 7 | Second device login shows the same account, positions, history | **PARTIAL** | Full round trip against a **fake** Supabase with two simulated devices (`terminal-phase7*.test.mjs`, 88 checks incl. conflicts, resets, races). **Not run against your real Supabase** — see the open points below. |
-| 8 | Existing features unchanged (mind map, Trade Analysis, Strategy Tester, share links, PWA install) | **PARTIAL** | All earlier test suites unchanged and green; 169 render checks; production build OK. No manual click-through of mind map / share links / PWA install. The 4 import-graph errors in the Strategy Tester were already in the Phase 6 zip. |
+| 8 | Existing features unchanged (mind map, Trade Journal, Strategy Tester, share links, PWA install) | **PARTIAL** | All earlier test suites unchanged and green; 169 render checks; production build OK. No manual click-through of mind map / share links / PWA install. The 4 import-graph errors in the Strategy Tester were already in the Phase 6 zip. |
 | 9 | 360 px phone layout usable with one thumb; chart pinch-zoom works | **NOT VERIFIED** | Needs a phone. Touch targets were enlarged on touch screens (`@media (pointer: coarse)`) but never seen on a screen. |
 | 10 | No API key in the shipped zip or browser network calls (only `/api/*`) | **PASS (trivially)** | Secret scan of `src/ public/ tests/ *.md .env.example` is clean and the terminal makes **no network calls** except Supabase sync. **But there is no `/api/` folder at all:** the Phase 1 real-data proxy (`api/candles.js`, `api/quote.js`, `restFeed`, `liveFeed`) was never built — prices are simulated only. |
 
@@ -45,7 +45,7 @@ those. Run everything with `bash tests/all.sh`.
 4. Drag a stop-loss line, refresh the page, confirm it is still where you left it.
 5. Turn on airplane mode in the installed PWA: the terminal should still open and show positions / history with an "Offline" badge.
 6. Two devices, same login (after running the §3f SQL): trade on one, open the other.
-7. Mind map, Trade Analysis, Strategy Tester, a share link: open each once.
+7. Mind map, Trade Journal, Strategy Tester, a share link: open each once.
 
 ## Still open
 

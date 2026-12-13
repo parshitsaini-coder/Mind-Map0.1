@@ -12,7 +12,7 @@ import { AlertTriangle, AtSign, Lock, ShieldAlert, Trash2, X, Loader2, Check } f
 const CONFIRM_WORD = 'DELETE'
 
 const GROUPS = [
-  { id: 'trades', label: 'Trade Analysis', hint: 'trades, validation rules' },
+  { id: 'trades', label: 'Trade Journal', hint: 'trades, validation rules' },
   { id: 'strategy', label: 'Strategy Tester', hint: 'strategies & entries' },
   { id: 'terminal', label: 'Demo Terminal', hint: 'virtual account, trades, drawings' },
   { id: 'maps', label: 'Mind Maps', hint: 'every map & tab' },

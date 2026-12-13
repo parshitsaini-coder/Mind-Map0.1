@@ -65,9 +65,9 @@ This gives every signed-up user exactly one row for their map, and Row Level
 Security makes sure nobody can read or write anyone else's row — even though
 the same public API key is shared by the whole app.
 
-## 3b. Create the `trade_analysis` table (optional — Trade Analysis feature)
+## 3b. Create the `trade_analysis` table (optional — Trade Journal feature)
 
-The Trade Analysis feature works entirely offline (localStorage) without
+The Trade Journal feature works entirely offline (localStorage) without
 this — this table just adds the same cross-device cloud sync the mind map
 gets above. Same idea, its own table:
 
@@ -103,7 +103,7 @@ alter table public.trade_analysis
   add column if not exists validation_categories jsonb not null default '[]';
 ```
 
-Want the Trade Analysis **theme and list/cards view** to follow your account to
+Want the Trade Journal **theme and list/cards view** to follow your account to
 every device you sign in on? Add this one column (safe to run any time — the
 app keeps working without it, it just won't sync those preferences):
 
@@ -200,10 +200,10 @@ Creating a live link requires being signed in (it needs somewhere to write
 to), so the Live Link tab in the share modal prompts sign-in if needed. The
 One-time tab keeps working for anyone with no login and no setup at all.
 
-## 3c-1. Create the `trade_shares` table (optional — Trade Analysis's own Share button)
+## 3c-1. Create the `trade_shares` table (optional — Trade Journal's own Share button)
 
 Separate from the `live_shares` table above (which shares the whole mind
-map), this backs the **Share** button inside Trade Analysis itself — it
+map), this backs the **Share** button inside Trade Journal itself — it
 lets someone pick a date range/type/pair/etc. filter, then generate a
 view-only link that shows just that filtered set of trades as a vertical,
 read-only card list, in whatever color theme they had selected. A person
@@ -322,7 +322,7 @@ grant execute on function public.increment_trade_share_view(text) to anon, authe
 > ```
 
 Creating a trade-share link requires being signed in (same as a live mind-
-map link), so the Share popup inside Trade Analysis prompts sign-in if
+map link), so the Share popup inside Trade Journal prompts sign-in if
 needed. Every time someone opens the link (once per page-load — refreshing
 or reopening the same tab doesn't count again), it's counted server-side:
 the visitor sees a small "N views" badge next to the trade count at the top
@@ -474,7 +474,7 @@ login and signup keep working either way.
 
 The Strategy Tester (Table + Analysis, inside the mind map's toolbar) works
 entirely offline (localStorage) without this — this table just adds the
-same cross-device cloud sync the mind map and Trade Analysis get above.
+same cross-device cloud sync the mind map and Trade Journal get above.
 Screenshots attached to a strategy's Image column are already uploaded to
 Cloudinary/Supabase Storage (see step 3 above) and stored as plain URLs, so
 once this table exists the whole grid — images included — shows up on any

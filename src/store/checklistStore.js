@@ -8,7 +8,7 @@ import { persist } from 'zustand/middleware'
 // live centrally here; whether a given item is *checked* is per-node state
 // stored on that node's own data (see applyChecklistToNode /
 // toggleChecklistItemOnNode in mapStore.js) — the same "shared definition,
-// per-instance progress" split Trade Analysis uses for validationRules vs
+// per-instance progress" split Trade Journal uses for validationRules vs
 // a trade's validationRuleIds.
 
 const initialState = {

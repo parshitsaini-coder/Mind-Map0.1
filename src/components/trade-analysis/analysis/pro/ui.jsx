@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Info } from 'lucide-react'
 import { EASE, NEG, NEUTRAL, POS, SPRING, fmtNum, signColor } from './format'
 
-// Trade Analysis — pro Analysis tab shared UI.
+// Trade Journal — pro Analysis tab shared UI.
 //
 // Everything here sizes off the --tad-* custom properties set by
 // [data-ta-density] in index.css, so the Cozy/Compact/Dense switch in the

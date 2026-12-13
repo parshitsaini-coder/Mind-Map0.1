@@ -1,4 +1,4 @@
-// Trade Analysis — Pro analytics engine.
+// Trade Journal — Pro analytics engine.
 //
 // Companion to tradeAnalytics.js. Where that file answers "how many, how
 // often, which one", this one answers "is this edge real, and what is it

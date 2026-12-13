@@ -11,7 +11,7 @@ import {
 } from './tradeAnalytics'
 import { splitTradesByCurrency, CURRENCY_GROUP_LABEL, symbolForType } from './currency'
 
-// Trade Analysis → "Report" button. Builds a multi-page PDF entirely on
+// Trade Journal → "Report" button. Builds a multi-page PDF entirely on
 // the client with jsPDF: page 1 is a dashboard of analytics widgets (the
 // same numbers the Analysis tab shows, via tradeAnalytics.js), then one
 // page per logged trade with every field the entry form captures plus its
@@ -169,7 +169,7 @@ function gradientRect(doc, x, y, w, h, c1, c2, steps = 56) {
 
 const HEADER_H = 88
 
-function header(doc, title, subtitle, kicker = 'TRADE ANALYSIS') {
+function header(doc, title, subtitle, kicker = 'TRADE JOURNAL') {
   gradientRect(doc, 0, 0, PAGE_W, HEADER_H, NAVY, NAVY2)
 
   // Soft decorative circles (7% white) — depth without clutter.
@@ -387,7 +387,7 @@ function chip(doc, x, y, text, { fill, color, h = 17, fs = 8.5, padX = 9, bold =
   return w
 }
 
-// Final pass — "Trade Analysis Report · <label>" left, "Page i of n" right.
+// Final pass — "Trade Journal Report · <label>" left, "Page i of n" right.
 function applyFooters(doc, labels) {
   const n = doc.getNumberOfPages()
   for (let i = 1; i <= n; i++) {
@@ -400,12 +400,12 @@ function applyFooters(doc, labels) {
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(7.5)
     doc.setTextColor(...INK)
-    doc.text('Trade Analysis Report', MARGIN + 11, PAGE_H - 18)
+    doc.text('Trade Journal Report', MARGIN + 11, PAGE_H - 18)
     const tag = labels[i - 1] ? `  ·  ${labels[i - 1]}` : ''
     if (tag) {
       doc.setFont('helvetica', 'normal')
       doc.setTextColor(...SLATE)
-      doc.text(tag, MARGIN + 11 + doc.getTextWidth('Trade Analysis Report') + 0, PAGE_H - 18)
+      doc.text(tag, MARGIN + 11 + doc.getTextWidth('Trade Journal Report') + 0, PAGE_H - 18)
     }
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8)
@@ -419,7 +419,7 @@ function applyFooters(doc, labels) {
 function buildDashboardPage(doc, trades, scopeLabel) {
   const countLine = `${trades.length} trade${trades.length === 1 ? '' : 's'}${scopeLabel ? '' : ' logged'}`
   const subtitle = `Generated ${new Date().toLocaleString('en-IN')}  ·  ${countLine}${scopeLabel ? `  ·  ${scopeLabel}` : ''}`
-  header(doc, 'Trade Analysis Report', subtitle, 'PERFORMANCE OVERVIEW')
+  header(doc, 'Trade Journal Report', subtitle, 'PERFORMANCE OVERVIEW')
 
   let y = HEADER_H + 34
   const kpis = getKpis(trades)

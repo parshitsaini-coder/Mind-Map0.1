@@ -63,7 +63,7 @@ const FALLBACK_ERROR = {
   hint: 'Try again, or ask the owner for a new link.',
 }
 
-// Section — Trade Analysis share-link routing. Rendered by main.jsx instead
+// Section — Trade Journal share-link routing. Rendered by main.jsx instead
 // of <App/> for a `?tradeShare=<id>` URL (see the mind map's own `?live=`
 // route in main.jsx, which this deliberately mirrors). Unlike that route,
 // this shows ONLY the filtered trades the owner picked when they hit
@@ -276,7 +276,7 @@ export default function TradeShareView({ shareId }) {
             transition={{ delay: 0.55, duration: 0.4 }}
           >
             <Sparkles size={10} />
-            <span>Mind Map · Trade Analysis</span>
+            <span>Mind Map · Trade Journal</span>
           </motion.div>
         </div>
       </div>

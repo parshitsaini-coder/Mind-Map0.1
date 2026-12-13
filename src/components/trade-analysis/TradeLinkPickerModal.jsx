@@ -13,11 +13,11 @@ const TYPE_BADGE_STYLE = {
 }
 
 // Right-click a node → "Add trade" opens this. It lists every trade already
-// logged in Trade Analysis so one can be attached to that node without
+// logged in Trade Journal so one can be attached to that node without
 // leaving the mind map; picking one just stamps `linkedTradeId` onto the
 // node's data (CustomNode.jsx then shows the pair as a small badge, and
 // TradeDetailModal is the read-only popup that badge opens). Deliberately
-// uses the mind map's --color-* palette rather than Trade Analysis's own
+// uses the mind map's --color-* palette rather than Trade Journal's own
 // --ta-* theme, since it's opened over the canvas, not over that overlay.
 export default function TradeLinkPickerModal() {
   const nodeId = useUiStore((s) => s.tradeLinkPickerNodeId)
@@ -110,7 +110,7 @@ export default function TradeLinkPickerModal() {
                 <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
                   <TrendingUp size={22} className="text-[var(--color-slate)]" />
                   <p className="text-xs text-[var(--color-slate)]">
-                    No trades logged yet. Add one in Trade Analysis first, then come back to link it here.
+                    No trades logged yet. Add one in Trade Journal first, then come back to link it here.
                   </p>
                   <button
                     onClick={() => {
@@ -120,7 +120,7 @@ export default function TradeLinkPickerModal() {
                     className="mt-1 flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-medium text-white"
                     style={{ backgroundColor: 'var(--color-accent)' }}
                   >
-                    Open Trade Analysis <ArrowUpRight size={12} />
+                    Open Trade Journal <ArrowUpRight size={12} />
                   </button>
                 </div>
               ) : filtered.length === 0 ? (

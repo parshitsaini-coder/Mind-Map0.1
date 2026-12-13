@@ -9,7 +9,7 @@ import { EmptyTab } from './primitives'
 import { Segmented } from './pro/ui'
 import { SCOPE_PRESETS, scopeBounds, useScopedTrades } from './pro/useAnalysisData'
 
-// Trade Analysis — Analysis tab shell.
+// Trade Journal — Analysis tab shell.
 //
 // The dashboard is split into eight sections rather than one endless
 // scroll: each can be dense without becoming a thirty-screen page, and

@@ -32,7 +32,7 @@ export async function uploadNodeImage(file) {
 }
 
 // Same upload pipeline as uploadNodeImage (Cloudinary → Supabase Storage →
-// base64 fallback) — used by the Trade Analysis feature for trade
+// base64 fallback) — used by the Trade Journal feature for trade
 // screenshots and result images. Kept as a separate export (rather than
 // reusing uploadNodeImage directly) so the two features can diverge later
 // (e.g. a different Cloudinary folder/tag) without one call site knowing

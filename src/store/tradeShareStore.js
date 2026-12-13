@@ -8,7 +8,7 @@ import { applyFilters } from '../utils/tradeFilters'
 const lastSynced = new Map()
 let warned = false
 
-// Remembers every Trade Analysis share link this browser has created — just
+// Remembers every Trade Journal share link this browser has created — just
 // the small pointer (id/expiry/summary), never the trade snapshot itself —
 // so the Share popup can list "your active links" and end one, and the
 // Share button can show a small live-count badge. Separate from

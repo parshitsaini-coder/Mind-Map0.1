@@ -1,4 +1,4 @@
-// Trade Analysis — Analytics tab derived stats (Step 0 of
+// Trade Journal — Analytics tab derived stats (Step 0 of
 // trade-analysis-analytics-master-prompt.md). Every function here is pure:
 // (trades, validationRules?) in, plain numbers/arrays out. Nothing here
 // touches the store or persists anything — every widget in the Analysis

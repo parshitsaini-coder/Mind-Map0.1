@@ -1,4 +1,4 @@
-// Trade Analysis — Analysis tab tokens and formatters.
+// Trade Journal — Analysis tab tokens and formatters.
 //
 // Kept apart from ui.jsx so that file exports only components: mixing
 // constants and components in one module breaks React Fast Refresh, and

@@ -204,7 +204,7 @@ export default function ApplyValidationModal({ open, onClose, checkedIds, onTogg
   const rules = useTradeAnalysisStore((s) => s.validationRules)
   const isMobile = useIsMobile()
 
-  // The popup is a full-screen layer, so it is mounted on the Trade Analysis
+  // The popup is a full-screen layer, so it is mounted on the Trade Journal
   // root (the element that carries the theme variables) instead of inside
   // the form/card that opened it — a transformed parent (the sliding side
   // panel, an animated card) would otherwise squeeze it into its own box.

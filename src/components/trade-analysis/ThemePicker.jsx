@@ -4,7 +4,7 @@ import { Check, Palette } from 'lucide-react'
 import { useTradeAnalysisStore } from '../../store/tradeAnalysisStore'
 import { TRADE_THEMES } from '../../theme/tradeAnalysisThemes'
 
-// Top-bar theme switcher. Sits between the "Trade Analysis" label and the
+// Top-bar theme switcher. Sits between the "Trade Journal" label and the
 // Filters button. Each option shows a 3-dot mini swatch (surface/accent/
 // ink) so the palette is recognizable before it's even applied — same
 // animated-popover pattern as FiltersPopover / StatusDropdown.

@@ -1,4 +1,4 @@
-/* Hero toolbar buttons (Trade Analysis / Strategy Tester).
+/* Hero toolbar buttons (Trade Journal / Strategy Tester).
    Only transform + opacity are animated, so they stay on the compositor. */
 .fx-btn {
   --fx-a: #22c55e;
@@ -54,7 +54,7 @@
 .fx-btn[data-kind="mono"][data-active="1"] { background: linear-gradient(145deg, #3f3f46, #0a0a0a); }
 .fx-btn[data-kind="mono"][data-active="1"] .fx-icon { color: #fff; stroke: #fff; }
 
-/* Trade Analysis — candles breathe one after another; faster on hover. */
+/* Trade Journal — candles breathe one after another; faster on hover. */
 .fx-candle {
   transform-box: fill-box;
   transform-origin: 50% 100%;

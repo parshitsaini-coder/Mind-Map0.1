@@ -50,7 +50,7 @@ function describeFilters({ types, pair, timeframe, direction, status, setupType 
   return bits.join(' · ')
 }
 
-// Section — Trade Analysis's own "Share" popup. Distinct from the mind
+// Section — Trade Journal's own "Share" popup. Distinct from the mind
 // map's ShareModal (toolbar/ShareModal.jsx): this one shares a *filtered
 // snapshot of trades* — read-only cards anyone with the link can open,
 // vertically listed, in the same theme this account is currently using —
@@ -250,7 +250,7 @@ export default function TradeShareModal({ open, onClose }) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          // This popup sits outside the Trade Analysis root, so it re-applies the
+          // This popup sits outside the Trade Journal root, so it re-applies the
           // theme variables itself — that is what makes it follow the theme.
           data-ta-theme={theme}
           className={`${scopeClass} fixed inset-0 z-[80] flex items-center justify-center p-4 backdrop-blur-md`}
