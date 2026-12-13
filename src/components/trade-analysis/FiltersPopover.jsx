@@ -166,17 +166,33 @@ export default function FiltersPopover({ open, onClose }) {
               </div>
             </div>
 
-            {/* Status */}
-            <label className="flex flex-col gap-1">
+            {/* Status: all three always visible; tap a chosen one again to remove it. */}
+            <div className="flex flex-col gap-1">
               <span className={fieldLabelCls} style={{ color: 'var(--ta-slate)' }}>Status</span>
-              <AnimatedMultiSelect
-                values={filters.status || []}
-                onToggle={(v) => toggleFilterValue('status', v)}
-                inputCls={inputCls}
-                placeholder="All statuses"
-                options={STATUS_OPTIONS.map((s) => ({ value: s, label: s }))}
-              />
-            </label>
+              <div className="grid grid-cols-3 gap-1">
+                {STATUS_OPTIONS.map((o) => {
+                  const active = (filters.status || []).includes(o)
+                  const activeColor = o === 'Target Hit' ? '#16a34a' : o === 'SL Hit' ? '#dc2626' : 'var(--ta-accent)'
+                  return (
+                    <motion.button
+                      key={o}
+                      type="button"
+                      aria-pressed={active}
+                      whileTap={{ scale: 0.94 }}
+                      onClick={() => toggleFilterValue('status', o)}
+                      className="rounded-md border py-1 text-[9.5px] font-semibold transition-colors"
+                      style={
+                        active
+                          ? { backgroundColor: activeColor, borderColor: activeColor, color: '#ffffff' }
+                          : { borderColor: 'var(--ta-slate)', color: 'var(--ta-ink)' }
+                      }
+                    >
+                      {o}
+                    </motion.button>
+                  )
+                })}
+              </div>
+            </div>
 
             {/* Setup type */}
             <label className="flex flex-col gap-1">

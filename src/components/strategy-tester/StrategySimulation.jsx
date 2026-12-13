@@ -3,6 +3,7 @@ import { AnimatePresence, MotionConfig, animate, motion, useReducedMotion } from
 import { animate as anime, stagger } from 'animejs'
 import { ChevronLeft, ChevronRight, FlaskConical, RotateCcw, Trophy, X } from 'lucide-react'
 import { LITE } from '../../lib/perfMode'
+import DailyPnl, { HowItWorks } from './DailyPnl'
 import { rowsForMonth } from '../../utils/strategyBreakdown'
 import { MONTH_NAMES } from '../../utils/strategyTesterFields'
 import {
@@ -487,38 +488,6 @@ const EquityChart = memo(function EquityChart({ curve, capital, band, trades }) 
   )
 })
 
-function DailyBars({ days }) {
-  const ref = useRef(null)
-  useGrow(ref, days.length)
-  const W = 800
-  const H = 120
-  const P = { l: 52, r: 14, t: 10, b: 22 }
-  if (!days.length) return null
-  const max = Math.max(1, ...days.map((d) => Math.abs(d.pnl)))
-  const mid = P.t + (H - P.t - P.b) / 2
-  const half = (H - P.t - P.b) / 2
-  const bw = Math.min(26, ((W - P.l - P.r) / days.length) * 0.7)
-  const step = (W - P.l - P.r) / days.length
-  return (
-    <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Profit and loss per day">
-      <line x1={P.l} x2={W - P.r} y1={mid} y2={mid} stroke="currentColor" strokeOpacity="0.3" />
-      <text x={P.l - 6} y={P.t + 8} textAnchor="end" fontSize="9" fill="currentColor" opacity="0.65">{plain(max)}</text>
-      <text x={P.l - 6} y={H - P.b} textAnchor="end" fontSize="9" fill="currentColor" opacity="0.65">{plain(-max)}</text>
-      {days.map((d, i) => {
-        const h = Math.max(1.5, (Math.abs(d.pnl) / max) * half)
-        const x = P.l + step * i + (step - bw) / 2
-        return (
-          <g key={d.date}>
-            <title>{`${d.date}: ${money(d.pnl)} (${d.trades} trade${d.trades > 1 ? 's' : ''})`}</title>
-            <rect className="sim-bar" style={{ transformOrigin: `${x + bw / 2}px ${mid}px` }} x={x} y={d.pnl >= 0 ? mid - h : mid} width={bw} height={h} rx="3" fill={d.pnl >= 0 ? '#16a34a' : '#dc2626'} opacity="0.9" />
-            {days.length <= 31 && <text x={x + bw / 2} y={H - 6} textAnchor="middle" fontSize="8.4" fill="currentColor" opacity="0.6">{Number(d.date.slice(8, 10))}</text>}
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
-
 function Ring({ value, size = 46 }) {
   const r = size / 2 - 5
   const c = 2 * Math.PI * r
@@ -932,13 +901,11 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                     {!manual && res.days.length > 0 && (
                       <Card className="p-2.5 sim-cv-lg" delay={160}>
                         <Label>Profit and loss per day</Label>
-                        <DailyBars days={res.days} />
+                        <DailyPnl days={res.days} money={money} plain={plain} />
                       </Card>
                     )}
 
-                    <p className="px-1 text-[length:var(--sim-fs-xs)] leading-snug opacity-70">
-                      How it is worked out: risk per trade = lot × stop-loss pips × pip value. A Target entry pays its tagged RRR: {sim.tp2On && !sim.reduceOn ? <>Reduce quantity is off, so the lot is never reduced and every TP pays on the full lot: reached 2nd TP → 1:{sim.tp1} + 1:{sim.tp2} added together; reached only 1st TP → 1:{sim.tp1}; untagged → 1st TP.</> : <>reached 2nd TP → {sim.tp1Share}% at 1:{sim.tp1} and the rest at 1:{sim.tp2}; reached only 1st TP → {sim.tp1Share}% at 1:{sim.tp1}, the rest at break-even; untagged → 1st TP only.</>} SL entries lose 1R. This is a replay of your log, not a promise of future results.
-                    </p>
+                    <HowItWorks sim={sim} />
                   </div>
                 )}
 
