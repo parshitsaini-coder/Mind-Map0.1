@@ -3,7 +3,7 @@ import { AnimatePresence, MotionConfig, animate, motion, useReducedMotion } from
 import { animate as anime, stagger } from 'animejs'
 import { ChevronLeft, ChevronRight, FlaskConical, RotateCcw, Trophy, X } from 'lucide-react'
 import { LITE } from '../../lib/perfMode'
-import DailyPnl, { HowItWorks } from './DailyPnl'
+import DailyBarsPro from './DailyBarsPro'
 import { rowsForMonth } from '../../utils/strategyBreakdown'
 import { MONTH_NAMES } from '../../utils/strategyTesterFields'
 import {
@@ -899,13 +899,15 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                     </Card>
 
                     {!manual && res.days.length > 0 && (
-                      <Card className="p-2.5 sim-cv-lg" delay={160}>
+                      <Card className="p-2.5 sim-cv-lg" delay={160} style={{ containIntrinsicSize: 'auto 430px' }}>
                         <Label>Profit and loss per day</Label>
-                        <DailyPnl days={res.days} money={money} plain={plain} />
+                        <DailyBarsPro days={res.days} />
                       </Card>
                     )}
 
-                    <HowItWorks sim={sim} />
+                    <p className="px-1 text-[length:var(--sim-fs-xs)] leading-snug opacity-70">
+                      How it is worked out: risk per trade = lot × stop-loss pips × pip value. A Target entry pays its tagged RRR: {sim.tp2On && !sim.reduceOn ? <>Reduce quantity is off, so the lot is never reduced and every TP pays on the full lot: reached 2nd TP → 1:{sim.tp1} + 1:{sim.tp2} added together; reached only 1st TP → 1:{sim.tp1}; untagged → 1st TP.</> : <>reached 2nd TP → {sim.tp1Share}% at 1:{sim.tp1} and the rest at 1:{sim.tp2}; reached only 1st TP → {sim.tp1Share}% at 1:{sim.tp1}, the rest at break-even; untagged → 1st TP only.</>} SL entries lose 1R. This is a replay of your log, not a promise of future results.
+                    </p>
                   </div>
                 )}
 
