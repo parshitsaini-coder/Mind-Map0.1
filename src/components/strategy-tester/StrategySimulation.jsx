@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, animate, motion, useReducedMotion } from 'framer-motion'
 import { animate as anime, stagger } from 'animejs'
 import { ChevronLeft, ChevronRight, FlaskConical, RotateCcw, Trophy, X } from 'lucide-react'
@@ -31,10 +31,12 @@ const GLASS = {
   backgroundColor: 'var(--ta-surface)',
   backgroundImage: 'linear-gradient(150deg, var(--lg-sheen, rgba(255,255,255,0.5)) 0%, transparent 42%, transparent 64%, var(--lg-sheen, rgba(255,255,255,0.3)) 100%)',
   borderColor: 'var(--lg-rim, rgba(255,255,255,0.9))',
-  boxShadow: 'inset 0 1px 0 var(--lg-spec, #fff), 0 14px 26px -16px rgba(20,30,50,0.55), 0 2px 6px -3px rgba(20,30,50,0.2)',
+  boxShadow: 'inset 0 1px 0 var(--lg-spec, #fff), 0 10px 20px -14px rgba(20,30,50,0.5)',
 }
 
 const CSS = `
+@property --mx { syntax: '<length>'; inherits: false; initial-value: 0px }
+@property --my { syntax: '<length>'; inherits: false; initial-value: 0px }
 @property --sim-a { syntax: '<angle>'; initial-value: 0deg; inherits: false }
 .sim-root {
   /* primitive */
@@ -51,24 +53,34 @@ const CSS = `
 .sim-root .sim-heavy { font-weight: 800 }
 .sim-root .opacity-55, .sim-root .opacity-60, .sim-root .opacity-65 { opacity: .8 }
 .sim-root .opacity-70, .sim-root .opacity-75 { opacity: .9 }
-.sim-card { position: relative; transition: box-shadow .25s ease }
-.sim-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .25s ease; z-index: 0;
-  background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--ta-accent) 14%, transparent), transparent 72%) }
-.sim-card:hover::before { opacity: 1 }
-.sim-card:hover { box-shadow: inset 0 1px 0 var(--lg-spec, #fff), 0 18px 30px -16px rgba(20,30,50,.6), 0 0 0 1px color-mix(in srgb, var(--ta-accent) 28%, transparent) !important }
+.sim-card { position: relative; transition: transform .22s cubic-bezier(.22,1,.36,1); animation: sim-in .5s cubic-bezier(.22,1.25,.36,1) var(--d, 0ms) backwards }
+.sim-card:hover { transform: translate3d(0,-2px,0) }
+@keyframes sim-in { from { opacity: 0; transform: translate3d(0,14px,0) scale(.97) } }
+.sim-card { overflow: hidden; flex-shrink: 0 }
+.sim-card::before { content: ''; position: absolute; left: 0; top: 0; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%; pointer-events: none; opacity: 0; z-index: 0;
+  transform: translate3d(var(--mx, 0px), var(--my, 0px), 0); transition: opacity .25s ease;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ta-accent) 16%, transparent), transparent) }
+.sim-card:hover::before { opacity: 1; will-change: transform, opacity }
 .sim-card > * { position: relative; z-index: 1 }
 .sim-card > .sim-orbs { position: absolute; inset: 0; z-index: 0; pointer-events: none }
-.sim-orb { position: absolute; border-radius: 50%; filter: blur(34px); opacity: .5 }
+.sim-orb { position: absolute; border-radius: 50%; opacity: .55; will-change: transform; background: radial-gradient(closest-side, var(--o, #22c55e), transparent) }
+.sim-orb.o1 { animation: sim-d1 9s ease-in-out infinite alternate }
+.sim-orb.o2 { animation: sim-d2 11s ease-in-out infinite alternate }
+.sim-orb.o3 { animation: sim-d3 10s ease-in-out infinite alternate }
+@keyframes sim-d1 { to { transform: translate3d(46px,-14px,0) scale(1.3) } }
+@keyframes sim-d2 { to { transform: translate3d(-54px,18px,0) scale(1.35) } }
+@keyframes sim-d3 { to { transform: translate3d(30px,-20px,0) scale(1.25) } }
 .sim-beam::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 2;
-  background: conic-gradient(from var(--sim-a), transparent 0 68%, var(--ta-accent) 84%, #22c55e 93%, transparent 100%);
+  background: conic-gradient(from var(--sim-a), transparent 0 68%, var(--ta-accent) 84%, var(--sim-tone, #22c55e) 93%, transparent 100%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-  animation: sim-spin 6s linear infinite }
-@keyframes sim-spin { to { --sim-a: 360deg } }
+  animation: sim-spin 2.8s cubic-bezier(.4,0,.2,1) 1 both }
+@keyframes sim-spin { from { --sim-a: 0deg; opacity: 1 } 70% { opacity: 1 } to { --sim-a: 360deg; opacity: .3 } }
 .sim-head { position: relative }
-.sim-head::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1.5px; opacity: .75; background: linear-gradient(90deg, transparent, var(--ta-accent), #22c55e, transparent); background-size: 220% 100%; animation: sim-shine 4.5s linear infinite }
-@keyframes sim-shine { to { background-position: -220% 0 } }
+.sim-head { overflow: hidden }
+.sim-head::after { content: ''; position: absolute; left: 0; bottom: 0; height: 1.5px; width: 38%; opacity: .8; background: linear-gradient(90deg, transparent, var(--ta-accent), var(--sim-tone, #22c55e), transparent); will-change: transform; animation: sim-sweep 5.5s linear infinite }
+@keyframes sim-sweep { from { transform: translate3d(-100%,0,0) } to { transform: translate3d(265%,0,0) } }
 .sim-ambient { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0 }
-.sim-ambient i { position: absolute; border-radius: 50%; filter: blur(80px); opacity: .32; animation: sim-float 16s ease-in-out infinite }
+.sim-ambient i { position: absolute; border-radius: 50%; opacity: .34; will-change: transform; background: radial-gradient(closest-side, var(--o, var(--ta-accent)), transparent) }
 @keyframes sim-float { 0%, 100% { transform: translate3d(0,0,0) scale(1) } 50% { transform: translate3d(4%,5%,0) scale(1.15) } }
 .sim-press { transition: transform .16s cubic-bezier(.34,1.56,.64,1), background-color .18s ease, filter .18s ease }
 .sim-press:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px) }
@@ -79,14 +91,16 @@ const CSS = `
 @keyframes sim-fade { from { opacity: 0 } }
 .sim-pop { transform-box: fill-box; transform-origin: center; animation: sim-pop .45s cubic-bezier(.34,1.56,.64,1) backwards }
 @keyframes sim-pop { from { transform: scale(0); opacity: 0 } }
-.sim-pulse { transform-box: fill-box; transform-origin: center; animation: sim-pulse 1.9s ease-out 1.2s infinite }
-@keyframes sim-pulse { 0% { transform: scale(.6); opacity: .75 } 100% { transform: scale(2.8); opacity: 0 } }
 .sim-row { animation: sim-row .38s cubic-bezier(.16,1,.3,1) backwards }
 @keyframes sim-row { from { opacity: 0; transform: translate3d(-10px,0,0) } }
-.sim-glow { animation: sim-breathe 3.4s ease-in-out infinite }
-@keyframes sim-breathe { 50% { opacity: .22 } }
-.sim-dash { animation: sim-dashmove 1.4s linear infinite }
-@keyframes sim-dashmove { to { stroke-dashoffset: -16 } }
+.sim-hd { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none }
+.sim-hd::before { content: ''; position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: currentColor; opacity: 0; will-change: transform, opacity; animation: sim-ring 1.9s ease-out 1.6s infinite }
+.sim-hd::after { content: ''; position: absolute; left: -5.5px; top: -5.5px; width: 11px; height: 11px; border-radius: 50%; background: currentColor; border: 2px solid var(--ta-surface); box-sizing: border-box }
+@keyframes sim-ring { 0% { transform: scale(.5); opacity: .7 } 100% { transform: scale(2.4); opacity: 0 } }
+.sim-cv { content-visibility: auto; contain-intrinsic-size: auto 30px }
+.sim-cv-lg { content-visibility: auto; contain-intrinsic-size: auto 190px }
+.sim-flask { display: inline-flex; animation: sim-wiggle 5.5s ease-in-out infinite }
+@keyframes sim-wiggle { 0%, 26%, 100% { transform: rotate(0) } 6% { transform: rotate(-14deg) } 12% { transform: rotate(12deg) } 18% { transform: rotate(-6deg) } }
 .sim-input { background: var(--ta-bg); border: 1px solid ${LINE}; border-radius: var(--sim-r-ctl); color: var(--ta-ink); transition: border-color .15s ease, box-shadow .2s ease }
 .sim-input:focus { outline: none; border-color: var(--ta-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ta-accent) 25%, transparent) }
 @media (prefers-reduced-motion: reduce) { .sim-root *, .sim-root *::before, .sim-root *::after { animation: none !important } .sim-draw { stroke-dashoffset: 0 } }
@@ -114,22 +128,15 @@ function useGrow(ref, key) {
   }, [key]) // eslint-disable-line
 }
 
-// anime.js: slow drifting colour orbs behind the hero number (desktop only).
+// Slow drifting colour orbs behind the hero number: pure CSS transform (compositor), desktop only.
 function HeroOrbs({ up }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    const els = ref.current?.querySelectorAll('.sim-orb')
-    if (!els?.length || LITE || reducedPref()) return undefined
-    const a = anime(els, { translateX: (el, i) => [0, [46, -54, 30][i]], translateY: (el, i) => [0, [-16, 20, -24][i]], scale: [1, 1.4], duration: (el, i) => 5200 + i * 900, alternate: true, loop: true, ease: 'inOutSine', delay: stagger(500) })
-    return () => a.revert()
-  }, [])
   if (LITE) return null
   const c = up ? '#22c55e' : '#ef4444'
   return (
-    <div ref={ref} aria-hidden className="sim-orbs">
-      <i className="sim-orb" style={{ left: '4%', top: '-30%', width: 130, height: 130, backgroundColor: c }} />
-      <i className="sim-orb" style={{ left: '42%', top: '35%', width: 100, height: 100, backgroundColor: '#38bdf8' }} />
-      <i className="sim-orb" style={{ right: '2%', top: '-25%', width: 120, height: 120, backgroundColor: c }} />
+    <div aria-hidden className="sim-orbs">
+      <i className="sim-orb o1" style={{ '--o': c, left: '2%', top: '-60%', width: 220, height: 220 }} />
+      <i className="sim-orb o2" style={{ '--o': '#38bdf8', left: '38%', top: '-10%', width: 190, height: 190 }} />
+      <i className="sim-orb o3" style={{ '--o': c, right: '0%', top: '-55%', width: 210, height: 210 }} />
     </div>
   )
 }
@@ -165,25 +172,27 @@ function Num({ value, format }) {
   return <span ref={ref}>{format(value)}</span>
 }
 
-const CARD_IN = {
-  hidden: { opacity: 0, y: 16, scale: 0.96 },
-  show: (d) => ({ opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 360, damping: 28, mass: 0.9, delay: d / 1000 } }),
-}
-
-// Spring-in card, cursor spotlight (CSS vars, no re-render), lift on hover.
+// Entrance + hover lift are CSS (compositor). The spotlight is one rAF-throttled var update.
 function Card({ children, className = '', delay = 0, style, beam = false }) {
   const ref = useRef(null)
+  const box = useRef(null)
+  const raf = useRef(0)
+  const enter = LITE ? undefined : () => { box.current = ref.current?.getBoundingClientRect() }
   const move = LITE ? undefined : (e) => {
-    const el = ref.current
-    if (!el) return
-    const r = el.getBoundingClientRect()
-    el.style.setProperty('--mx', `${e.clientX - r.left}px`)
-    el.style.setProperty('--my', `${e.clientY - r.top}px`)
+    const r = box.current
+    if (!r || raf.current) return
+    const x = e.clientX - r.left
+    const y = e.clientY - r.top
+    raf.current = requestAnimationFrame(() => {
+      raf.current = 0
+      ref.current?.style.setProperty('--mx', `${x}px`)
+      ref.current?.style.setProperty('--my', `${y}px`)
+    })
   }
   return (
-    <motion.div ref={ref} custom={delay} variants={CARD_IN} initial="hidden" animate="show" whileHover={LITE ? undefined : { y: -2 }} onPointerMove={move} className={`sim-card ${beam && !LITE ? 'sim-beam' : ''} min-w-0 rounded-[var(--sim-r-card)] border ${className}`} style={{ ...GLASS, ...style }}>
+    <div ref={ref} onPointerEnter={enter} onPointerMove={move} className={`sim-card ${beam && !LITE ? 'sim-beam' : ''} min-w-0 rounded-[var(--sim-r-card)] border ${className}`} style={{ ...GLASS, '--d': `${delay}ms`, ...style }}>
       {children}
-    </motion.div>
+    </div>
   )
 }
 
@@ -275,17 +284,62 @@ const niceTicks = (lo, hi, count = 5) => {
   return { ticks: out, step }
 }
 
+const NO_TRADES = []
 const UP = '#22c55e'
 const DOWN = '#ef4444'
 
-function EquityChart({ curve, capital, band, trades }) {
+// Hover lives in its own component: moving the mouse re-renders only this tooltip, never the chart.
+const ChartHover = memo(function ChartHover({ curve, trades, capital, uid, W, H, P, lo, hi, n }) {
+  const [hover, setHover] = useState(null)
+  const raf = useRef(0)
+  const want = useRef(null)
+  const X = (i) => P.l + (i / n) * (W - P.l - P.r)
+  const Y = (v) => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b)
+  const bottom = H - P.b
+  const move = (e) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const x = ((e.clientX - r.left) / r.width) * W
+    want.current = Math.max(0, Math.min(n, Math.round(((x - P.l) / (W - P.l - P.r)) * n)))
+    if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; setHover(want.current) })
+  }
+  const leave = () => { want.current = null; cancelAnimationFrame(raf.current); raf.current = 0; setHover(null) }
+  const hv = hover != null ? curve[hover] : null
+  const ht = hover > 0 ? trades[hover - 1] : null
+  const tipW = 168
+  const tipX = hover != null ? Math.min(W - P.r - tipW, Math.max(P.l, X(hover) + (X(hover) > W * 0.6 ? -tipW - 12 : 12))) : 0
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full touch-none select-none" aria-hidden>
+      <defs>
+        <linearGradient id={`${uid}x`} gradientUnits="userSpaceOnUse" x1="0" y1={P.t} x2="0" y2={bottom}>
+          <stop offset="0" stopColor="currentColor" stopOpacity="0" /><stop offset="0.5" stopColor="currentColor" stopOpacity="0.5" /><stop offset="1" stopColor="currentColor" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width={W} height={H} fill="transparent" onPointerMove={move} onPointerLeave={leave} />
+      {hv && (
+        <g pointerEvents="none">
+          <line x1={X(hover)} x2={X(hover)} y1={P.t} y2={bottom} stroke={`url(#${uid}x)`} strokeWidth="1.2" />
+          <circle cx={X(hover)} cy={Y(hv.equity)} r="5.5" fill="var(--ta-surface)" stroke={hv.equity >= capital ? UP : DOWN} strokeWidth="2.6" />
+          <g transform={`translate(${tipX} ${P.t})`}>
+            <rect width={tipW} height="52" rx="10" fill="var(--ta-ink)" opacity="0.94" />
+            <text x="10" y="16" fontSize="9" fontWeight="600" fill="var(--ta-bg,#fff)" opacity="0.75">{hover === 0 ? 'Start' : `Trade #${hover} · ${hv.date}`}</text>
+            <text x="10" y="35" fontSize="15" fontWeight="800" fill="var(--ta-bg,#fff)">{plain(hv.equity, 2)}</text>
+            {ht && <text x={tipW - 10} y="35" textAnchor="end" fontSize="10.5" fontWeight="800" fill={ht.pnl >= 0 ? '#4ade80' : '#f87171'}>{money(ht.pnl, 2)}</text>}
+            <text x="10" y="47" fontSize="8.6" fontWeight="600" fill="var(--ta-bg,#fff)" opacity="0.65">{capital > 0 ? `${((hv.equity - capital) / capital) * 100 >= 0 ? '+' : '−'}${Math.abs(((hv.equity - capital) / capital) * 100).toFixed(1)}% vs start` : ''}</text>
+          </g>
+        </g>
+      )}
+    </svg>
+  )
+})
+
+const EquityChart = memo(function EquityChart({ curve, capital, band, trades }) {
   const uid = useId().replace(/:/g, '')
   const W = 800
   const H = 240
   const P = { l: 50, r: 16, t: 18, b: 26 }
-  const [hover, setHover] = useState(null)
   const lineRef = useRef(null)
   const glowRef = useRef(null)
+  const glow2Ref = useRef(null)
   const clipRef = useRef(null)
   const headRef = useRef(null)
   const n = Math.max(1, curve.length - 1)
@@ -321,13 +375,13 @@ function EquityChart({ curve, capital, band, trades }) {
     if (!path) return undefined
     const L = path.getTotalLength()
     const set = (t) => {
-      for (const el of [path, glowRef.current]) if (el) { el.style.strokeDasharray = `${L}`; el.style.strokeDashoffset = `${L * (1 - t)}` }
+      for (const el of [path, glowRef.current, glow2Ref.current]) if (el) { el.style.strokeDasharray = `${L}`; el.style.strokeDashoffset = `${L * (1 - t)}` }
       const pt = path.getPointAtLength(L * t)
       clipRef.current?.setAttribute('width', String(Math.max(0, pt.x - P.l + 3)))
-      headRef.current?.setAttribute('transform', `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`)
+      if (headRef.current) { headRef.current.style.left = `${((pt.x / W) * 100).toFixed(2)}%`; headRef.current.style.top = `${((pt.y / H) * 100).toFixed(2)}%` }
     }
     const done = () => {
-      for (const el of [path, glowRef.current]) if (el) el.style.strokeDasharray = 'none'
+      for (const el of [path, glowRef.current, glow2Ref.current]) if (el) el.style.strokeDasharray = 'none'
       clipRef.current?.setAttribute('width', String(W))
     }
     if (reducedPref()) { set(1); done(); return undefined }
@@ -336,20 +390,11 @@ function EquityChart({ curve, capital, band, trades }) {
     return () => c.stop()
   }, [sig]) // eslint-disable-line
 
-  const move = (e) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    const x = ((e.clientX - r.left) / r.width) * W
-    setHover(Math.max(0, Math.min(n, Math.round(((x - P.l) / (W - P.l - P.r)) * n))))
-  }
-  const hv = hover != null ? curve[hover] : null
-  const ht = hover > 0 ? trades[hover - 1] : null
   const strokeUrl = band ? 'var(--ta-accent)' : `url(#${uid}s)`
   const pctNow = capital > 0 ? ((last - capital) / capital) * 100 : 0
   const chips = band
     ? [['Typical end', plain(band.p50[band.p50.length - 1]), 'var(--ta-accent)'], ['Good case', plain(band.p90[band.p90.length - 1]), UP], ['Bad case', plain(band.p10[band.p10.length - 1]), DOWN]]
     : [['Now', `${plain(last)} (${pctNow >= 0 ? '+' : '−'}${Math.abs(pctNow).toFixed(1)}%)`, up ? UP : DOWN], ['Peak', plain(eq[ip]), UP], ['Low', plain(eq[il]), DOWN], ['Trades', String(trades.length), 'var(--ta-slate)']]
-  const tipW = 168
-  const tipX = hover != null ? Math.min(W - P.r - tipW, Math.max(P.l, X(hover) + (X(hover) > W * 0.6 ? -tipW - 12 : 12))) : 0
   const marks = band ? [] : [['Peak', ip, UP, -11], ['Low', il, DOWN, 17]].filter(([, i]) => i > 0 && i < eq.length - 1 && eq[ip] !== eq[il])
 
   return (
@@ -363,7 +408,8 @@ function EquityChart({ curve, capital, band, trades }) {
           </motion.span>
         ))}
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full touch-none select-none" onPointerMove={move} onPointerLeave={() => setHover(null)} role="img" aria-label="Account balance after each trade">
+      <div className="relative">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full touch-none select-none" role="img" aria-label="Account balance after each trade">
         <defs>
           <linearGradient id={`${uid}s`} gradientUnits="userSpaceOnUse" x1="0" y1={P.t} x2="0" y2={bottom}>
             <stop offset="0" stopColor={UP} /><stop offset={Math.max(0, off - 0.012)} stopColor={UP} />
@@ -381,7 +427,6 @@ function EquityChart({ curve, capital, band, trades }) {
           <clipPath id={`${uid}w`}><rect ref={clipRef} x={P.l - 3} y="0" width={W} height={H} /></clipPath>
           <clipPath id={`${uid}a`}><rect x="0" y="0" width={W} height={yb} /></clipPath>
           <clipPath id={`${uid}b`}><rect x="0" y={yb} width={W} height={H - yb} /></clipPath>
-          {!LITE && <filter id={`${uid}g`} x="-5%" y="-30%" width="110%" height="160%"><feGaussianBlur stdDeviation="4.5" /></filter>}
         </defs>
 
         {ticks.map((t) => (
@@ -403,18 +448,25 @@ function EquityChart({ curve, capital, band, trades }) {
           )}
         </g>
 
-        <line x1={P.l} x2={W - P.r} y1={yb} y2={yb} stroke="currentColor" strokeOpacity="0.5" strokeWidth="1" strokeDasharray="4 4" className="sim-dash" />
+        <line x1={P.l} x2={W - P.r} y1={yb} y2={yb} stroke="currentColor" strokeOpacity="0.5" strokeWidth="1" strokeDasharray="4 4" />
         <g transform={`translate(${W - P.r} ${yb})`}>
           <rect x="-62" y="-17" width="62" height="14" rx="7" fill="var(--ta-bg)" stroke="currentColor" strokeOpacity="0.2" />
           <text x="-31" y="-7" textAnchor="middle" fontSize="8.6" fontWeight="700" fill="currentColor" opacity="0.85">start {plain(capital)}</text>
         </g>
 
-        {!LITE && <path ref={glowRef} d={line} fill="none" stroke={strokeUrl} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" filter={`url(#${uid}g)`} className="sim-glow" />}
+        {!LITE && (
+          <>
+            <path ref={glowRef} d={line} fill="none" stroke={strokeUrl} strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" opacity="0.1" />
+            <path ref={glow2Ref} d={line} fill="none" stroke={strokeUrl} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" opacity="0.18" />
+          </>
+        )}
         <path ref={lineRef} d={line} fill="none" stroke={strokeUrl} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
 
-        {!band && trades.length <= 80 && trades.map((t, i) => (
-          <circle key={i} className="sim-pop" style={{ animationDelay: `${0.12 + (i / n) * 1.5}s` }} cx={X(i + 1)} cy={Y(t.equity)} r="2.7" fill={t.pnl > 0 ? UP : t.pnl < 0 ? DOWN : '#64748b'} stroke="var(--ta-surface)" strokeWidth="1.2" />
-        ))}
+        {!band && trades.length <= 80 && (
+          <g className="sim-fade" style={{ animationDelay: '0.9s' }}>
+            {trades.map((t, i) => <circle key={i} cx={X(i + 1)} cy={Y(t.equity)} r="2.7" fill={t.pnl > 0 ? UP : t.pnl < 0 ? DOWN : '#64748b'} stroke="var(--ta-surface)" strokeWidth="1.2" />)}
+          </g>
+        )}
 
         {marks.map(([label, i, c, dy]) => {
           const mx = Math.min(W - P.r - 34, Math.max(P.l + 34, X(i)))
@@ -426,30 +478,13 @@ function EquityChart({ curve, capital, band, trades }) {
           )
         })}
 
-        <g ref={headRef}>
-          <circle className="sim-pulse" r="5" fill={band ? 'var(--ta-accent)' : up ? UP : DOWN} />
-          <circle r="4.2" fill={band ? 'var(--ta-accent)' : up ? UP : DOWN} stroke="var(--ta-surface)" strokeWidth="1.8" />
-        </g>
-
-        {hv && !band && (
-          <g pointerEvents="none">
-            <motion.g initial={false} animate={{ x: X(hover) }} transition={SPRING}>
-              <line y1={P.t} y2={bottom} stroke={`url(#${uid}x)`} strokeWidth="1.2" />
-            </motion.g>
-            <motion.circle initial={false} animate={{ cx: X(hover), cy: Y(hv.equity) }} transition={SPRING} r="5.5" fill="var(--ta-surface)" stroke={hv.equity >= capital ? UP : DOWN} strokeWidth="2.6" />
-            <motion.g initial={false} animate={{ x: tipX, y: P.t }} transition={SPRING}>
-              <rect width={tipW} height="52" rx="10" fill="var(--ta-ink)" opacity="0.94" />
-              <text x="10" y="16" fontSize="9" fontWeight="600" fill="var(--ta-bg,#fff)" opacity="0.75">{hover === 0 ? 'Start' : `Trade #${hover} · ${hv.date}`}</text>
-              <text x="10" y="35" fontSize="15" fontWeight="800" fill="var(--ta-bg,#fff)">{plain(hv.equity, 2)}</text>
-              {ht && <text x={tipW - 10} y="35" textAnchor="end" fontSize="10.5" fontWeight="800" fill={ht.pnl >= 0 ? '#4ade80' : '#f87171'}>{money(ht.pnl, 2)}</text>}
-              <text x="10" y="47" fontSize="8.6" fontWeight="600" fill="var(--ta-bg,#fff)" opacity="0.65">{capital > 0 ? `${((hv.equity - capital) / capital) * 100 >= 0 ? '+' : '−'}${Math.abs(((hv.equity - capital) / capital) * 100).toFixed(1)}% vs start` : ''}</text>
-            </motion.g>
-          </g>
-        )}
       </svg>
+      {!band && <ChartHover curve={curve} trades={trades} capital={capital} uid={uid} W={W} H={H} P={P} lo={lo} hi={hi} n={n} />}
+      <div ref={headRef} aria-hidden className="sim-hd" style={{ color: band ? 'var(--ta-accent)' : up ? UP : DOWN }} />
+    </div>
     </div>
   )
-}
+})
 
 function DailyBars({ days }) {
   const ref = useRef(null)
@@ -577,11 +612,14 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
     }
   }, [])
   useEffect(() => {
-    try { localStorage.setItem(lsKey(strategy.id), JSON.stringify(raw)) } catch { /* ignore */ }
+    const t = setTimeout(() => { try { localStorage.setItem(lsKey(strategy.id), JSON.stringify(raw)) } catch { /* ignore */ } }, 400)
+    return () => clearTimeout(t)
   }, [raw, strategy.id])
 
   const set = (k) => (v) => setRaw((r) => ({ ...r, [k]: v }))
   const sim = useMemo(() => cleanSim(raw), [raw])
+  const viewTab = useDeferredValue(tab) // pill moves instantly, content renders right behind it
+  const dsim = useDeferredValue(sim) // typing stays instant; the heavy replay catches up right after
 
   // Entries of the chosen month (or every month), in date order.
   const prepared = useMemo(() => {
@@ -593,17 +631,20 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
 
   const cats = useMemo(() => filterCats(strategy), [strategy])
   const filtered = useMemo(() => prepared.trades.filter((t) => passesFilters(t.row, cats, filters)), [prepared, cats, filters])
-  const res = useMemo(() => simulate(filtered, sim), [filtered, sim])
+  const res = useMemo(() => simulate(filtered, dsim), [filtered, dsim])
   const activeFilterCount = Object.values(filters).reduce((n, a) => n + (a?.length || 0), 0)
 
   // Share of the logged wins that went as far as 2nd TP; feeds the what-if.
   const tp2Share = useMemo(() => (res.wins > 0 ? res.tp2Hits / res.wins : 0.5), [res])
   const manual = sim.winMode === 'manual'
-  const proj = useMemo(() => (manual ? project(sim, tp2Share, sim.manualTrades || Math.max(1, filtered.length)) : null), [manual, sim, tp2Share, filtered.length])
+  const reduceOn = sim.tp2On && sim.reduceOn
+  const shareShown = reduceOn || !sim.tp2On
+  const proj = useMemo(() => (manual ? project(dsim, tp2Share, dsim.manualTrades || Math.max(1, filtered.length)) : null), [manual, dsim, tp2Share, filtered.length])
+  const eqCurve = useMemo(() => (manual && proj ? [{ equity: dsim.capital }, ...proj.p50.slice(1).map((v) => ({ equity: v }))] : res.curve), [manual, proj, dsim.capital, res.curve])
 
-  const ladder = useMemo(() => (tab === 'rrr' ? rrLadder(filtered, sim) : []), [tab, filtered, sim])
-  const board = useMemo(() => leaderboard(prepared.trades, cats, sim), [prepared, cats, sim])
-  const comboList = useMemo(() => (tab === 'filters' ? combos(prepared.trades, cats, sim, minTrades) : []), [tab, prepared, cats, sim, minTrades])
+  const ladder = useMemo(() => (viewTab === 'rrr' ? rrLadder(filtered, dsim) : []), [viewTab, filtered, dsim])
+  const board = useMemo(() => leaderboard(prepared.trades, cats, dsim), [prepared, cats, dsim])
+  const comboList = useMemo(() => (viewTab === 'filters' ? combos(prepared.trades, cats, dsim, minTrades) : []), [viewTab, prepared, cats, dsim, minTrades])
   const sortFn = (a, b) => (sortBy === 'net' ? b.net - a.net : sortBy === 'count' ? b.count - a.count : (b.winRate ?? -1) - (a.winRate ?? -1) || b.count - a.count || b.net - a.net)
   const ranked = useMemo(() => board.filter((r) => r.count >= minTrades).sort(sortFn), [board, minTrades, sortBy]) // eslint-disable-line
   const rankedCombos = useMemo(() => [...comboList].sort(sortFn).slice(0, 10), [comboList, sortBy]) // eslint-disable-line
@@ -630,6 +671,7 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
     })
 
   const risk = riskPerTrade(sim)
+  const toneUp = (manual ? proj.expected : res.net) >= 0
   const hasTrades = filtered.length > 0
   const label = scope === 'month' ? `${MONTH_NAMES[ym.month]} ${ym.year}` : 'All months'
 
@@ -644,20 +686,20 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
       aria-modal="true"
       aria-label="Simulation"
       className={`sim-root fixed inset-0 z-[250] flex flex-col overflow-hidden ${panelClass}`}
-      style={{ ...panelStyle, color: 'var(--ta-ink)' }}
+      style={{ ...panelStyle, color: 'var(--ta-ink)', '--sim-tone': toneUp ? '#22c55e' : '#ef4444' }}
     >
       <style>{CSS}</style>
       {!LITE && (
         <div aria-hidden className="sim-ambient">
-          <i style={{ left: '-6%', top: '-10%', width: 420, height: 420, backgroundColor: 'var(--ta-accent)' }} />
-          <i style={{ right: '-8%', bottom: '-12%', width: 460, height: 460, backgroundColor: '#22c55e', animationDelay: '-7s' }} />
+          <i style={{ left: '-6%', top: '-10%', width: 560, height: 560, '--o': 'var(--ta-accent)' }} />
+          <i style={{ right: '-8%', bottom: '-12%', width: 600, height: 600, '--o': 'var(--ta-slate)', opacity: 0.22, animationDelay: '-9s' }} />
         </div>
       )}
 
       {/* header: translucent, content scrolls under it */}
-      <div className="sim-head relative z-[2] flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-2" style={{ borderColor: LINE, backgroundColor: 'color-mix(in srgb, var(--ta-surface) 78%, transparent)', backdropFilter: 'blur(18px) saturate(160%)' }}>
+      <div className="sim-head relative z-[2] flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-2" style={{ borderColor: LINE, backgroundColor: 'color-mix(in srgb, var(--ta-bg) 90%, transparent)' }}>
         <div className="flex items-center gap-1.5">
-          <motion.span style={{ display: 'inline-flex' }} animate={calm ? undefined : { rotate: [0, -14, 12, -6, 0] }} transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 3.5, ease: 'easeInOut' }}><FlaskConical size={15} style={{ color: 'var(--ta-accent)' }} /></motion.span>
+          <span className="sim-flask"><FlaskConical size={15} style={{ color: 'var(--ta-accent)' }} /></span>
           <h2 className="text-[15px] font-extrabold" style={{ letterSpacing: '-0.02em' }}>Simulation</h2>
           <span className="hidden text-[length:var(--sim-fs-xs)] font-semibold opacity-60 sm:inline">{strategy.name}</span>
         </div>
@@ -702,23 +744,29 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
             <Card className="p-2.5" delay={25}>
               <div className="flex items-center justify-between">
                 <Label>1st TP</Label>
-                <span className="text-[length:var(--sim-fs-xs)] font-bold tabular-nums opacity-75">pays {plain(risk * sim.tp1 * (sim.tp1Share / 100), 2)} · closes {fmt(sim.lot * (sim.tp1Share / 100), 2)} lot</span>
+                <span className="text-[length:var(--sim-fs-xs)] font-bold tabular-nums opacity-75">{sim.tp2On && !sim.reduceOn ? 'no partial close' : `pays ${plain(risk * sim.tp1 * (sim.tp1Share / 100), 2)} · closes ${fmt(sim.lot * (sim.tp1Share / 100), 2)} lot`}</span>
               </div>
               <div className="mt-1 text-[length:var(--sim-fs-2xs)] font-bold opacity-70">Risk : reward</div>
               <RrChips value={sim.tp1} onPick={(x) => setRaw((r) => ({ ...r, tp1: x }))} />
               <div className="mt-2 flex items-center justify-between">
-                <span className="text-[length:var(--sim-fs-2xs)] font-bold opacity-70">Reduce quantity by</span>
-                <span className="text-[length:var(--sim-fs-sm)] font-extrabold tabular-nums">{sim.tp1Share}%</span>
+                <span className="flex items-center gap-1.5">
+                  <button type="button" role="switch" aria-checked={reduceOn} aria-label="Reduce quantity at the 1st TP on or off" disabled={!sim.tp2On} onClick={() => setRaw((r) => ({ ...r, reduceOn: !(r.reduceOn !== false) }))} className="sim-press relative h-[16px] w-[28px] shrink-0 rounded-full disabled:opacity-40" style={{ backgroundColor: reduceOn ? 'var(--ta-accent)' : 'color-mix(in srgb, var(--ta-slate) 40%, transparent)', transition: 'background-color .2s ease' }}>
+                    <motion.span className="absolute top-[2px] h-[12px] w-[12px] rounded-full bg-white shadow" initial={false} animate={{ left: reduceOn ? 14 : 2 }} transition={SPRING} />
+                  </button>
+                  <span className="text-[length:var(--sim-fs-2xs)] font-bold opacity-70">Reduce quantity by</span>
+                </span>
+                <span className="text-[length:var(--sim-fs-sm)] font-extrabold tabular-nums">{reduceOn || !sim.tp2On ? `${sim.tp1Share}%` : 'Off'}</span>
               </div>
               <div className="mt-1 grid grid-cols-5 gap-1">
                 {[10, 25, 50, 75, 100].map((x) => {
-                  const on = Math.round(sim.tp1Share) === x
+                  const on = shareShown && Math.round(sim.tp1Share) === x
                   return (
-                    <button key={x} type="button" aria-pressed={on} disabled={!sim.tp2On && x !== 100} onClick={() => setRaw((r) => ({ ...r, tp1Share: x }))} className="sim-press rounded-[var(--sim-r-ctl)] py-[3px] text-[length:var(--sim-fs-xs)] font-extrabold tabular-nums disabled:opacity-40" style={{ backgroundColor: on ? 'var(--ta-accent)' : 'var(--ta-bg)', color: on ? '#fffcf2' : 'var(--ta-ink)' }}>{x}%</button>
+                    <button key={x} type="button" aria-pressed={on} disabled={(!sim.tp2On && x !== 100) || (sim.tp2On && !sim.reduceOn)} onClick={() => setRaw((r) => ({ ...r, tp1Share: x }))} className="sim-press rounded-[var(--sim-r-ctl)] py-[3px] text-[length:var(--sim-fs-xs)] font-extrabold tabular-nums disabled:opacity-40" style={{ backgroundColor: on ? 'var(--ta-accent)' : 'var(--ta-bg)', color: on ? '#fffcf2' : 'var(--ta-ink)' }}>{x}%</button>
                   )
                 })}
               </div>
-              <input type="range" min="1" max="100" step="1" disabled={!sim.tp2On} value={sim.tp1Share} onChange={(e) => set('tp1Share')(e.target.value)} className="mt-1.5 w-full disabled:opacity-40" style={{ accentColor: 'var(--ta-accent)' }} aria-label="Percent of the quantity closed at the 1st TP" />
+              <input type="range" min="1" max="100" step="1" disabled={!sim.tp2On || !sim.reduceOn} value={shareShown ? sim.tp1Share : Math.min(100, Math.max(1, Number(raw.tp1Share) || 50))} onChange={(e) => set('tp1Share')(e.target.value)} className="mt-1.5 w-full disabled:opacity-40" style={{ accentColor: 'var(--ta-accent)' }} aria-label="Percent of the quantity closed at the 1st TP" />
+              {sim.tp2On && !sim.reduceOn && <div className="mt-1 text-[length:var(--sim-fs-2xs)] font-bold opacity-75">Off: nothing is closed at the 1st TP, the full lot runs to the 2nd TP.</div>}
               <button type="button" onClick={() => setTab('rrr')} className="sim-press mt-1.5 w-full rounded-full py-1 text-[length:var(--sim-fs-xs)] font-bold" style={{ backgroundColor: 'var(--ta-bg)' }}>Compare all RRR 1:1 – 1:10 ▸</button>
             </Card>
 
@@ -736,7 +784,7 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                     <span>pays {plain(risk * sim.tp2 * (1 - sim.tp1Share / 100), 2)} · runs {fmt(sim.lot * (1 - sim.tp1Share / 100), 2)} lot</span>
                   </div>
                   <RrChips value={sim.tp2} min={sim.tp1} onPick={(x) => setRaw((r) => ({ ...r, tp2: x }))} />
-                  <div className="mt-1.5 rounded-xl px-2 py-1 text-center text-[length:var(--sim-fs-xs)] font-bold" style={{ backgroundColor: 'var(--ta-bg)' }}>Full win = {plain(risk * (sim.tp1 * (sim.tp1Share / 100) + sim.tp2 * (1 - sim.tp1Share / 100)), 2)} (1:{sim.tp1} then 1:{sim.tp2})</div>
+                  <div className="mt-1.5 rounded-xl px-2 py-1 text-center text-[length:var(--sim-fs-xs)] font-bold" style={{ backgroundColor: 'var(--ta-bg)' }}>Full win = {plain(risk * (sim.tp1 * (sim.tp1Share / 100) + sim.tp2 * (1 - sim.tp1Share / 100)), 2)} ({sim.reduceOn ? `1:${sim.tp1} then 1:${sim.tp2}` : `whole lot at 1:${sim.tp2}`})</div>
                 </>
               ) : (
                 <p className="mt-1 text-[length:var(--sim-fs-xs)] leading-snug opacity-70">Off: the whole position closes at the 1st TP (1:{sim.tp1}), so nothing is left to run.</p>
@@ -798,8 +846,8 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
               <Card className="p-6 text-center text-[length:var(--sim-fs-sm)] font-semibold">No entries with a result in {label}{activeFilterCount ? ' for these filters' : ''}. Try “All months”, another month, or clear the filters.</Card>
             ) : (
               <AnimatePresence mode="wait" initial={false}>
-              <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0, transition: { duration: 0.26, ease: EASE } }} exit={{ opacity: 0, y: -6, transition: { duration: 0.12 } }}>
-                {tab === 'overview' && (
+              <motion.div key={viewTab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0, transition: { duration: 0.26, ease: EASE } }} exit={{ opacity: 0, y: -6, transition: { duration: 0.12 } }}>
+                {viewTab === 'overview' && (
                   <div className="flex flex-col gap-2">
                     {/* hero */}
                     <Card beam className="flex flex-wrap items-center gap-x-6 gap-y-1.5 overflow-hidden px-3.5 py-2.5">
@@ -855,11 +903,11 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                         <Label>{manual ? 'Where the account could end up' : 'Account balance, trade by trade'}</Label>
                         {manual && <span className="text-[length:var(--sim-fs-2xs)] font-semibold opacity-70">line = typical · shaded = 10th to 90th percentile</span>}
                       </div>
-                      <EquityChart curve={manual ? [{ equity: sim.capital }, ...proj.p50.slice(1).map((v) => ({ equity: v }))] : res.curve} capital={sim.capital} band={manual ? proj : null} trades={manual ? [] : res.trades} />
+                      <EquityChart curve={eqCurve} capital={dsim.capital} band={manual ? proj : null} trades={manual ? NO_TRADES : res.trades} />
                     </Card>
 
                     {!manual && res.days.length > 0 && (
-                      <Card className="p-2.5" delay={160}>
+                      <Card className="p-2.5 sim-cv-lg" delay={160}>
                         <Label>Profit and loss per day</Label>
                         <DailyBars days={res.days} />
                       </Card>
@@ -871,7 +919,7 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                   </div>
                 )}
 
-                {tab === 'rrr' && (
+                {viewTab === 'rrr' && (
                   <div className="flex flex-col gap-2">
                     {(() => {
                       const best = ladder.reduce((m, r) => (m == null || r.net > m.net ? r : m), null)
@@ -909,7 +957,7 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                   </div>
                 )}
 
-                {tab === 'filters' && (
+                {viewTab === 'filters' && (
                   <div className="flex flex-col gap-2">
                     <div className="grid gap-2 sm:grid-cols-3">
                       {[
@@ -945,7 +993,7 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                       </div>
                       {ranked.length === 0 && <div className="px-3 py-4 text-center text-[length:var(--sim-fs-sm)] opacity-70">Nothing has {minTrades}+ trades. Lower the minimum.</div>}
                       {ranked.map((r, i) => (
-                        <motion.div layout="position" transition={SPRING} key={`${r.fieldId}:${r.key}`} className="grid grid-cols-[22px_minmax(0,1.4fr)_44px_minmax(60px,1fr)_64px_46px_48px] items-center gap-x-2 rounded-lg px-2 py-1 text-[length:var(--sim-fs-sm)] hover:bg-black/5 max-sm:grid-cols-[22px_minmax(0,1fr)_44px_56px_62px_0px_0px]">
+                        <div key={`${r.fieldId}:${r.key}`} style={{ animationDelay: `${Math.min(i, 12) * 22}ms` }} className="sim-row grid grid-cols-[22px_minmax(0,1.4fr)_44px_minmax(60px,1fr)_64px_46px_48px] items-center gap-x-2 rounded-lg px-2 py-1 text-[length:var(--sim-fs-sm)] hover:bg-black/5 max-sm:grid-cols-[22px_minmax(0,1fr)_44px_56px_62px_0px_0px]">
                           <span className="text-[length:var(--sim-fs-xs)] font-extrabold opacity-60">{i === 0 && sortBy === 'winRate' ? <Trophy size={12} style={{ color: '#ca8a04' }} /> : i + 1}</span>
                           <span className="flex min-w-0 items-center gap-1.5"><span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: r.color || 'var(--ta-accent)' }} /><span className="truncate font-bold">{r.label}</span><span className="hidden truncate text-[length:var(--sim-fs-2xs)] opacity-55 md:inline">{r.field}</span></span>
                           <span className="text-right font-semibold tabular-nums">{r.count}</span>
@@ -953,7 +1001,7 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                           <span className="text-right font-extrabold tabular-nums" style={{ color: tone(r.net) }}>{money(r.net)}</span>
                           <span className="text-right tabular-nums max-sm:hidden">{r.pf == null ? '–' : r.pf === Infinity ? '∞' : r.pf.toFixed(1)}</span>
                           <button type="button" onClick={() => only([r])} className="sim-press rounded-full px-1.5 py-0.5 text-[length:var(--sim-fs-2xs)] font-bold max-sm:hidden" style={{ backgroundColor: 'var(--ta-bg)' }}>Use</button>
-                        </motion.div>
+                        </div>
                       ))}
                     </Card>
 
@@ -978,13 +1026,13 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                   </div>
                 )}
 
-                {tab === 'trades' && (
+                {viewTab === 'trades' && (
                   <Card className="overflow-hidden p-1.5">
                     <div className="grid grid-cols-[84px_46px_48px_52px_1fr_72px_82px] items-center gap-x-2 px-2 py-1 text-[length:var(--sim-fs-2xs)] font-extrabold uppercase opacity-65">
                       <span>Date</span><span>Side</span><span>Result</span><span>Paid</span><span /><span className="text-right">P/L</span><span className="text-right">Balance</span>
                     </div>
                     {res.trades.map((t, i) => (
-                      <div key={t.rk} style={{ animationDelay: `${Math.min(i, 24) * 18}ms` }} className="sim-row grid grid-cols-[84px_46px_48px_52px_1fr_72px_82px] items-center gap-x-2 rounded-lg px-2 py-1 text-[length:var(--sim-fs-sm)] tabular-nums hover:bg-black/5">
+                      <div key={t.rk} style={{ animationDelay: `${Math.min(i, 24) * 18}ms` }} className={`${i < 24 ? 'sim-row' : 'sim-cv'} grid grid-cols-[84px_46px_48px_52px_1fr_72px_82px] items-center gap-x-2 rounded-lg px-2 py-1 text-[length:var(--sim-fs-sm)] tabular-nums hover:bg-black/5`}>
                         <span className="font-semibold">{t.date}</span>
                         <span className="font-bold">{sideOf(t, prepared.f)}</span>
                         <span className="font-extrabold" style={{ color: t.result === 'win' ? GREEN : t.result === 'loss' ? RED : 'inherit' }}>{t.result === 'win' ? 'Win' : t.result === 'loss' ? 'Loss' : 'BE'}</span>
@@ -997,7 +1045,7 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                   </Card>
                 )}
 
-                {tab === '3d' && (
+                {viewTab === '3d' && (
                   <Suspense fallback={<Card className="p-8 text-center text-[length:var(--sim-fs-sm)] font-semibold">Loading 3D view…</Card>}>
                     <SimulationScene3D trades={res.trades} money={(n) => money(n, 2)} />
                   </Suspense>

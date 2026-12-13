@@ -24,6 +24,7 @@ export const DEFAULT_SIM = {
   tp2: 10,
   tp1Share: 50,
   tp2On: true, // false = the whole position closes at the 1st TP
+  reduceOn: true, // false = no partial close at the 1st TP: the full lot runs to the 2nd TP
   commission: 0,
   winMode: 'entries', // 'entries' = replay logged results, 'manual' = what-if win rate
   manualWin: 40,
@@ -38,17 +39,19 @@ const num = (v, d = 0) => {
 export const cleanSim = (s) => {
   const x = { ...DEFAULT_SIM, ...s }
   const tp2On = x.tp2On !== false
+  const reduceOn = x.reduceOn !== false
   const tp1 = Math.max(0, num(x.tp1))
   return {
     ...x,
     tp2On,
+    reduceOn,
     capital: Math.max(0, num(x.capital)),
     lot: Math.max(0, num(x.lot)),
     pipValue: Math.max(0, num(x.pipValue)),
     slPips: Math.max(0, num(x.slPips)),
     tp1: Math.max(0, num(x.tp1)),
     tp2: tp2On ? Math.max(tp1, num(x.tp2)) : tp1,
-    tp1Share: tp2On ? Math.min(100, Math.max(0, num(x.tp1Share, 50))) : 100,
+    tp1Share: tp2On ? (reduceOn ? Math.min(100, Math.max(0, num(x.tp1Share, 50))) : 0) : 100,
     commission: Math.max(0, num(x.commission)),
     manualWin: Math.min(100, Math.max(0, num(x.manualWin, 40))),
     manualTrades: Math.max(0, Math.round(num(x.manualTrades))),
