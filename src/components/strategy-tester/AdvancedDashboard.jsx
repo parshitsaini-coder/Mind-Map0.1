@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion, useScroll, useSpring } from 'framer-motion'
-import { LayoutDashboard, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, LayoutDashboard, X } from 'lucide-react'
 import { categoriesOf, rowHasOption } from '../../utils/strategyBreakdown'
 import { CountNum, DonutChart, GroupedChart, HeatTable } from './dashboardCharts'
 
@@ -30,7 +30,9 @@ const SORTS = [['natural', 'Natural order'], ['high', 'Highest first'], ['az', '
 const PALETTE = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#0891b2', '#db2777', '#ca8a04', '#64748b']
 
 const RATE_FMT = Object.assign((v, axis) => (axis ? `${Math.round(v)}%` : pct(v)), { isCount: false })
-const pct = (n) => (n == null ? '–' : `${n.toFixed(0)}%`)
+const pct = (n) => (n == null ? '–' : `${Math.round(n) || 0}%`)
+// Net win rate: win % minus SL %. Below zero means more SL than Target.
+const netRate = (w, l) => (w + l ? ((w - l) / (w + l)) * 100 : null)
 const timeMin = (label) => {
   const m = /^\s*(\d{1,2}):(\d{2})\s*([ap]m)?\s*$/i.exec(label || '')
   if (!m) return null
@@ -85,9 +87,14 @@ function Kpi({ label, value, sub, color, i = 0, num, suffix }) {
 
 // Full-screen dashboard. Pick ONE category (Time, Session, Pair ...) and every chart redraws for it,
 // with Buy / Sell / Profit / SL switched on and off as lines or bars.
-export default function AdvancedDashboard({ strategy, rowsMonth, rowsAll, result, monthLabel, initialScope = 'month', onClose }) {
+export default function AdvancedDashboard({ strategy, rowsMonth, rowsAll, result, monthLabel, onStepMonth, initialScope = 'month', onClose }) {
   const [scope, setScope] = useState(initialScope)
   const rows = scope === 'month' ? rowsMonth : rowsAll
+  // An arrow always lands on the month view, also when "All months" was open.
+  const goMonth = (by) => {
+    setScope('month')
+    onStepMonth(by)
+  }
   const scrollRef = useRef(null)
   const { scrollYProgress } = useScroll({ container: scrollRef })
   const bar = useSpring(scrollYProgress, { stiffness: 220, damping: 34, mass: 0.4 })
@@ -138,12 +145,12 @@ export default function AdvancedDashboard({ strategy, rowsMonth, rowsAll, result
         const sub = sets[s.id].filter((r) => rowHasOption(r, cat, o.key))
         const w = sub.filter((r) => result(r) === 'win').length
         const l = sub.filter((r) => result(r) === 'loss').length
-        per[s.id] = { count: sub.length, wins: w, losses: l, rate: w + l ? (w / (w + l)) * 100 : null, share: sets[s.id].length ? (sub.length / sets[s.id].length) * 100 : 0 }
+        per[s.id] = { count: sub.length, wins: w, losses: l, rate: netRate(w, l), share: sets[s.id].length ? (sub.length / sets[s.id].length) * 100 : 0 }
       }
       return { key: o.key, label: o.label, color: o.color, per }
     })
     if (hideEmpty) items = items.filter((it) => it.per.all.count > 0)
-    const val = (it) => Math.max(0, ...shown.map((s) => (metric === 'rate' ? it.per[s.id].rate : metric === 'share' ? it.per[s.id].share : it.per[s.id].count) ?? 0))
+    const val = (it) => Math.max(...shown.map((s) => (metric === 'rate' ? it.per[s.id].rate : metric === 'share' ? it.per[s.id].share : it.per[s.id].count) ?? -Infinity))
     if (sortBy === 'az') items = [...items].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
     else if (sortBy === 'high') items = [...items].sort((a, b) => val(b) - val(a))
     else if (items.length && items.every((it) => timeMin(it.label) != null)) items = [...items].sort((a, b) => timeMin(a.label) - timeMin(b.label))
@@ -171,16 +178,20 @@ export default function AdvancedDashboard({ strategy, rowsMonth, rowsAll, result
   const worstRate = rated.reduce((m, it) => (m == null || it.per.all.rate < m.per.all.rate ? it : m), null)
   const tp = top('profit')
   const ts = top('sl')
-  const allRate = sets.profit.length + sets.sl.length ? (sets.profit.length / (sets.profit.length + sets.sl.length)) * 100 : null
+  const allRate = netRate(sets.profit.length, sets.sl.length)
 
   
   return (
     <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.14 } }} transition={{ duration: 0.24, ease: EASE }} role="dialog" aria-modal="true" aria-label="Advanced dashboard" className="fixed inset-0 z-[260] flex flex-col overflow-hidden" style={{ backgroundColor: 'var(--ta-bg)', color: 'var(--ta-ink)' }}>
       <div className="relative flex shrink-0 items-center gap-2 border-b px-3 py-2" style={{ backgroundColor: 'var(--ta-surface)', borderColor: LINE }}>
         <LayoutDashboard size={14} style={{ color: 'var(--ta-accent)' }} />
-        <h3 className="text-[13px] font-extrabold sm:text-[14px]">Advanced dashboard</h3>
+        <h3 className="min-w-0 truncate text-[13px] font-extrabold sm:text-[14px]">Advanced dashboard</h3>
         <span className="hidden text-[10px] font-bold opacity-70 sm:inline">{rows.length} trades</span>
-        <div className="ml-auto"><Seg label="Period" value={scope} onChange={setScope} options={[['month', monthLabel], ['all', 'All months']]} /></div>
+        <div className="ml-auto flex items-center gap-0.5">
+          <button type="button" onClick={() => goMonth(-1)} aria-label="Previous month" title="Previous month" className="rounded-full p-1 hover:bg-black/10 active:scale-90"><ChevronLeft size={14} /></button>
+          <Seg label="Period" value={scope} onChange={setScope} options={[['month', monthLabel], ['all', 'All months']]} />
+          <button type="button" onClick={() => goMonth(1)} aria-label="Next month" title="Next month" className="rounded-full p-1 hover:bg-black/10 active:scale-90"><ChevronRight size={14} /></button>
+        </div>
         <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1.5 hover:bg-black/10 active:scale-90"><X size={14} /></button>
         <motion.div aria-hidden className="absolute inset-x-0 bottom-[-1px] h-[2px] origin-left" style={{ scaleX: bar, backgroundColor: 'var(--ta-accent)' }} />
       </div>
@@ -223,7 +234,7 @@ export default function AdvancedDashboard({ strategy, rowsMonth, rowsAll, result
           <div className="mx-auto max-w-[1400px] space-y-3">
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-6">
               <Kpi i={0} label="Trades" value={rows.length} num={rows.length} sub={`${sets.profit.length} profit · ${sets.sl.length} SL`} />
-              <Kpi i={1} label="Win rate" value={pct(allRate)} num={allRate == null ? undefined : allRate} suffix="%" sub="Target ÷ (Target + SL)" color={allRate != null && allRate >= 50 ? '#16a34a' : '#dc2626'} />
+              <Kpi i={1} label="Win rate" value={pct(allRate)} num={allRate == null ? undefined : allRate} suffix="%" sub="(Target − SL) ÷ (Target + SL)" color={allRate != null && allRate >= 0 ? '#16a34a' : '#dc2626'} />
               <Kpi i={2} label={`Top profit ${cat.label}`} value={tp?.label ?? '–'} sub={tp ? `${tp.per.profit.count} wins · ${pct(tp.per.profit.share)} of profit` : ''} color="#16a34a" />
               <Kpi i={3} label={`Top SL ${cat.label}`} value={ts?.label ?? '–'} sub={ts ? `${ts.per.sl.count} SL · ${pct(ts.per.sl.share)} of SL` : ''} color="#dc2626" />
               <Kpi i={4} label="Best win rate" value={bestRate?.label ?? '–'} sub={bestRate ? `${pct(bestRate.per.all.rate)} of ${bestRate.per.all.wins + bestRate.per.all.losses} trades` : 'not enough trades'} color="#16a34a" />
@@ -231,12 +242,12 @@ export default function AdvancedDashboard({ strategy, rowsMonth, rowsAll, result
             </div>
 
             <Panel root={scrollRef} title={`${cat.label}: ${METRICS.find((m) => m[0] === metric)[1]}`} sub={shown.map((s) => s.short || s.label).join(' · ')}>
-              <GroupedChart items={mainItems} series={shown} fmt={fmtMain} type={type} yMax={metric === 'rate' ? 100 : null} ref50={metric === 'rate' ? 50 : null} colorOf={metric === 'rate' && shown.length === 1 ? (v) => (v >= 50 ? GOOD : BAD) : undefined} />
+              <GroupedChart items={mainItems} series={shown} fmt={fmtMain} type={type} yMax={metric === 'rate' ? 100 : null} yMin={metric === 'rate' ? -100 : 0} colorOf={metric === 'rate' && shown.length === 1 ? (v) => (v >= 0 ? GOOD : BAD) : undefined} />
             </Panel>
 
             <div className="grid gap-3 lg:grid-cols-2">
-              <Panel root={scrollRef} title={`Win rate by ${cat.label}`} sub="dashed line = 50%">
-                <GroupedChart items={rateItems} series={rateSeries} fmt={RATE_FMT} type="bars" yMax={100} ref50={50} height={260} colorOf={rateSeries.length === 1 ? (v) => (v >= 50 ? GOOD : BAD) : undefined} />
+              <Panel root={scrollRef} title={`Win rate by ${cat.label}`} sub="below 0 = more SL than Target">
+                <GroupedChart items={rateItems} series={rateSeries} fmt={RATE_FMT} type="bars" yMax={100} yMin={-100} height={260} colorOf={rateSeries.length === 1 ? (v) => (v >= 0 ? GOOD : BAD) : undefined} />
               </Panel>
               <Panel root={scrollRef} delay={0.08} title={`Share of ${donutSeries.short || donutSeries.label} by ${cat.label}`} sub="first selected line">
                 <DonutChart slices={slices} />

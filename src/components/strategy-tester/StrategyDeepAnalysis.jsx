@@ -141,7 +141,13 @@ function FieldCard({ options, stats, total, hasResult }) {
 }
 
 // "Deep analysis" window: every field's options split into All | Buy | Sell.
-export default function StrategyDeepAnalysis({ strategy, strategyEntries, year, month, monthLabel, onClose, panelClass = '', panelStyle }) {
+export default function StrategyDeepAnalysis({ strategy, strategyEntries, year: startYear, month: startMonth, onClose, panelClass = '', panelStyle }) {
+  // Starts on the calendar's month; the dashboard arrows move it from there.
+  const [viewDate, setViewDate] = useState(() => new Date(startYear, startMonth, 1))
+  const year = viewDate.getFullYear()
+  const month = viewDate.getMonth()
+  const monthLabel = viewDate.toLocaleString('en-US', { month: 'long', year: 'numeric' })
+  const stepMonth = (by) => setViewDate((d) => new Date(d.getFullYear(), d.getMonth() + by, 1))
   const [scope, setScope] = useState('month')
   const [psOpen, setPsOpen] = useState(false)
   const [dashOpen, setDashOpen] = useState(false)
@@ -278,7 +284,7 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year, 
       </div>
       <AnimatePresence>
         {psOpen && <ProfitSlPopup strategy={strategy} rows={data.rows} result={data.result} scopeLabel={scope === 'month' ? monthLabel : 'All months'} onClose={() => setPsOpen(false)} />}
-        {dashOpen && <AdvancedDashboard strategy={strategy} rowsMonth={data.rowsMonth} rowsAll={data.rowsAll} result={data.resultAll} monthLabel={monthLabel} initialScope={scope} onClose={() => setDashOpen(false)} />}
+        {dashOpen && <AdvancedDashboard strategy={strategy} rowsMonth={data.rowsMonth} rowsAll={data.rowsAll} result={data.resultAll} monthLabel={monthLabel} onStepMonth={stepMonth} initialScope={scope} onClose={() => setDashOpen(false)} />}
       </AnimatePresence>
     </motion.div>
   )

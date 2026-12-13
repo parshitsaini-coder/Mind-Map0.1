@@ -10,7 +10,7 @@ const SPRING = { type: 'spring', stiffness: 520, damping: 40 }
 const GRID = 'color-mix(in srgb, var(--ta-slate) 26%, transparent)'
 const GOOD = '#16a34a'
 const BAD = '#dc2626'
-const pct = (n) => (n == null ? '–' : `${n.toFixed(0)}%`)
+const pct = (n) => (n == null ? '–' : `${Math.round(n) || 0}%`)
 
 export function CountNum({ value, suffix = '' }) {
   const calm = useReducedMotion()
@@ -28,8 +28,9 @@ export function CountNum({ value, suffix = '' }) {
 }
 
 // Bar with only its top corners rounded.
-const barPath = (x, y, w, h, r) => {
+const barPath = (x, y, w, h, r, down) => {
   const rr = Math.min(r, w / 2, h)
+  if (down) return `M${x},${y}V${y + h - rr}Q${x},${y + h} ${x + rr},${y + h}H${x + w - rr}Q${x + w},${y + h} ${x + w},${y + h - rr}V${y}Z`
   return `M${x},${y + h}V${y + rr}Q${x},${y} ${x + rr},${y}H${x + w - rr}Q${x + w},${y} ${x + w},${y + rr}V${y + h}Z`
 }
 
@@ -57,7 +58,7 @@ function Tip({ x, top, wrapW, children }) {
 
 // Grouped bars, smooth lines or areas: one group per option, one mark per series.
 // colorOf(value, item) lets a single-series chart colour bars by threshold (e.g. win rate vs 50%).
-export function GroupedChart({ items, series, fmt, type, yMax, ref50, colorOf, height = 290 }) {
+export function GroupedChart({ items, series, fmt, type, yMax, yMin = 0, colorOf, height = 290 }) {
   const calm = useReducedMotion()
   const uid = useId().replace(/:/g, '')
   const [hover, setHover] = useState(null)
@@ -83,7 +84,7 @@ export function GroupedChart({ items, series, fmt, type, yMax, ref50, colorOf, h
   const x = useMemo(() => scaleBand().domain(items.map((d) => d.key)).range([0, iw]).paddingInner(0.2).paddingOuter(0.1), [items, iw])
   const xs = useMemo(() => scaleBand().domain(series.map((s) => s.id)).range([0, x.bandwidth()]).paddingInner(0.14), [series, x])
   const rawMax = yMax || Math.max(1, d3max(items, (it) => d3max(series, (s) => it.v[s.id] ?? 0)) || 1)
-  const y = useMemo(() => scaleLinear().domain([0, rawMax]).range([ih, 0]).nice(5), [rawMax, ih])
+  const y = useMemo(() => scaleLinear().domain([yMin, rawMax]).range(yMin < 0 ? [ih - 14, 14] : [ih, 0]).nice(5), [yMin, rawMax, ih])
   const ticks = useMemo(() => {
     const t = y.ticks(5)
     return fmt.isCount ? t.filter(Number.isInteger) : t
@@ -123,17 +124,10 @@ export function GroupedChart({ items, series, fmt, type, yMax, ref50, colorOf, h
             <g transform={`translate(${M.l},${M.t})`}>
               {ticks.map((t) => (
                 <g key={t} transform={`translate(0,${y(t)})`}>
-                  <line x2={iw} stroke={GRID} strokeWidth="1" strokeDasharray={t === 0 ? '' : '2 5'} strokeLinecap="round" />
+                  <line x2={iw} stroke={GRID} strokeWidth="1" strokeDasharray={t === 0 ? '' : '2 5'} style={t === 0 && yMin < 0 ? { stroke: 'currentColor', strokeOpacity: 0.55 } : undefined} strokeLinecap="round" />
                   <text x={-8} dy="0.32em" textAnchor="end" fontSize="9.5" fontWeight="600" fill="currentColor" opacity="0.6">{fmt(t, true)}</text>
                 </g>
               ))}
-
-              {ref50 != null && (
-                <g>
-                  <line x2={iw} y1={y(ref50)} y2={y(ref50)} stroke="currentColor" strokeOpacity="0.5" strokeWidth="1.2" strokeDasharray="6 4" />
-                  <text x={iw} y={y(ref50) - 4} textAnchor="end" fontSize="9" fontWeight="800" fill="currentColor" opacity="0.6">{fmt(ref50, true)}</text>
-                </g>
-              )}
 
               {items.map((it, i) => (
                 <motion.rect key={`hl-${it.key}`} x={x(it.key) - 3} y={-6} width={x.bandwidth() + 6} height={ih + 6} rx="9" fill="currentColor" initial={false} animate={{ opacity: hover === i ? 0.07 : 0 }} transition={{ duration: 0.14 }} />
@@ -146,16 +140,17 @@ export function GroupedChart({ items, series, fmt, type, yMax, ref50, colorOf, h
                     if (v == null) return null
                     const bx = x(it.key) + xs(s.id)
                     const bw = xs.bandwidth()
-                    const by = y(v)
-                    const bh = Math.max(0, y(0) - by)
+                    const down = v < 0
+                    const bh = Math.max(Math.abs(y(v) - y(0)), 1.5)
+                    const by = down ? y(0) : y(v)
                     const d = calm ? 0 : Math.min(i * 0.035, 0.5) + j * 0.05
                     const col = barColor(s, it)
                     const fill = colorOf ? `url(#${uid}-${col === GOOD ? 'good' : 'bad'})` : `url(#${uid}-g-${s.id})`
                     return (
                       <g key={`${it.key}-${s.id}`}>
-                        <motion.path d={barPath(bx, by, bw, Math.max(bh, 1.5), 6)} fill={fill} style={{ transformBox: 'fill-box', transformOrigin: '50% 100%' }} initial={{ scaleY: calm ? 1 : 0, opacity: calm ? 1 : 0 }} animate={{ scaleY: 1, opacity: hover == null || hover === i ? 1 : 0.5 }} transition={{ scaleY: { duration: calm ? 0 : 0.7, ease: OUT, delay: d }, opacity: { duration: 0.2, delay: hover == null ? d : 0 } }} />
-                        {showLabels && v > 0 && (
-                          <motion.text x={bx + bw / 2} y={by - 5} textAnchor="middle" fontSize="9.5" fontWeight="800" fill={col} initial={{ opacity: 0, y: calm ? 0 : 6 }} animate={{ opacity: hover == null || hover === i ? 1 : 0.35, y: 0 }} transition={{ duration: 0.35, ease: OUT, delay: calm ? 0 : d + 0.35 }}>
+                        <motion.path d={barPath(bx, by, bw, bh, 6, down)} fill={fill} style={{ transformBox: 'fill-box', transformOrigin: down ? '50% 0%' : '50% 100%' }} initial={{ scaleY: calm ? 1 : 0, opacity: calm ? 1 : 0 }} animate={{ scaleY: 1, opacity: hover == null || hover === i ? 1 : 0.5 }} transition={{ scaleY: { duration: calm ? 0 : 0.7, ease: OUT, delay: d }, opacity: { duration: 0.2, delay: hover == null ? d : 0 } }} />
+                        {showLabels && v !== 0 && (
+                          <motion.text x={bx + bw / 2} y={down ? by + bh + 11 : by - 5} textAnchor="middle" fontSize="9.5" fontWeight="800" fill={col} initial={{ opacity: 0, y: calm ? 0 : 6 }} animate={{ opacity: hover == null || hover === i ? 1 : 0.35, y: 0 }} transition={{ duration: 0.35, ease: OUT, delay: calm ? 0 : d + 0.35 }}>
                             {fmt(v)}
                           </motion.text>
                         )}
@@ -298,10 +293,11 @@ export function HeatTable({ model, series, label, scrollRoot }) {
                 })}
                 <td className="px-2">
                   <div className="flex items-center gap-2">
-                    <div className="h-[6px] w-20 overflow-hidden rounded-full" style={{ backgroundColor: GRID }}>
-                      <motion.div className="h-full rounded-full" initial={{ width: 0 }} whileInView={{ width: `${r ?? 0}%` }} viewport={{ once: true, root: scrollRoot }} transition={{ duration: calm ? 0 : 0.7, ease: OUT, delay: calm ? 0 : Math.min(ri * 0.03, 0.4) + 0.15 }} style={{ backgroundColor: r == null ? 'transparent' : r >= 50 ? GOOD : BAD }} />
+                    <div className="relative h-[6px] w-20 overflow-hidden rounded-full" style={{ backgroundColor: GRID }}>
+                      <motion.div className="absolute inset-y-0" initial={{ width: 0 }} whileInView={{ width: `${Math.abs(r ?? 0) / 2}%` }} viewport={{ once: true, root: scrollRoot }} transition={{ duration: calm ? 0 : 0.7, ease: OUT, delay: calm ? 0 : Math.min(ri * 0.03, 0.4) + 0.15 }} style={{ [r < 0 ? 'right' : 'left']: '50%', backgroundColor: r < 0 ? BAD : GOOD }} />
+                      <span className="absolute inset-y-0 left-1/2 w-px bg-current opacity-50" />
                     </div>
-                    <span className="w-9 font-extrabold" style={{ color: r == null ? undefined : r >= 50 ? GOOD : BAD }}>{pct(r)}</span>
+                    <span className="w-11 font-extrabold" style={{ color: r == null ? undefined : r < 0 ? BAD : GOOD }}>{pct(r)}</span>
                   </div>
                 </td>
               </motion.tr>
