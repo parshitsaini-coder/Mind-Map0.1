@@ -24,8 +24,10 @@ export const DEFAULT_SIM = {
   tp2: 10,
   tp1Share: 50,
   tp2On: true, // false = the whole position closes at the 1st TP
-  reduceOn: true, // false = no partial close: the whole lot exits at the highest TP the trade reached
+  reduceOn: true, // false = quantity is never reduced: every TP hit pays on the full lot, and the profits add up
   commission: 0,
+  tp1OnlyOn: false, // true = set by hand how many % of the wins stop at the 1st TP (the rest run on to the 2nd TP)
+  tp1OnlyPct: 50,
   winMode: 'entries', // 'entries' = replay logged results, 'manual' = what-if win rate
   manualWin: 40,
   manualTrades: 0, // 0 = same number of trades as the logged ones
@@ -53,6 +55,8 @@ export const cleanSim = (s) => {
     tp2: tp2On ? Math.max(tp1, num(x.tp2)) : tp1,
     tp1Share: tp2On ? (reduceOn ? Math.min(100, Math.max(0, num(x.tp1Share, 50))) : 0) : 100,
     commission: Math.max(0, num(x.commission)),
+    tp1OnlyOn: tp2On && x.tp1OnlyOn === true,
+    tp1OnlyPct: Math.min(100, Math.max(0, num(x.tp1OnlyPct, 50))),
     manualWin: Math.min(100, Math.max(0, num(x.manualWin, 40))),
     manualTrades: Math.max(0, Math.round(num(x.manualTrades))),
   }
@@ -98,12 +102,18 @@ export function reachedR(row, f) {
 }
 
 // What one winning entry pays, in R.
-export function winPayoutR(reached, s) {
+export function winPayoutR(reached, s, force = null) {
   const share = s.tp1Share / 100
-  // Reduce-quantity off: never split the lot. The whole position exits at the highest TP reached.
+  // force = 'tp1' | 'tp2': the user fixed the share of wins that stop at the 1st TP, so this win's outcome is decided.
+  if (force && s.tp2On) {
+    if (s.reduceOn === false) return force === 'tp2' ? { r: s.tp1 + s.tp2, tp: 2 } : { r: s.tp1, tp: 1 }
+    return force === 'tp2' ? { r: share * s.tp1 + (1 - share) * s.tp2, tp: 2 } : { r: share * s.tp1, tp: 1 }
+  }
+  // Reduce-quantity off: the lot is never reduced, so each TP that was hit pays on the full lot and they add up
+  // (1st TP 1:1 + 2nd TP 1:5 = 6R).
   if (s.tp2On && s.reduceOn === false) {
     if (reached == null || (reached >= s.tp1 && reached < s.tp2)) return { r: s.tp1, tp: 1 }
-    if (reached >= s.tp2) return { r: s.tp2, tp: 2 }
+    if (reached >= s.tp2) return { r: s.tp1 + s.tp2, tp: 2 }
     return { r: reached, tp: 0 }
   }
   // No 2nd TP (off, or the whole lot already closed at the 1st): 1st TP only.
@@ -160,12 +170,18 @@ export function simulate(trades, sim) {
   const curve = [{ i: 0, equity, date: null, pnl: 0 }]
   const days = new Map()
   const out = []
+  let winSeen = 0
+  const pOnly = s.tp1OnlyOn ? s.tp1OnlyPct / 100 : null
   for (const t of trades) {
     let pnl
     let r
     let tp = 0
     if (t.result === 'win') {
-      const p = winPayoutR(t.reached, s)
+      // Evenly spread: exactly pOnly of the wins (rounded) stop at the 1st TP, whatever the order.
+      let force = null
+      if (pOnly != null) force = Math.floor((winSeen + 1) * pOnly + 1e-9) > Math.floor(winSeen * pOnly + 1e-9) ? 'tp1' : 'tp2'
+      winSeen++
+      const p = winPayoutR(t.reached, s, force)
       r = p.r
       tp = p.tp
       pnl = r * risk - fee
@@ -272,6 +288,14 @@ export function filterCats(strategy) {
   return categoriesOf(strategy).filter((c) => c.type !== 'sltarget' && c.type !== 'outcome')
 }
 
+// Fields used for the "Best filters" ranking. The RRR column is the result of a trade (how far it ran),
+// not something you can choose before entering, so ranking by it would be circular (e.g. 1:20+ = 100% wins).
+export function rankCats(strategy) {
+  const f = simFields(strategy)
+  const rrrIds = new Set([f.rrr?.fieldId, f.rrrFromSelect?.fieldId].filter(Boolean))
+  return filterCats(strategy).filter((c) => c.type !== 'rrr' && !rrrIds.has(c.fieldId))
+}
+
 // Every option of every filter field, simulated on its own: "if I had only
 // taken this one", sorted best win rate first.
 export function leaderboard(trades, cats, sim) {
@@ -303,7 +327,7 @@ function rng(seed) {
 
 // Average R of a winning trade given how many wins reach TP2.
 export const avgWinR = (s, tp2Share) => {
-  if (s.tp2On && s.reduceOn === false) return tp2Share * s.tp2 + (1 - tp2Share) * s.tp1
+  if (s.tp2On && s.reduceOn === false) return tp2Share * (s.tp1 + s.tp2) + (1 - tp2Share) * s.tp1
   const share = s.tp1Share / 100
   const both = share * s.tp1 + (1 - share) * s.tp2
   const one = share * s.tp1

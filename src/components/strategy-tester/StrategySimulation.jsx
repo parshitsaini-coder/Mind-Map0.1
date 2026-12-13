@@ -10,6 +10,7 @@ import {
   cleanSim,
   combos,
   filterCats,
+  rankCats,
   leaderboard,
   passesFilters,
   prepareTrades,
@@ -630,12 +631,13 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
   }, [strategy, strategyEntries, ym, scope])
 
   const cats = useMemo(() => filterCats(strategy), [strategy])
+  const rankCategories = useMemo(() => rankCats(strategy), [strategy]) // Best filters never ranks by RRR (it is an outcome)
   const filtered = useMemo(() => prepared.trades.filter((t) => passesFilters(t.row, cats, filters)), [prepared, cats, filters])
   const res = useMemo(() => simulate(filtered, dsim), [filtered, dsim])
   const activeFilterCount = Object.values(filters).reduce((n, a) => n + (a?.length || 0), 0)
 
   // Share of the logged wins that went as far as 2nd TP; feeds the what-if.
-  const tp2Share = useMemo(() => (res.wins > 0 ? res.tp2Hits / res.wins : 0.5), [res])
+  const tp2Share = useMemo(() => (dsim.tp1OnlyOn ? 1 - dsim.tp1OnlyPct / 100 : res.wins > 0 ? res.tp2Hits / res.wins : 0.5), [res, dsim.tp1OnlyOn, dsim.tp1OnlyPct])
   const manual = sim.winMode === 'manual'
   const reduceOn = sim.tp2On && sim.reduceOn
   const shareShown = reduceOn || !sim.tp2On
@@ -643,8 +645,8 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
   const eqCurve = useMemo(() => (manual && proj ? [{ equity: dsim.capital }, ...proj.p50.slice(1).map((v) => ({ equity: v }))] : res.curve), [manual, proj, dsim.capital, res.curve])
 
   const ladder = useMemo(() => (viewTab === 'rrr' ? rrLadder(filtered, dsim) : []), [viewTab, filtered, dsim])
-  const board = useMemo(() => leaderboard(prepared.trades, cats, dsim), [prepared, cats, dsim])
-  const comboList = useMemo(() => (viewTab === 'filters' ? combos(prepared.trades, cats, dsim, minTrades) : []), [viewTab, prepared, cats, dsim, minTrades])
+  const board = useMemo(() => leaderboard(prepared.trades, rankCategories, dsim), [prepared, rankCategories, dsim])
+  const comboList = useMemo(() => (viewTab === 'filters' ? combos(prepared.trades, rankCategories, dsim, minTrades) : []), [viewTab, prepared, rankCategories, dsim, minTrades])
   const sortFn = (a, b) => (sortBy === 'net' ? b.net - a.net : sortBy === 'count' ? b.count - a.count : (b.winRate ?? -1) - (a.winRate ?? -1) || b.count - a.count || b.net - a.net)
   const ranked = useMemo(() => board.filter((r) => r.count >= minTrades).sort(sortFn), [board, minTrades, sortBy]) // eslint-disable-line
   const rankedCombos = useMemo(() => [...comboList].sort(sortFn).slice(0, 10), [comboList, sortBy]) // eslint-disable-line
@@ -744,7 +746,7 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
             <Card className="p-2.5" delay={25}>
               <div className="flex items-center justify-between">
                 <Label>1st TP</Label>
-                <span className="text-[length:var(--sim-fs-xs)] font-bold tabular-nums opacity-75">{sim.tp2On && !sim.reduceOn ? 'whole lot, no partial' : `pays ${plain(risk * sim.tp1 * (sim.tp1Share / 100), 2)} · closes ${fmt(sim.lot * (sim.tp1Share / 100), 2)} lot`}</span>
+                <span className="text-[length:var(--sim-fs-xs)] font-bold tabular-nums opacity-75">{sim.tp2On && !sim.reduceOn ? 'full lot at each TP' : `pays ${plain(risk * sim.tp1 * (sim.tp1Share / 100), 2)} · closes ${fmt(sim.lot * (sim.tp1Share / 100), 2)} lot`}</span>
               </div>
               <div className="mt-1 text-[length:var(--sim-fs-2xs)] font-bold opacity-70">Risk : reward</div>
               <RrChips value={sim.tp1} onPick={(x) => setRaw((r) => ({ ...r, tp1: x }))} />
@@ -766,7 +768,7 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                 })}
               </div>
               <input type="range" min="1" max="100" step="1" disabled={!sim.tp2On || !sim.reduceOn} value={shareShown ? sim.tp1Share : Math.min(100, Math.max(1, Number(raw.tp1Share) || 50))} onChange={(e) => set('tp1Share')(e.target.value)} className="mt-1.5 w-full disabled:opacity-40" style={{ accentColor: 'var(--ta-accent)' }} aria-label="Percent of the quantity closed at the 1st TP" />
-              {sim.tp2On && !sim.reduceOn && <div className="mt-1 text-[length:var(--sim-fs-2xs)] font-bold opacity-75">Off: no partial close. The whole lot exits at the TP it reached: 1st TP pays 1:{sim.tp1}, 2nd TP pays 1:{sim.tp2}.</div>}
+              {sim.tp2On && !sim.reduceOn && <div className="mt-1 text-[length:var(--sim-fs-2xs)] font-bold opacity-75">Off: the lot is never reduced. Each TP hit pays on the full lot and adds up: 1st TP 1:{sim.tp1} + 2nd TP 1:{sim.tp2} = {sim.tp1 + sim.tp2}R.</div>}
               <button type="button" onClick={() => setTab('rrr')} className="sim-press mt-1.5 w-full rounded-full py-1 text-[length:var(--sim-fs-xs)] font-bold" style={{ backgroundColor: 'var(--ta-bg)' }}>Compare all RRR 1:1 – 1:10 ▸</button>
             </Card>
 
@@ -784,10 +786,31 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                     <span>pays {plain(risk * sim.tp2 * (1 - sim.tp1Share / 100), 2)} · runs {fmt(sim.lot * (1 - sim.tp1Share / 100), 2)} lot</span>
                   </div>
                   <RrChips value={sim.tp2} min={sim.tp1} onPick={(x) => setRaw((r) => ({ ...r, tp2: x }))} />
-                  <div className="mt-1.5 rounded-xl px-2 py-1 text-center text-[length:var(--sim-fs-xs)] font-bold" style={{ backgroundColor: 'var(--ta-bg)' }}>Full win = {plain(risk * (sim.tp1 * (sim.tp1Share / 100) + sim.tp2 * (1 - sim.tp1Share / 100)), 2)} ({sim.reduceOn ? `1:${sim.tp1} then 1:${sim.tp2}` : `whole lot at 1:${sim.tp2}, or 1:${sim.tp1} if only the 1st TP hit`})</div>
+                  <div className="mt-2 border-t pt-2" style={{ borderColor: LINE }}>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[length:var(--sim-fs-2xs)] font-bold opacity-70">Wins that stop at 1st TP</span>
+                      <span className="text-[length:var(--sim-fs-sm)] font-extrabold tabular-nums">{sim.tp1OnlyOn ? `${sim.tp1OnlyPct.toFixed(0)}%` : 'Auto'}</span>
+                    </div>
+                    <div className="mt-1.5"><Segmented id="tp1only" value={sim.tp1OnlyOn ? 'manual' : 'auto'} onChange={(v) => setRaw((r) => ({ ...r, tp1OnlyOn: v === 'manual' }))} options={[['auto', 'From my entries'], ['manual', 'Set %']]} /></div>
+                    {sim.tp1OnlyOn ? (
+                      <>
+                        <div className="mt-1.5 grid grid-cols-5 gap-1">
+                          {[0, 25, 50, 75, 100].map((x) => {
+                            const on = Math.round(sim.tp1OnlyPct) === x
+                            return <button key={x} type="button" aria-pressed={on} onClick={() => set('tp1OnlyPct')(x)} className="sim-press rounded-[var(--sim-r-ctl)] py-[3px] text-[length:var(--sim-fs-xs)] font-extrabold tabular-nums" style={{ backgroundColor: on ? 'var(--ta-accent)' : 'var(--ta-bg)', color: on ? '#fffcf2' : 'var(--ta-ink)' }}>{x}%</button>
+                          })}
+                        </div>
+                        <input type="range" min="0" max="100" step="1" value={sim.tp1OnlyPct} onChange={(e) => set('tp1OnlyPct')(e.target.value)} className="mt-1.5 w-full" style={{ accentColor: 'var(--ta-accent)' }} aria-label="Percent of winning trades that took only the 1st TP" />
+                        <div className="mt-1 text-[length:var(--sim-fs-2xs)] font-bold opacity-75">{res.wins ? `${res.wins - res.tp2Hits} of ${res.wins} wins stop at 1st TP, ${res.tp2Hits} run on to 2nd TP (1:${sim.tp2}).` : 'No wins in this view yet.'}</div>
+                      </>
+                    ) : (
+                      <div className="mt-1 text-[length:var(--sim-fs-2xs)] font-bold opacity-75">Read from each entry's own RRR tag{res.wins ? `: ${res.wins - res.tp2Hits} of ${res.wins} wins stopped at 1st TP (${pct((1 - tp2Share) * 100)}).` : '.'}</div>
+                    )}
+                  </div>
+                  <div className="mt-1.5 rounded-xl px-2 py-1 text-center text-[length:var(--sim-fs-xs)] font-bold" style={{ backgroundColor: 'var(--ta-bg)' }}>Full win = {plain(sim.reduceOn ? risk * (sim.tp1 * (sim.tp1Share / 100) + sim.tp2 * (1 - sim.tp1Share / 100)) : risk * (sim.tp1 + sim.tp2), 2)} ({sim.reduceOn ? `1:${sim.tp1} then 1:${sim.tp2}` : `1:${sim.tp1} + 1:${sim.tp2}, full lot each`})</div>
                 </>
               ) : (
-                <p className="mt-1 text-[length:var(--sim-fs-xs)] leading-snug opacity-70">Off: the whole position closes at the 1st TP (1:{sim.tp1}), so nothing is left to run.</p>
+                <p className="mt-1 text-[length:var(--sim-fs-xs)] leading-snug opacity-70">Off: the whole position closes at the 1st TP (1:{sim.tp1}), so nothing is left to run. 100% of wins take only the 1st TP.</p>
               )}
             </Card>
 
@@ -914,7 +937,7 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                     )}
 
                     <p className="px-1 text-[length:var(--sim-fs-xs)] leading-snug opacity-70">
-                      How it is worked out: risk per trade = lot × stop-loss pips × pip value. A Target entry pays its tagged RRR: {sim.tp2On && !sim.reduceOn ? <>Reduce quantity is off, so the whole lot is never split: reached 2nd TP → all of it at 1:{sim.tp2}; reached only 1st TP → all of it at 1:{sim.tp1}; untagged → 1st TP.</> : <>reached 2nd TP → {sim.tp1Share}% at 1:{sim.tp1} and the rest at 1:{sim.tp2}; reached only 1st TP → {sim.tp1Share}% at 1:{sim.tp1}, the rest at break-even; untagged → 1st TP only.</>} SL entries lose 1R. This is a replay of your log, not a promise of future results.
+                      How it is worked out: risk per trade = lot × stop-loss pips × pip value. A Target entry pays its tagged RRR: {sim.tp2On && !sim.reduceOn ? <>Reduce quantity is off, so the lot is never reduced and every TP pays on the full lot: reached 2nd TP → 1:{sim.tp1} + 1:{sim.tp2} added together; reached only 1st TP → 1:{sim.tp1}; untagged → 1st TP.</> : <>reached 2nd TP → {sim.tp1Share}% at 1:{sim.tp1} and the rest at 1:{sim.tp2}; reached only 1st TP → {sim.tp1Share}% at 1:{sim.tp1}, the rest at break-even; untagged → 1st TP only.</>} SL entries lose 1R. This is a replay of your log, not a promise of future results.
                     </p>
                   </div>
                 )}
