@@ -64,6 +64,11 @@ export const cleanSim = (s) => {
 
 export const riskPerTrade = (s) => s.lot * s.slPips * s.pipValue
 
+// How many full-lot positions one entry opens. With the 2nd TP on and Reduce quantity off, the entry is two
+// separate trades (one for the 1st TP, one for the 2nd TP), each on the full lot with the same stop loss.
+// Both pay their own TP, so a stop-out loses BOTH: 2R, and the commission is paid twice.
+export const positionsOf = (s) => (s.tp2On && s.reduceOn === false ? 2 : 1)
+
 // The fields that decide win / loss, plus where an RRR tag can be read from.
 export function simFields(strategy) {
   const cats = categoriesOf(strategy)
@@ -150,7 +155,8 @@ export function prepareTrades(strategy, items) {
 export function simulate(trades, sim) {
   const s = cleanSim(sim)
   const risk = riskPerTrade(s)
-  const fee = s.commission * s.lot
+  const pos = positionsOf(s)
+  const fee = s.commission * s.lot * pos
   let equity = s.capital
   let peak = equity
   let maxDD = 0
@@ -191,8 +197,8 @@ export function simulate(trades, sim) {
       curW++
       curL = 0
     } else if (t.result === 'loss') {
-      r = -1
-      pnl = -risk - fee
+      r = -pos
+      pnl = -risk * pos - fee
       losses++
       curL++
       curW = 0
@@ -339,9 +345,10 @@ export function project(sim, tp2Share, tradeCount, runs = 300, seed = 7) {
   const n = Math.max(1, tradeCount)
   const w = s.manualWin / 100
   const risk = riskPerTrade(s)
-  const fee = s.commission * s.lot
+  const pos = positionsOf(s)
+  const fee = s.commission * s.lot * pos
   const winPnl = avgWinR(s, tp2Share) * risk - fee
-  const lossPnl = -risk - fee
+  const lossPnl = -risk * pos - fee
   const expected = n * (w * winPnl + (1 - w) * lossPnl)
   const rand = rng(seed + n * 31 + Math.round(s.manualWin * 10))
   const paths = []
@@ -385,7 +392,7 @@ export function project(sim, tp2Share, tradeCount, runs = 300, seed = 7) {
     p90: pick(0.9),
     ruinPct: (ruin / runs) * 100,
     profitablePct: (finals.filter((v) => v > s.capital).length / runs) * 100,
-    breakEvenWin: winPnl - lossPnl > 0 ? ((risk + fee) / (winPnl - lossPnl)) * 100 : null, // win % needed to break even
+    breakEvenWin: winPnl - lossPnl > 0 ? ((risk * pos + fee) / (winPnl - lossPnl)) * 100 : null, // win % needed to break even
   }
 }
 

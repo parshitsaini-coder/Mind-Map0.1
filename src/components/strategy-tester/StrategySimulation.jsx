@@ -17,6 +17,7 @@ import {
   prepareTrades,
   project,
   rrLadder,
+  positionsOf,
   riskPerTrade,
   simulate,
 } from '../../utils/strategySimulation'
@@ -642,6 +643,7 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
     })
 
   const risk = riskPerTrade(sim)
+  const positions = positionsOf(sim)
   const toneUp = (manual ? proj.expected : res.net) >= 0
   const hasTrades = filtered.length > 0
   const label = scope === 'month' ? `${MONTH_NAMES[ym.month]} ${ym.year}` : 'All months'
@@ -705,9 +707,10 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                 <Field label="Pip value" value={raw.pipValue} onChange={set('pipValue')} suffix="$/lot" hint="gold ≈ 10" />
                 <Field label="Commission" value={raw.commission} onChange={set('commission')} suffix="$/lot" />
                 <div className="rounded-lg px-2 py-1 text-center" style={{ backgroundColor: 'var(--ta-bg)' }}>
-                  <div className="text-[length:var(--sim-fs-2xs)] font-bold opacity-65">Risk / trade</div>
-                  <div className="text-[length:var(--sim-fs-md)] font-extrabold tabular-nums">{plain(risk, 2)}</div>
-                  <div className="text-[length:var(--sim-fs-2xs)] opacity-60">{sim.capital > 0 ? `${((risk / sim.capital) * 100).toFixed(1)}% of account` : ''}</div>
+                  <div className="text-[length:var(--sim-fs-2xs)] font-bold opacity-65">{positions > 1 ? 'Risk / entry' : 'Risk / trade'}</div>
+                  <div className="text-[length:var(--sim-fs-md)] font-extrabold tabular-nums">{plain(risk * positions, 2)}</div>
+                  <div className="text-[length:var(--sim-fs-2xs)] opacity-60">{positions > 1 ? `${positions} trades × ${plain(risk, 2)}` : sim.capital > 0 ? `${((risk / sim.capital) * 100).toFixed(1)}% of account` : ''}</div>
+                  {positions > 1 && sim.capital > 0 && <div className="text-[length:var(--sim-fs-2xs)] opacity-60">{((risk * positions / sim.capital) * 100).toFixed(1)}% of account</div>}
                 </div>
               </div>
             </Card>
@@ -793,7 +796,7 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                   <div className="mt-1.5"><Field label="Number of trades" value={raw.manualTrades || ''} onChange={set('manualTrades')} hint={`blank = ${filtered.length} logged`} /></div>
                 </div>
               ) : (
-                <p className="mt-2 text-[length:var(--sim-fs-xs)] leading-snug opacity-75">Every logged entry is replayed with your account above: Target pays 1st TP / 2nd TP, SL loses 1R.</p>
+                <p className="mt-2 text-[length:var(--sim-fs-xs)] leading-snug opacity-75">Every logged entry is replayed with your account above: Target pays 1st TP / 2nd TP, SL loses {positions > 1 ? `both trades (${positions}R)` : '1R'}.</p>
               )}
             </Card>
 
@@ -906,7 +909,7 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                     )}
 
                     <p className="px-1 text-[length:var(--sim-fs-xs)] leading-snug opacity-70">
-                      How it is worked out: risk per trade = lot × stop-loss pips × pip value. A Target entry pays its tagged RRR: {sim.tp2On && !sim.reduceOn ? <>Reduce quantity is off, so the lot is never reduced and every TP pays on the full lot: reached 2nd TP → 1:{sim.tp1} + 1:{sim.tp2} added together; reached only 1st TP → 1:{sim.tp1}; untagged → 1st TP.</> : <>reached 2nd TP → {sim.tp1Share}% at 1:{sim.tp1} and the rest at 1:{sim.tp2}; reached only 1st TP → {sim.tp1Share}% at 1:{sim.tp1}, the rest at break-even; untagged → 1st TP only.</>} SL entries lose 1R. This is a replay of your log, not a promise of future results.
+                      How it is worked out: risk per trade = lot × stop-loss pips × pip value. A Target entry pays its tagged RRR: {sim.tp2On && !sim.reduceOn ? <>Reduce quantity is off, so the lot is never reduced and every TP pays on the full lot: reached 2nd TP → 1:{sim.tp1} + 1:{sim.tp2} added together; reached only 1st TP → 1:{sim.tp1}; untagged → 1st TP.</> : <>reached 2nd TP → {sim.tp1Share}% at 1:{sim.tp1} and the rest at 1:{sim.tp2}; reached only 1st TP → {sim.tp1Share}% at 1:{sim.tp1}, the rest at break-even; untagged → 1st TP only.</>} {positions > 1 ? 'A stop loss hits both full-lot trades, so an SL entry loses 2R (both trades).' : 'SL entries lose 1R.'} This is a replay of your log, not a promise of future results.
                     </p>
                   </div>
                 )}
@@ -1028,7 +1031,7 @@ export default function StrategySimulation({ strategy, strategyEntries, year, mo
                         <span className="font-semibold">{t.date}</span>
                         <span className="font-bold">{sideOf(t, prepared.f)}</span>
                         <span className="font-extrabold" style={{ color: t.result === 'win' ? GREEN : t.result === 'loss' ? RED : 'inherit' }}>{t.result === 'win' ? 'Win' : t.result === 'loss' ? 'Loss' : 'BE'}</span>
-                        <span className="font-semibold opacity-75">{t.r > 0 ? `${t.r.toFixed(1)}R` : t.r < 0 ? '−1R' : '0R'}</span>
+                        <span className="font-semibold opacity-75">{t.r > 0 ? `${t.r.toFixed(1)}R` : t.r < 0 ? `−${Math.abs(t.r)}R` : '0R'}</span>
                         <span className="text-[length:var(--sim-fs-2xs)] opacity-60">{t.tp === 2 ? '1st TP + 2nd TP' : t.tp === 1 ? '1st TP' : ''}{i === 0 ? '' : ''}</span>
                         <span className="text-right font-extrabold" style={{ color: tone(t.pnl) }}>{money(t.pnl, 2)}</span>
                         <span className="text-right font-semibold">{plain(t.equity, 2)}</span>

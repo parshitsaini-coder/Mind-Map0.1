@@ -31,6 +31,7 @@ import { applyThemeVars } from './theme/tokens'
 import { isSupabaseConfigured } from './lib/supabaseClient'
 import { upsertProjectCloud, deleteProjectCloud } from './lib/projectCloudSync'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
+import LaunchScreen from './components/launcher/LaunchScreen'
 
 const TerminalScreen = lazy(() => import('./components/terminal/TerminalScreen'))
 
@@ -449,6 +450,7 @@ export default function App() {
         </Suspense>
       )}
       <ChecklistPanel />
+      <LaunchScreen />
     </div>
   )
 }

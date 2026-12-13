@@ -1,4 +1,4 @@
-import { rrLadder, combos, prepareTrades, simulate, leaderboard, filterCats, passesFilters, project, DEFAULT_SIM, riskPerTrade, cleanSim, winPayoutR, avgWinR, rankCats } from '../src/utils/strategySimulation.js'
+import { rrLadder, combos, prepareTrades, simulate, leaderboard, filterCats, passesFilters, project, DEFAULT_SIM, riskPerTrade, positionsOf, cleanSim, winPayoutR, avgWinR, rankCats } from '../src/utils/strategySimulation.js'
 
 let fail = 0
 const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m) } else console.log('ok  ', m) }
@@ -82,6 +82,17 @@ ok(cleanSim({ ...sim, tp2On: false, reduceOn: false }).tp1Share === 100, 'with 2
 const rOff = simulate(p.trades, { ...sim, tp1: 5, tp2: 10, reduceOn: false })
 ok(rOff.count === p.trades.length && rOff.trades.every((t) => t.result !== 'win' || t.pnl > 0), 'reduce off: every win pays something')
 ok(near(avgWinR({ ...noRed }, 0.5), 10), 'avgWinR with reduce off (half reach 2nd TP: 0.5*15 + 0.5*5)')
+
+// Reduce off + 2nd TP on = two full-lot trades: a stop-out loses BOTH (2R), a single position loses 1R.
+const two = { ...ex, tp2On: true, reduceOn: false }
+ok(positionsOf(two) === 2 && positionsOf({ ...ex, reduceOn: true }) === 1 && positionsOf({ ...two, tp2On: false }) === 1, 'positionsOf: 2 only with 2nd TP on and reduce off')
+const lossOnly = p.trades.filter((t) => t.result === 'loss')
+const l2 = simulate(lossOnly, two)
+ok(lossOnly.length > 0 && l2.trades.every((t) => near(t.pnl, -4) && t.r === -2), 'reduce off: SL with $2 risk loses $4 (both trades)')
+const l1 = simulate(lossOnly, { ...two, reduceOn: true })
+ok(l1.trades.every((t) => near(t.pnl, -2) && t.r === -1), 'reduce on: SL still loses $2 (one position)')
+const fee2 = simulate(lossOnly, { ...two, commission: 1 })
+ok(near(fee2.trades[0].pnl, -4 - 0.02), 'reduce off: commission is paid on both trades')
 
 // Best filters must not rank by RRR (it is an outcome, so 1:20+ would always look like 100% wins).
 const rc = rankCats(strategy)
