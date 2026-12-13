@@ -24,7 +24,7 @@ export const DEFAULT_SIM = {
   tp2: 10,
   tp1Share: 50,
   tp2On: true, // false = the whole position closes at the 1st TP
-  reduceOn: true, // false = no partial close at the 1st TP: the full lot runs to the 2nd TP
+  reduceOn: true, // false = no partial close: the whole lot exits at the highest TP the trade reached
   commission: 0,
   winMode: 'entries', // 'entries' = replay logged results, 'manual' = what-if win rate
   manualWin: 40,
@@ -100,6 +100,12 @@ export function reachedR(row, f) {
 // What one winning entry pays, in R.
 export function winPayoutR(reached, s) {
   const share = s.tp1Share / 100
+  // Reduce-quantity off: never split the lot. The whole position exits at the highest TP reached.
+  if (s.tp2On && s.reduceOn === false) {
+    if (reached == null || (reached >= s.tp1 && reached < s.tp2)) return { r: s.tp1, tp: 1 }
+    if (reached >= s.tp2) return { r: s.tp2, tp: 2 }
+    return { r: reached, tp: 0 }
+  }
   // No 2nd TP (off, or the whole lot already closed at the 1st): 1st TP only.
   if (!s.tp2On || share >= 1) {
     if (reached == null || reached >= s.tp1) return { r: s.tp1, tp: 1 }
@@ -297,6 +303,7 @@ function rng(seed) {
 
 // Average R of a winning trade given how many wins reach TP2.
 export const avgWinR = (s, tp2Share) => {
+  if (s.tp2On && s.reduceOn === false) return tp2Share * s.tp2 + (1 - tp2Share) * s.tp1
   const share = s.tp1Share / 100
   const both = share * s.tp1 + (1 - share) * s.tp2
   const one = share * s.tp1

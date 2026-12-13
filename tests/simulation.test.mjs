@@ -1,4 +1,4 @@
-import { rrLadder, combos, prepareTrades, simulate, leaderboard, filterCats, passesFilters, project, DEFAULT_SIM, riskPerTrade, cleanSim, winPayoutR } from '../src/utils/strategySimulation.js'
+import { rrLadder, combos, prepareTrades, simulate, leaderboard, filterCats, passesFilters, project, DEFAULT_SIM, riskPerTrade, cleanSim, winPayoutR, avgWinR } from '../src/utils/strategySimulation.js'
 
 let fail = 0
 const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m) } else console.log('ok  ', m) }
@@ -68,16 +68,19 @@ ok(pr.p50.length === 101 && pr.p10[100] <= pr.p50[100] && pr.p50[100] <= pr.p90[
 ok(near(pr.expected, 100 * (0.5 * pr.winPnl + 0.5 * pr.lossPnl)), 'expected value')
 const be = project({ ...sim, manualWin: 50 }, 0.5, 10).breakEvenWin
 ok(be > 0 && be < 100, 'break-even win % sane')
-// Reduce-quantity switch: off = no partial close, the full lot runs to the 2nd TP.
+// Reduce-quantity switch: off = no partial close, the whole lot exits at the highest TP reached.
 const noRed = cleanSim({ ...sim, tp1: 5, tp2: 10, tp1Share: 40, reduceOn: false })
-ok(noRed.reduceOn === false && noRed.tp1Share === 0, 'reduce off -> 0% closed at 1st TP')
-ok(near(winPayoutR(10, noRed).r, 10) && winPayoutR(10, noRed).tp === 2, 'reduce off: reaching 2nd TP pays the whole lot at 2nd TP R')
-ok(near(winPayoutR(5, noRed).r, 0), 'reduce off: stopping at 1st TP pays break-even')
+ok(noRed.reduceOn === false && noRed.tp1Share === 0, 'reduce off -> nothing is split at the 1st TP')
+ok(near(winPayoutR(10, noRed).r, 10) && winPayoutR(10, noRed).tp === 2, 'reduce off: reached 2nd TP -> whole lot at 2nd TP')
+ok(near(winPayoutR(5, noRed).r, 5) && winPayoutR(5, noRed).tp === 1, 'reduce off: reached only 1st TP -> whole lot at 1st TP (not 0)')
+ok(near(winPayoutR(null, noRed).r, 5), 'reduce off: untagged win -> whole lot at 1st TP')
+ok(near(winPayoutR(3, noRed).r, 3) && winPayoutR(3, noRed).tp === 0, 'reduce off: below 1st TP closes at its own R')
 ok(cleanSim({ ...sim, tp1Share: 40 }).tp1Share === 40 && cleanSim({ ...sim, tp1Share: 40 }).reduceOn === true, 'reduce on (default) keeps the % and old saves still work')
 ok(cleanSim({ ...sim, tp2On: false, reduceOn: false }).tp1Share === 100, 'with 2nd TP off the whole lot still closes at 1st TP')
 const rOff = simulate(p.trades, { ...sim, tp1: 5, tp2: 10, reduceOn: false })
-const rOn = simulate(p.trades, { ...sim, tp1: 5, tp2: 10, tp1Share: 100, reduceOn: true })
-ok(Number.isFinite(rOff.net) && rOff.count === rOn.count, 'simulation runs with reduce off')
+const wins = rOff.trades.filter((t) => t.pnl > 0).length
+ok(rOff.count === p.trades.length && wins === rOff.wins && rOff.trades.every((t) => t.result !== 'win' || t.pnl > 0), 'reduce off: every win pays something')
+ok(near(avgWinR({ ...noRed }, 0.5), 7.5) , 'avgWinR with reduce off')
 
 const empty = simulate([], sim)
 ok(empty.count === 0 && empty.winRate === null && empty.net === 0, 'empty month')
