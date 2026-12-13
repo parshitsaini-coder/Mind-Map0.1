@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Microscope, Scale, X } from 'lucide-react'
+import { LayoutDashboard, Microscope, Scale, X } from 'lucide-react'
 import { AnimatePresence } from 'framer-motion'
 import ProfitSlPopup from './ProfitSlPopup'
+import AdvancedDashboard from './AdvancedDashboard'
 import { CountUp } from '../trade-analysis/analysis/primitives'
 import { categoriesOf, rowHasOption, rowHasValue, rowsForMonth } from '../../utils/strategyBreakdown'
 
@@ -143,6 +144,7 @@ function FieldCard({ options, stats, total, hasResult }) {
 export default function StrategyDeepAnalysis({ strategy, strategyEntries, year, month, monthLabel, onClose, panelClass = '', panelStyle }) {
   const [scope, setScope] = useState('month')
   const [psOpen, setPsOpen] = useState(false)
+  const [dashOpen, setDashOpen] = useState(false)
   const closeRef = useRef(null)
   const closeFn = useRef(onClose)
   useEffect(() => {
@@ -217,6 +219,11 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year, 
             <Scale size={11} style={{ color: 'var(--ta-accent)' }} /> Profit vs SL
           </button>
         )}
+        {data.total > 0 && (
+          <button type="button" onClick={() => setDashOpen(true)} className="flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[9px] font-bold sm:px-2.5 sm:text-[10px]" style={{ backgroundColor: 'var(--ta-bg)', color: 'var(--ta-ink)' }}>
+            <LayoutDashboard size={11} style={{ color: 'var(--ta-accent)' }} /> Dashboard
+          </button>
+        )}
         <div className="ml-auto flex rounded-full p-0.5" style={{ backgroundColor: 'var(--ta-bg)' }}>
           {[['month', monthLabel], ['all', 'All months']].map(([id, label]) => (
             <button
@@ -266,6 +273,7 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year, 
       </div>
       <AnimatePresence>
         {psOpen && <ProfitSlPopup strategy={strategy} rows={data.rows} result={data.result} scopeLabel={scope === 'month' ? monthLabel : 'All months'} onClose={() => setPsOpen(false)} />}
+        {dashOpen && <AdvancedDashboard strategy={strategy} rows={data.rows} result={data.result} scopeLabel={scope === 'month' ? monthLabel : 'All months'} onClose={() => setDashOpen(false)} />}
       </AnimatePresence>
     </motion.div>
   )
