@@ -193,7 +193,12 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year, 
     })
     // The field that decides win/loss would only ever read 0% / 100% against itself.
     const resultField = useSl ? sl.fieldId : oc?.fieldId
-    return { columns, fields, total: rows.length, hasResult: useSl || !!oc, resultField, rows, result }
+    // The dashboard has its own Month / All months switch, so it gets both row sets and one result rule built on the larger set.
+    const rowsAll = Object.values(strategyEntries || {}).filter((row) => rowHasValue(strategy, row))
+    const rowsMonth = rowsForMonth(strategyEntries, year, month).map((r) => r.row).filter((row) => rowHasValue(strategy, row))
+    const useSlAll = !!sl && rowsAll.some((r) => rowHasOption(r, sl, 'sl') || rowHasOption(r, sl, 'target'))
+    const resultAll = (row) => (useSlAll ? (rowHasOption(row, sl, 'target') ? 'win' : rowHasOption(row, sl, 'sl') ? 'loss' : null) : oc ? row[oc.fieldId] : null)
+    return { columns, fields, total: rows.length, hasResult: useSl || !!oc, resultField, rows, result, rowsAll, rowsMonth, resultAll }
   }, [strategy, strategyEntries, year, month, scope])
 
   const grid = { gridTemplateColumns: `repeat(${data.columns.length}, minmax(0, 1fr))` }
@@ -273,7 +278,7 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year, 
       </div>
       <AnimatePresence>
         {psOpen && <ProfitSlPopup strategy={strategy} rows={data.rows} result={data.result} scopeLabel={scope === 'month' ? monthLabel : 'All months'} onClose={() => setPsOpen(false)} />}
-        {dashOpen && <AdvancedDashboard strategy={strategy} rows={data.rows} result={data.result} scopeLabel={scope === 'month' ? monthLabel : 'All months'} onClose={() => setDashOpen(false)} />}
+        {dashOpen && <AdvancedDashboard strategy={strategy} rowsMonth={data.rowsMonth} rowsAll={data.rowsAll} result={data.resultAll} monthLabel={monthLabel} initialScope={scope} onClose={() => setDashOpen(false)} />}
       </AnimatePresence>
     </motion.div>
   )
