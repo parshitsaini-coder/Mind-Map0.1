@@ -1002,7 +1002,7 @@ body {
    clipped, never wrapped, so the row can never silently grow and break
    the offset). */
 :root {
-  --st-row1-h: 26px;
+  --st-row1-h: 34px;
   /* motion tokens (Strategy Tester) */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
