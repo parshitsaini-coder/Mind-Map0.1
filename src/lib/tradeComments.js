@@ -39,7 +39,7 @@ export async function fetchComments(shareId) {
   return { data: data || [] }
 }
 
-export async function postComment({ shareId, tradeId, name, body }) {
+export async function postComment({ shareId, tradeId, name, body, parentId = null }) {
   if (!isSupabaseConfigured) return { error: 'Cloud is not set up.' }
   const { data, error } = await supabase.rpc('add_trade_comment', {
     p_share_id: shareId,
@@ -47,6 +47,8 @@ export async function postComment({ shareId, tradeId, name, body }) {
     p_name: name,
     p_body: body,
     p_token: getCommentToken(),
+    // only sent for replies, so plain comments still work before supabase-trade-opinions-v2.sql is run
+    ...(parentId ? { p_parent_id: parentId } : {}),
   })
   if (error) {
     const missing = /function .*add_trade_comment|schema cache|does not exist/i.test(error.message || '')
@@ -54,6 +56,19 @@ export async function postComment({ shareId, tradeId, name, body }) {
   }
   const row = Array.isArray(data) ? data[0] : data
   return { data: row }
+}
+
+export const REACTION_EMOJIS = ['👍', '❤️', '🔥', '😂', '😮', '🎯']
+
+// Toggles my reaction; resolves { data: { '👍': { n, mine }, ... } } for that comment.
+export async function toggleReaction(commentId, emoji) {
+  if (!isSupabaseConfigured) return { error: 'Cloud is not set up.' }
+  const { data, error } = await supabase.rpc('toggle_trade_reaction', { p_comment_id: commentId, p_emoji: emoji, p_token: getCommentToken() })
+  if (error) {
+    const missing = /function .*toggle_trade_reaction|schema cache|does not exist/i.test(error.message || '')
+    return { error: missing ? 'Reactions are not set up yet — owner must run supabase-trade-opinions-v2.sql.' : error.message }
+  }
+  return { data: data || {} }
 }
 
 export async function removeComment(commentId) {

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
-import { X, Send, Trash2, MessagesSquare, Loader2, Check, Pencil } from 'lucide-react'
-import { postComment, removeComment, getSavedCommentName, saveCommentName, COMMENT_MAX, NAME_MAX } from '../../lib/tradeComments'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion'
+import { ZoomIn, CornerDownRight, SmilePlus, X, Send, Trash2, MessagesSquare, Loader2, Check, Pencil } from 'lucide-react'
+import { useUiStore } from '../../store/uiStore'
+import { postComment, removeComment, toggleReaction, REACTION_EMOJIS, getSavedCommentName, saveCommentName, COMMENT_MAX, NAME_MAX } from '../../lib/tradeComments'
 
 const AVATAR_COLORS = ['#eb5e28', '#2a9d8f', '#6c5ce7', '#e17055', '#0984e3', '#d63384', '#5f8a52', '#b8860b']
 const colorFor = (name) => {
@@ -19,9 +20,153 @@ function timeAgo(iso) {
   return new Date(iso).toLocaleDateString()
 }
 
+
+// Apple-style critically damped springs: no wobble for UI that just moves, a touch of
+// bounce only where the user's own tap caused it (reaction pop).
+const SHEET_SPRING = { type: 'spring', stiffness: 460, damping: 42, mass: 0.85 }
+const POP_SPRING = { type: 'spring', stiffness: 620, damping: 26 }
+const ROW_SPRING = { type: 'spring', stiffness: 520, damping: 40 }
+
+// One reaction chip: emoji + count. Count rolls up/down when it changes.
+function ReactionChip({ emoji, n, mine, onTap, reduce }) {
+  return (
+    <motion.button
+      type="button"
+      layout={!reduce}
+      onClick={onTap}
+      aria-pressed={mine}
+      aria-label={`${emoji} ${n}`}
+      initial={reduce ? false : { scale: 0.4, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      exit={reduce ? { opacity: 0 } : { scale: 0.4, opacity: 0 }}
+      whileTap={reduce ? undefined : { scale: 0.86 }}
+      transition={POP_SPRING}
+      className="flex h-6 items-center gap-1 rounded-full border px-1.5 text-[11px] font-semibold"
+      style={{
+        borderColor: mine ? 'var(--ta-accent)' : 'color-mix(in srgb, var(--ta-slate) 40%, transparent)',
+        backgroundColor: mine ? 'color-mix(in srgb, var(--ta-accent) 16%, transparent)' : 'transparent',
+        color: mine ? 'var(--ta-accent)' : 'var(--ta-ink)',
+      }}
+    >
+      <span className="text-[13px] leading-none">{emoji}</span>
+      <span className="relative inline-flex h-[14px] min-w-[8px] items-center overflow-hidden tabular-nums">
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={n}
+            initial={reduce ? false : { y: 10, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={reduce ? { opacity: 0 } : { y: -10, opacity: 0 }}
+            transition={{ duration: 0.16, ease: 'easeOut' }}
+          >
+            {n}
+          </motion.span>
+        </AnimatePresence>
+      </span>
+    </motion.button>
+  )
+}
+
+function CommentRow({ c, isReply, reduce, deletingId, onDelete, onReply, onReact }) {
+  const [picker, setPicker] = useState(false)
+  const reactions = c.reactions || {}
+  const keys = Object.keys(reactions).filter((k) => reactions[k]?.n > 0)
+  return (
+    <motion.li
+      layout={reduce ? false : 'position'}
+      initial={reduce ? false : { opacity: 0, y: 14, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0, marginTop: 0 }}
+      transition={ROW_SPRING}
+      className="flex gap-2"
+    >
+      <span className={`mt-0.5 flex shrink-0 items-center justify-center rounded-full font-bold text-white ${isReply ? 'h-6 w-6 text-[10px]' : 'h-7 w-7 text-[11px]'}`} style={{ backgroundColor: colorFor(c.author_name) }}>
+        {c.author_name.trim().charAt(0).toUpperCase() || '?'}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1.5 text-[11px]">
+          <span className="truncate font-bold">{c.author_name}</span>
+          <span style={{ color: 'var(--ta-slate)' }} title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</span>
+          {c.can_delete && (
+            <button
+              onClick={() => onDelete(c.id)}
+              disabled={deletingId === c.id}
+              title="Delete comment"
+              aria-label="Delete comment"
+              className="ml-auto flex h-6 w-6 items-center justify-center rounded text-[#c1443c] hover:bg-[#c1443c]/10 disabled:opacity-50"
+            >
+              {deletingId === c.id ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+            </button>
+          )}
+        </p>
+        <p className="whitespace-pre-wrap break-words text-[12.5px] leading-snug">{c.body}</p>
+
+        <div className="relative mt-1 flex flex-wrap items-center gap-1">
+          <AnimatePresence initial={false}>
+            {keys.map((k) => (
+              <ReactionChip key={k} emoji={k} n={reactions[k].n} mine={!!reactions[k].mine} reduce={reduce} onTap={() => onReact(c.id, k)} />
+            ))}
+          </AnimatePresence>
+
+          <motion.button
+            type="button"
+            whileTap={reduce ? undefined : { scale: 0.88 }}
+            onClick={() => setPicker((v) => !v)}
+            aria-label="Add reaction"
+            aria-expanded={picker}
+            className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-black/10"
+            style={{ color: 'var(--ta-slate)' }}
+          >
+            <SmilePlus size={14} />
+          </motion.button>
+          <button
+            type="button"
+            onClick={() => onReply(c)}
+            className="flex h-6 items-center gap-1 rounded-full px-1.5 text-[11px] font-semibold hover:bg-black/10"
+            style={{ color: 'var(--ta-slate)' }}
+          >
+            <CornerDownRight size={12} /> Reply
+          </button>
+
+        </div>
+        {/* Emoji picker — unfolds in the flow (never clipped by the scroll area) */}
+        <AnimatePresence initial={false}>
+          {picker && (
+            <motion.div
+              initial={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
+              animate={reduce ? { opacity: 1 } : { height: 38, opacity: 1 }}
+              exit={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
+              transition={ROW_SPRING}
+              className="overflow-hidden"
+            >
+              <div className="mt-1 inline-flex gap-0.5 rounded-full border p-0.5" style={{ backgroundColor: 'var(--ta-bg)', borderColor: 'color-mix(in srgb, var(--ta-slate) 40%, transparent)' }}>
+                {REACTION_EMOJIS.map((e, i) => (
+                  <motion.button
+                    key={e}
+                    type="button"
+                    initial={reduce ? false : { opacity: 0, y: 8, scale: 0.6 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ ...POP_SPRING, delay: reduce ? 0 : i * 0.025 }}
+                    whileHover={reduce ? undefined : { scale: 1.2, y: -2 }}
+                    whileTap={reduce ? undefined : { scale: 0.85 }}
+                    onClick={() => { setPicker(false); onReact(c.id, e) }}
+                    aria-label={`React ${e}`}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-[18px] leading-none"
+                  >
+                    {e}
+                  </motion.button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </motion.li>
+  )
+}
+
 // Comment thread for one trade card on a Public Opinion link. A bottom sheet on
 // phones, a centred dialog from `sm` up. Visitors need no account — just a name.
-export default function TradeCommentsSheet({ trade, shareId, comments, onClose, onPosted, onDeleted }) {
+export default function TradeCommentsSheet({ trade, shareId, comments, onClose, onPosted, onDeleted, onReactionsChanged, maskCorner = true }) {
   // Name is remembered on this device (localStorage): typed once, then every later
   // visit shows "Commenting as <name> · Change" instead of an empty field.
   const [name, setName] = useState(getSavedCommentName)
@@ -31,6 +176,29 @@ export default function TradeCommentsSheet({ trade, shareId, comments, onClose, 
   const [err, setErr] = useState('')
   const [deletingId, setDeletingId] = useState(null)
   const listRef = useRef(null)
+  const taRef = useRef(null)
+  const reduce = useReducedMotion()
+  const dragControls = useDragControls()
+  const [replyTo, setReplyTo] = useState(null) // { id, name }
+
+  // Threads: roots in time order, replies (one level) under their root.
+  const { roots, repliesOf } = useMemo(() => {
+    const ids = new Set(comments.map((c) => c.id))
+    const map = new Map()
+    const rs = []
+    for (const c of comments) {
+      if (c.parent_id && ids.has(c.parent_id)) {
+        if (!map.has(c.parent_id)) map.set(c.parent_id, [])
+        map.get(c.parent_id).push(c)
+      } else rs.push(c)
+    }
+    return { roots: rs, repliesOf: map }
+  }, [comments])
+  // Chart images of this trade (setup + result), tap to open the zoom viewer.
+  const charts = [
+    { url: trade.screenshotUrl, label: 'Setup' },
+    { url: trade.resultImageUrl, label: 'Result' },
+  ].filter((c) => c.url)
 
   // Esc closes; background page doesn't scroll while the sheet is open.
   useEffect(() => {
@@ -47,6 +215,27 @@ export default function TradeCommentsSheet({ trade, shareId, comments, onClose, 
     if (el) el.scrollTop = el.scrollHeight
   }, [comments.length])
 
+  // Optimistic: the chip flips instantly, then the server's answer replaces it (revert on error).
+  const react = async (id, emoji) => {
+    const cur = comments.find((c) => c.id === id)
+    if (!cur) return
+    const before = cur.reactions || {}
+    const had = !!before[emoji]?.mine
+    const nextN = Math.max(0, (before[emoji]?.n || 0) + (had ? -1 : 1))
+    const next = { ...before }
+    if (nextN === 0) delete next[emoji]
+    else next[emoji] = { n: nextN, mine: !had }
+    onReactionsChanged?.(id, next)
+    const { data, error } = await toggleReaction(id, emoji)
+    if (error) { onReactionsChanged?.(id, before); setErr(error); return }
+    onReactionsChanged?.(id, data)
+  }
+
+  const startReply = (c) => {
+    setReplyTo({ id: c.id, name: c.author_name })
+    setTimeout(() => taRef.current?.focus(), 30)
+  }
+
   const canSend = !busy && name.trim().length > 0 && text.trim().length > 0
 
   const saveName = () => {
@@ -61,12 +250,13 @@ export default function TradeCommentsSheet({ trade, shareId, comments, onClose, 
     if (!canSend) return
     setBusy(true)
     setErr('')
-    const { data, error } = await postComment({ shareId, tradeId: trade.id, name: name.trim(), body: text.trim() })
+    const { data, error } = await postComment({ shareId, tradeId: trade.id, name: name.trim(), body: text.trim(), parentId: replyTo?.id || null })
     setBusy(false)
     if (error) { setErr(error); return }
     saveCommentName(name.trim())
     setEditingName(false)
     setText('')
+    setReplyTo(null)
     if (data) onPosted(data)
   }
 
@@ -84,23 +274,37 @@ export default function TradeCommentsSheet({ trade, shareId, comments, onClose, 
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.18 }}
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 backdrop-blur-sm sm:items-center sm:p-4"
+      transition={{ duration: 0.2 }}
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 sm:items-center sm:p-4"
       onClick={onClose}
     >
       <motion.div
-        initial={{ y: 60, opacity: 0.6, scale: 0.98 }}
-        animate={{ y: 0, opacity: 1, scale: 1 }}
-        exit={{ y: 40, opacity: 0 }}
-        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+        initial={reduce ? { opacity: 0 } : { y: '100%' }}
+        animate={reduce ? { opacity: 1 } : { y: 0 }}
+        exit={reduce ? { opacity: 0 } : { y: '100%' }}
+        transition={SHEET_SPRING}
+        // Pull the grabber / header down to dismiss: follows the finger 1:1, then the
+        // release velocity decides (projected landing point), like a native sheet.
+        drag={reduce ? false : 'y'}
+        dragListener={false}
+        dragControls={dragControls}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.7 }}
+        dragMomentum={false}
+        onDragEnd={(_, info) => { if (info.offset.y + info.velocity.y * 0.2 > 140) onClose() }}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label={`Comments on ${trade.pair}`}
         className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:max-h-[82vh] sm:max-w-[460px] sm:rounded-2xl"
         style={{ backgroundColor: 'var(--ta-surface)', borderColor: 'var(--ta-slate)', color: 'var(--ta-ink)' }}
       >
-        {/* Header */}
-        <div className="flex shrink-0 items-center gap-2 border-b px-3.5 py-2.5" style={{ borderColor: 'var(--ta-slate)' }}>
+        {/* Header (also the drag handle on phones) */}
+        <div
+          onPointerDown={(e) => { if (!reduce && !e.target.closest('button')) dragControls.start(e) }}
+          className="shrink-0 touch-none border-b" style={{ borderColor: 'var(--ta-slate)' }}
+        >
+          <span aria-hidden className="mx-auto mt-1.5 block h-1 w-9 rounded-full sm:hidden" style={{ backgroundColor: 'color-mix(in srgb, var(--ta-slate) 50%, transparent)' }} />
+        <div className="flex items-center gap-2 px-3.5 py-2.5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: 'color-mix(in srgb, var(--ta-accent) 16%, transparent)', color: 'var(--ta-accent)' }}>
             <MessagesSquare size={16} />
           </span>
@@ -118,6 +322,31 @@ export default function TradeCommentsSheet({ trade, shareId, comments, onClose, 
             <X size={17} />
           </button>
         </div>
+        </div>
+
+        {/* Chart image(s) — tap to open the full-screen zoom viewer */}
+        {charts.length > 0 && (
+          <div className="ta-scroll flex shrink-0 justify-center gap-2 overflow-x-auto border-b px-3.5 py-2" style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'var(--ta-bg)' }}>
+            {charts.map((c) => (
+              <button
+                key={c.label}
+                type="button"
+                onClick={() => useUiStore.getState().openImageLightbox(c.url)}
+                title={`Zoom ${c.label.toLowerCase()} chart`}
+                aria-label={`Zoom ${c.label} chart`}
+                className="group relative inline-block shrink-0 cursor-zoom-in overflow-hidden rounded-lg border"
+                style={{ borderColor: 'var(--ta-slate)' }}
+              >
+                <img src={c.url} alt={`${c.label} chart`} className="block max-h-[17dvh] max-w-full object-contain" style={{ maxWidth: charts.length > 1 ? '60vw' : '100%' }} />
+                {maskCorner && (
+                  <span aria-hidden className="pointer-events-none absolute left-0 top-0 h-[6%] w-[16%] backdrop-blur-[6px]" style={{ background: 'rgba(150,150,150,0.4)' }} />
+                )}
+                <span className="absolute left-1 bottom-1 rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white">{c.label}</span>
+                <span className="absolute bottom-1 right-1 flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-semibold text-white"><ZoomIn size={10} /> Zoom</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Thread */}
         <div ref={listRef} className="ta-scroll min-h-[120px] flex-1 overflow-y-auto px-3.5 py-3">
@@ -128,40 +357,29 @@ export default function TradeCommentsSheet({ trade, shareId, comments, onClose, 
               <p className="max-w-[240px] text-[11px]" style={{ color: 'var(--ta-slate)' }}>Is trade par apna opinion neeche likho — setup, entry, SL, kuch bhi.</p>
             </div>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-3.5">
               <AnimatePresence initial={false}>
-                {comments.map((c) => (
-                  <motion.li
-                    key={c.id}
-                    layout
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="flex gap-2"
-                  >
-                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ backgroundColor: colorFor(c.author_name) }}>
-                      {c.author_name.trim().charAt(0).toUpperCase() || '?'}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1.5 text-[11px]">
-                        <span className="truncate font-bold">{c.author_name}</span>
-                        <span style={{ color: 'var(--ta-slate)' }} title={new Date(c.created_at).toLocaleString()}>{timeAgo(c.created_at)}</span>
-                        {c.can_delete && (
-                          <button
-                            onClick={() => del(c.id)}
-                            disabled={deletingId === c.id}
-                            title="Delete comment"
-                            aria-label="Delete comment"
-                            className="ml-auto flex h-6 w-6 items-center justify-center rounded text-[#c1443c] hover:bg-[#c1443c]/10 disabled:opacity-50"
-                          >
-                            {deletingId === c.id ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-                          </button>
+                {roots.map((c) => {
+                  const kids = repliesOf.get(c.id) || []
+                  return (
+                    <li key={c.id} className="list-none">
+                      <ul className="flex flex-col gap-2.5">
+                        <CommentRow c={c} reduce={reduce} deletingId={deletingId} onDelete={del} onReply={startReply} onReact={react} />
+                        {kids.length > 0 && (
+                          <li className="ml-3.5 border-l-2 pl-2.5" style={{ borderColor: 'color-mix(in srgb, var(--ta-slate) 30%, transparent)' }}>
+                            <ul className="flex flex-col gap-2.5">
+                              <AnimatePresence initial={false}>
+                                {kids.map((k) => (
+                                  <CommentRow key={k.id} c={k} isReply reduce={reduce} deletingId={deletingId} onDelete={del} onReply={startReply} onReact={react} />
+                                ))}
+                              </AnimatePresence>
+                            </ul>
+                          </li>
                         )}
-                      </p>
-                      <p className="whitespace-pre-wrap break-words text-[12.5px] leading-snug">{c.body}</p>
-                    </div>
-                  </motion.li>
-                ))}
+                      </ul>
+                    </li>
+                  )
+                })}
               </AnimatePresence>
             </ul>
           )}
@@ -203,12 +421,30 @@ export default function TradeCommentsSheet({ trade, shareId, comments, onClose, 
               </button>
             </div>
           )}
+          <AnimatePresence initial={false}>
+            {replyTo && (
+              <motion.div
+                key="replying"
+                initial={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                animate={reduce ? { opacity: 1 } : { height: 28, opacity: 1 }}
+                exit={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                transition={ROW_SPRING}
+                className="mb-1 flex items-center gap-1.5 overflow-hidden rounded-lg px-2 text-[11px]"
+                style={{ backgroundColor: 'color-mix(in srgb, var(--ta-accent) 12%, transparent)', color: 'var(--ta-accent)' }}
+              >
+                <CornerDownRight size={12} className="shrink-0" />
+                <span className="min-w-0 flex-1 truncate">Replying to <b>{replyTo.name}</b></span>
+                <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply" className="flex h-6 w-6 shrink-0 items-center justify-center rounded hover:bg-black/10"><X size={12} /></button>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <div className="flex items-end gap-2">
             <textarea
+              ref={taRef}
               value={text}
               onChange={(e) => setText(e.target.value.slice(0, COMMENT_MAX))}
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send() } }}
-              placeholder="Write your opinion…"
+              placeholder={replyTo ? `Reply to ${replyTo.name}…` : 'Write your opinion…'}
               aria-label="Your opinion"
               rows={2}
               className="min-h-[52px] max-h-32 flex-1 resize-none rounded-lg border bg-transparent px-2.5 py-2 text-[16px] outline-none focus:ring-1 sm:text-[12.5px]"

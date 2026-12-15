@@ -1,4 +1,6 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'framer-motion'
+import 'motion-icons-react/style.css'
+import { MotionIcon } from 'motion-icons-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   RefreshCw,
@@ -14,6 +16,7 @@ import {
   Eye,
   CalendarClock,
   MessagesSquare,
+  ArrowUp,
 } from 'lucide-react'
 import { fetchTradeShare, registerTradeShareView, fetchTradeShareViewCount } from '../../lib/tradeShare'
 import { tradeThemeCssVars, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
@@ -92,18 +95,28 @@ export default function TradeShareView({ shareId }) {
   // ShareAnalysisWidgets.jsx for why this can't just reuse the editor's
   // own Analysis tab.
   const [view, setView] = useState('cards')
+  // Status filter chips in the top bar: all | pending | sl | target
+  const [statusFilter, setStatusFilter] = useState('all')
+  const reduceMotion = useReducedMotion()
 
-  // Phones: lay the page out on a wider virtual screen (480px) so the browser scales
-  // everything down ~18% — same effect as a higher screen resolution. Done through the
-  // viewport meta so sticky header, vh units and fixed sheets keep working natively.
+  // Smooth scrolling for the whole shared page (anchored to this view only), a thin
+  // progress line under the header, and a back-to-top button after the first screen.
+  const { scrollYProgress } = useScroll()
+  const progress = useSpring(scrollYProgress, { stiffness: 260, damping: 40, mass: 0.6 })
+  const [showTop, setShowTop] = useState(false)
   useEffect(() => {
-    if (typeof window === 'undefined' || window.innerWidth > 640) return undefined
-    const meta = document.querySelector('meta[name="viewport"]')
-    if (!meta) return undefined
-    const prev = meta.getAttribute('content')
-    meta.setAttribute('content', 'width=480, viewport-fit=cover')
-    return () => meta.setAttribute('content', prev)
-  }, [])
+    const root = document.documentElement
+    const prev = root.style.scrollBehavior
+    root.style.scrollBehavior = reduceMotion ? 'auto' : 'smooth'
+    let raf = 0
+    const onScroll = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => setShowTop(window.scrollY > 480))
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => { root.style.scrollBehavior = prev; window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf) }
+  }, [reduceMotion])
+
 
   // Public Opinion links (filters.opinion): a comment thread under every card.
   // Hooks stay up here, before the loading/error early-returns below.
@@ -225,6 +238,15 @@ export default function TradeShareView({ shareId }) {
 
     return { total, buy, sell, winRate, wins, slHit, pending, pnlGroups }
   }, [trades])
+
+  const visibleTrades = useMemo(() => {
+    if (statusFilter === 'all') return trades
+    return trades.filter((t) => {
+      if (statusFilter === 'target') return t.status === 'Target Hit'
+      if (statusFilter === 'sl') return t.status === 'SL Hit'
+      return t.status !== 'Target Hit' && t.status !== 'SL Hit'
+    })
+  }, [trades, statusFilter])
 
   if (state.status === 'loading') {
     return (
@@ -355,15 +377,16 @@ export default function TradeShareView({ shareId }) {
           animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.4, ease: 'easeOut' }}
           className="sticky top-0 z-20 border-b"
-          style={{ backgroundColor: 'var(--ta-surface)', borderColor: 'var(--ta-slate)' }}
+          style={{ backgroundColor: 'color-mix(in srgb, var(--ta-surface) 93%, transparent)', backdropFilter: 'blur(16px) saturate(160%)', WebkitBackdropFilter: 'blur(16px) saturate(160%)', borderColor: 'var(--ta-slate)' }}
         >
+        <div className="ta-zoom">
         <div className="flex h-11 items-center gap-1.5 px-2.5 sm:gap-2 sm:px-3">
           <motion.div
             className="shrink-0"
             animate={{ rotate: [0, -6, 6, -3, 0] }}
             transition={{ duration: 2.4, repeat: Infinity, repeatDelay: 4, ease: 'easeInOut' }}
           >
-            <TrendingUp size={15} style={{ color: 'var(--ta-accent)' }} />
+            <MotionIcon name="TrendingUp" size={15} color="var(--ta-accent)" entrance="fadeInLeft" />
           </motion.div>
           <span className="min-w-0 truncate text-[12px] font-semibold" style={{ color: 'var(--ta-ink)' }}>
             {opinion ? (
@@ -394,17 +417,50 @@ export default function TradeShareView({ shareId }) {
               className="flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
               style={{ backgroundColor: 'var(--ta-bg)', color: 'var(--ta-slate)' }}
             >
-              <Eye size={11} />
+              <MotionIcon name="Eye" size={11} animation="pulse" animationDuration={2600} />
               {viewCount}
               <span className="hidden sm:inline">view{viewCount === 1 ? '' : 's'}</span>
             </motion.span>
+          )}
+          {trades.length > 0 && view === 'cards' && (
+            <div className="mx-auto flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ backgroundColor: 'var(--ta-bg)' }}>
+              {[
+                { id: 'all', label: 'All', color: 'var(--ta-accent)' },
+                { id: 'pending', label: 'Pending', color: '#d97706' },
+                { id: 'sl', label: 'SL', color: '#dc2626' },
+                { id: 'target', label: 'Target', color: '#16a34a' },
+              ].map((f) => {
+                const on = statusFilter === f.id
+                return (
+                  <motion.button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setStatusFilter(f.id)}
+                    whileTap={reduceMotion ? undefined : { scale: 0.92 }}
+                    aria-pressed={on}
+                    className="relative shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
+                    style={{ color: on ? '#fff' : 'var(--ta-slate)', transition: 'color 160ms ease-out' }}
+                  >
+                    {on && (
+                      <motion.span
+                        layoutId="ts-filter-pill"
+                        transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+                        className="absolute inset-0 rounded-full"
+                        style={{ backgroundColor: f.color }}
+                      />
+                    )}
+                    <span className="relative">{f.label}</span>
+                  </motion.button>
+                )
+              })}
+            </div>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             {trades.length > 0 && (
               <div className="flex items-center gap-0.5 rounded-full p-0.5" style={{ backgroundColor: 'var(--ta-bg)' }}>
                 {[
-                  { id: 'cards', label: 'Cards', icon: LayoutGrid },
-                  { id: 'analysis', label: 'Analysis', icon: BarChart3 },
+                  { id: 'cards', label: 'Cards', iconName: 'LayoutGrid' },
+                  { id: 'analysis', label: 'Analysis', iconName: 'BarChart3' },
                 ].map((tab) => {
                   const active = view === tab.id
                   return (
@@ -426,7 +482,7 @@ export default function TradeShareView({ shareId }) {
                           style={{ backgroundColor: 'var(--ta-accent)' }}
                         />
                       )}
-                      <tab.icon size={14} className="relative" />
+                      <MotionIcon key={active ? 'on' : 'off'} name={tab.iconName} size={14} entrance={active ? 'zoomIn' : null} className="relative" />
                     </motion.button>
                   )
                 })}
@@ -447,7 +503,7 @@ export default function TradeShareView({ shareId }) {
               className="flex h-7 items-center justify-center gap-1 rounded-full px-2 text-[10px] font-medium sm:px-2.5"
               style={{ backgroundColor: 'var(--ta-bg)', color: 'var(--ta-ink)' }}
             >
-              <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
+              <MotionIcon name="RefreshCw" size={13} animation={refreshing ? 'spin' : 'none'} animationDuration={900} />
               <span className="hidden sm:inline">Refresh</span>
             </motion.button>
           </div>
@@ -457,19 +513,22 @@ export default function TradeShareView({ shareId }) {
           className="flex items-center justify-center gap-1 border-t py-0.5 text-[9.5px] md:hidden"
           style={{ color: 'var(--ta-slate)', borderColor: 'color-mix(in srgb, var(--ta-slate) 25%, transparent)' }}
         >
-          <CalendarClock size={10} />
+          <MotionIcon name="CalendarClock" size={10} entrance="fadeIn" />
           {expiresAt ? `Expires ${new Date(expiresAt).toLocaleDateString()}` : 'View only'}
         </div>
         {/* Stats live inside the sticky header, so they stay put while cards scroll. */}
         {trades.length > 0 && <ViewerStatsBar stats={stats} />}
+        </div>
+        <motion.div aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] origin-left" style={{ scaleX: progress, backgroundColor: 'var(--ta-accent)' }} />
         </motion.div>
 
+        <div className="ta-zoom">
         {opinion && view === 'cards' && trades.length > 0 && (
           <div
             className="flex items-center justify-center gap-1.5 border-b px-3 py-1.5 text-center text-[11px] font-medium"
             style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'color-mix(in srgb, var(--ta-accent) 10%, transparent)', color: 'var(--ta-ink)' }}
           >
-            <MessagesSquare size={12} className="shrink-0" style={{ color: 'var(--ta-accent)' }} />
+            <MotionIcon name="MessagesSquare" size={12} color="var(--ta-accent)" animation="pulse" animationDuration={2400} className="shrink-0" />
             {OPINION_COPY.banner}
             {commentsError && <span className="text-[#c1443c]"> (Comments unavailable)</span>}
           </div>
@@ -493,7 +552,7 @@ export default function TradeShareView({ shareId }) {
           </AnimatePresence>
         ) : (
         <div className="mx-auto grid w-full max-w-[1400px] grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {trades.length === 0 ? (
+          {visibleTrades.length === 0 ? (
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -507,32 +566,42 @@ export default function TradeShareView({ shareId }) {
               >
                 📈
               </motion.span>
-              <p className="text-xs font-semibold" style={{ color: 'var(--ta-ink)' }}>No trades in this link</p>
+              <p className="text-xs font-semibold" style={{ color: 'var(--ta-ink)' }}>{trades.length === 0 ? 'No trades in this link' : 'No trades match this filter'}</p>
               <p className="max-w-[220px] text-[11px]" style={{ color: 'var(--ta-slate)' }}>
                 The owner shared a filter that currently matches nothing.
               </p>
             </motion.div>
           ) : (
-            trades
-              .slice()
-              .sort((a, b) => {
-                if (a.date !== b.date) return a.date < b.date ? 1 : -1
-                return (b.createdAt || 0) - (a.createdAt || 0)
-              })
-              .map((trade, idx) => (
-                <ViewerTradeCard
-                  key={trade.id}
-                  trade={trade}
-                  validationRules={validationRules}
-                  idx={idx}
-                  opinion={opinion}
-                  commentCount={commentsByTrade.get(String(trade.id))?.length || 0}
-                  onOpenComments={setOpenTradeId}
-                />
-              ))
+            <AnimatePresence mode="popLayout" initial={false}>
+              {visibleTrades
+                .slice()
+                .sort((a, b) => {
+                  if (a.date !== b.date) return a.date < b.date ? 1 : -1
+                  return (b.createdAt || 0) - (a.createdAt || 0)
+                })
+                .map((trade, idx) => (
+                  <motion.div
+                    key={trade.id}
+                    layout={reduceMotion ? false : 'position'}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+                    transition={{ type: 'spring', stiffness: 520, damping: 40 }}
+                  >
+                    <ViewerTradeCard
+                      trade={trade}
+                      validationRules={validationRules}
+                      idx={idx}
+                      opinion={opinion}
+                      commentCount={commentsByTrade.get(String(trade.id))?.length || 0}
+                      onOpenComments={setOpenTradeId}
+                    />
+                  </motion.div>
+                ))}
+            </AnimatePresence>
           )}
         </div>
         )}
+
+        </div>
 
         <AnimatePresence>
           {opinion && openTradeId != null && (() => {
@@ -543,13 +612,34 @@ export default function TradeShareView({ shareId }) {
                 key={openTradeId}
                 trade={t}
                 shareId={shareId}
+                maskCorner={state.data?.filters?.blurChartName !== false}
                 comments={commentsByTrade.get(String(openTradeId)) || []}
                 onClose={() => setOpenTradeId(null)}
                 onPosted={(row) => setComments((prev) => (prev.some((c) => c.id === row.id) ? prev : [...prev, row]))}
-                onDeleted={(id) => setComments((prev) => prev.filter((c) => c.id !== id))}
+                onDeleted={(id) => setComments((prev) => prev.filter((c) => c.id !== id && c.parent_id !== id))}
+                onReactionsChanged={(id, reactions) => setComments((prev) => prev.map((c) => (c.id === id ? { ...c, reactions } : c)))}
               />
             )
           })()}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {showTop && (
+            <motion.button
+              type="button"
+              aria-label="Back to top"
+              onClick={() => window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })}
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.7 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.7 }}
+              whileTap={reduceMotion ? undefined : { scale: 0.88 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 32 }}
+              className="fixed bottom-4 right-4 z-30 flex h-11 w-11 items-center justify-center rounded-full border shadow-lg"
+              style={{ backgroundColor: 'var(--ta-accent)', borderColor: 'transparent', color: '#fffcf2', bottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+            >
+              <ArrowUp size={18} strokeWidth={2.4} />
+            </motion.button>
+          )}
         </AnimatePresence>
 
         <ImageLightbox blurCorner={state.data?.filters?.blurChartName !== false} unmasked={state.data?.filters?.blurChartName === false} />

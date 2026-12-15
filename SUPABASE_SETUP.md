@@ -661,3 +661,8 @@ This is NOT a Supabase setting, but it is configured in the same places (Vercel 
    reached the terminal shows "Data provider quota reached" and keeps the last known price (badge: Delayed / Offline).
 6. Old demo accounts (made with the simulated prices) see a one-time dialog on first open; the choice is saved with the
    account and syncs through the usual Supabase `terminal_accounts` row — nothing extra to create.
+
+
+## 3c-1c. Public Opinion v2 — replies + emoji reactions (optional)
+
+Run `supabase-trade-opinions-v2.sql` once, after `supabase-trade-opinions.sql`. It adds `parent_id` (replies, one level deep), a reactions table and the `toggle_trade_reaction` function (👍 ❤️ 🔥 😂 😮 🎯). Without it the link works as before, but Reply / reactions show an error.

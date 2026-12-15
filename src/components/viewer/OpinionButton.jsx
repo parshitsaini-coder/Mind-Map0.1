@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { MessagesSquare, ArrowRight } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
+import 'motion-icons-react/style.css'
+import { MotionIcon } from 'motion-icons-react'
 import { AnimatedNumber } from '../trade-analysis/motionKit'
 import { OPINION_COPY } from '../../lib/opinionCopy'
 import './OpinionButton.css'
@@ -78,7 +80,7 @@ export default function OpinionButton({ count = 0, onClick, idx = 0 }) {
       </AnimatePresence>
 
       <span className="vop-content">
-        <span className="vop-icon"><MessagesSquare size={16} strokeWidth={2.3} /></span>
+        <span className="vop-icon"><MotionIcon name="MessagesSquare" size={16} animation={live ? 'heartbeat' : 'pulse'} animationDuration={live ? 1800 : 2800} /></span>
         <AnimatePresence mode="wait" initial={false}>
           <motion.span
             key={live ? 'live' : 'cta'}
