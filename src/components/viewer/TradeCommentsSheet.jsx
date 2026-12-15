@@ -275,7 +275,7 @@ export default function TradeCommentsSheet({ trade, shareId, comments, onClose, 
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 sm:items-center sm:p-4"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/55 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <motion.div
@@ -296,7 +296,15 @@ export default function TradeCommentsSheet({ trade, shareId, comments, onClose, 
         role="dialog"
         aria-label={`Comments on ${trade.pair}`}
         className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border shadow-2xl sm:max-h-[82vh] sm:max-w-[460px] sm:rounded-2xl"
-        style={{ backgroundColor: 'var(--ta-surface)', borderColor: 'var(--ta-slate)', color: 'var(--ta-ink)' }}
+        // Always the liquid-glass look, whatever the theme: translucent surface + blur + bright top edge.
+        style={{
+          backgroundColor: 'color-mix(in srgb, var(--ta-surface) 72%, transparent)',
+          backdropFilter: 'blur(26px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(26px) saturate(180%)',
+          borderColor: 'color-mix(in srgb, var(--ta-slate) 55%, transparent)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.55), 0 -10px 40px rgba(0,0,0,0.25)',
+          color: 'var(--ta-ink)',
+        }}
       >
         {/* Header (also the drag handle on phones) */}
         <div
