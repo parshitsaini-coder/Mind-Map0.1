@@ -93,6 +93,18 @@ export default function TradeShareView({ shareId }) {
   // own Analysis tab.
   const [view, setView] = useState('cards')
 
+  // Phones: lay the page out on a wider virtual screen (480px) so the browser scales
+  // everything down ~18% — same effect as a higher screen resolution. Done through the
+  // viewport meta so sticky header, vh units and fixed sheets keep working natively.
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.innerWidth > 640) return undefined
+    const meta = document.querySelector('meta[name="viewport"]')
+    if (!meta) return undefined
+    const prev = meta.getAttribute('content')
+    meta.setAttribute('content', 'width=480, viewport-fit=cover')
+    return () => meta.setAttribute('content', prev)
+  }, [])
+
   // Public Opinion links (filters.opinion): a comment thread under every card.
   // Hooks stay up here, before the loading/error early-returns below.
   const opinion = !!state.data?.filters?.opinion
