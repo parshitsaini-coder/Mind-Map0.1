@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion'
-import { ArrowLeft, SlidersHorizontal, Settings, ChevronLeft, ChevronRight, Table2, LineChart, Wallet, Target, List, LayoutGrid, FileDown, Loader2, Share2, ScanSearch } from 'lucide-react'
+import { ArrowLeft, SlidersHorizontal, Settings, ChevronLeft, ChevronRight, Table2, LineChart, Wallet, Target, List, LayoutGrid, FileDown, Loader2, Share2, ScanSearch, MessagesSquare } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { applyFilters } from '../../utils/tradeFilters'
 import { useTradeAnalysisStore } from '../../store/tradeAnalysisStore'
@@ -214,6 +214,7 @@ export default function TradeAnalysis() {
   const [reportBusy, setReportBusy] = useState(false)
   const [reportModalOpen, setReportModalOpen] = useState(false)
   const [shareModalOpen, setShareModalOpen] = useState(false)
+  const [opinionModalOpen, setOpinionModalOpen] = useState(false)
   const activeFilterCount = countActiveFilters(filters)
   const isGlass = isGlassTheme(theme)
   const isLiquid = isLiquidTheme(theme)
@@ -398,6 +399,15 @@ export default function TradeAnalysis() {
                 in the table. Filters now renders in both views too (right
                 below); only "Add Validation Rule" stays Table-only. */}
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
+              <ToolbarIconButton
+                icon={MessagesSquare}
+                iconAnim="pop"
+                label="Public Opinion"
+                hint={trades.length === 0 ? 'Log at least one trade first' : 'Share a link where people comment on each trade'}
+                disabled={trades.length === 0}
+                onClick={() => setOpinionModalOpen(true)}
+              />
+
               <ToolbarIconButton
                 icon={ScanSearch}
                 iconAnim="pop"
@@ -646,6 +656,7 @@ export default function TradeAnalysis() {
       <ValidationSettingsPanel open={rulesModalOpen} onClose={() => setRulesModalOpen(false)} />
       <EditTradeModal />
       <TradeShareModal open={shareModalOpen} onClose={() => setShareModalOpen(false)} />
+      <TradeShareModal mode="opinion" open={opinionModalOpen} onClose={() => setOpinionModalOpen(false)} />
       <ReportFiltersModal
         open={reportModalOpen}
         onClose={() => (reportBusy ? null : setReportModalOpen(false))}

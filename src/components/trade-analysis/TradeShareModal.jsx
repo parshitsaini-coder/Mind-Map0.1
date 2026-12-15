@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { stagger, rise, SPRING, AnimatedNumber, Tap, Chip, SectionLabel } from './motionKit'
-import { X, Share2, Link2, Copy, Square, SlidersHorizontal, Layers, Clock3, ArrowLeftRight, CheckCircle2, ShieldCheck, Target, Eraser, ChevronDown, Check, Loader2, Eye, EyeOff, CalendarRange, Sparkles, TrendingUp, TrendingDown, AlertTriangle, Timer } from 'lucide-react'
+import { X, Share2, Link2, Copy, Square, SlidersHorizontal, Layers, Clock3, ArrowLeftRight, CheckCircle2, ShieldCheck, Target, Eraser, ChevronDown, Check, Loader2, Eye, EyeOff, CalendarRange, Sparkles, TrendingUp, TrendingDown, AlertTriangle, Timer, MessagesSquare } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { INDIAN_STOCKS, FOREX_PAIRS, COMMODITIES, INDICES } from '../../data/instruments'
 import { applyFilters } from '../../utils/tradeFilters'
@@ -58,7 +58,13 @@ function describeFilters({ types, pair, timeframe, direction, status, setupType 
 // ReportFiltersModal already has so scoping a share feels identical to
 // scoping a PDF, then adds an expiry + live-link step in place of the PDF
 // quality picker.
-export default function TradeShareModal({ open, onClose }) {
+//
+// `mode="opinion"` is the "Public Opinion" button: identical filters, but the link it
+// makes is flagged `filters.opinion = true`, which turns on a comment thread under
+// every card for anyone who opens it (no login). The two kinds of links are listed
+// separately so they never get mixed up.
+export default function TradeShareModal({ open, onClose, mode = 'share' }) {
+  const opinion = mode === 'opinion'
   const trades = useTradeAnalysisStore((s) => s.trades)
   const validationRules = useTradeAnalysisStore((s) => s.validationRules)
   const validationCategories = useTradeAnalysisStore((s) => s.validationCategories)
@@ -96,7 +102,7 @@ export default function TradeShareModal({ open, onClose }) {
   // itself isn't reactive state, same convention as the mind map's
   // ShareModal.jsx LiveTab) — the value itself is unused.
   useTradeShareStore((s) => s.links)
-  const activeLinks = useTradeShareStore.getState().activeLinks()
+  const activeLinks = useTradeShareStore.getState().activeLinks().filter((l) => !!l.filters?.opinion === opinion)
 
   const [presetId, setPresetId] = useState('all')
   const [dateFrom, setDateFrom] = useState('')
@@ -193,7 +199,7 @@ export default function TradeShareModal({ open, onClose }) {
       userId: authUser.id,
       trades: shareTrades,
       validationRules: referencedValidationRules,
-      filters: { pair, instrumentType: types, timeframe, direction, status, setupType, validationRuleId, dateFrom, dateTo, hideValidation, blurChartName: blurName },
+      filters: { pair, instrumentType: types, timeframe, direction, status, setupType, validationRuleId, dateFrom, dateTo, hideValidation, blurChartName: blurName, ...(opinion ? { opinion: true } : {}) },
       themeName: theme,
       expiryValue,
       summary,
@@ -204,7 +210,9 @@ export default function TradeShareModal({ open, onClose }) {
       return
     }
     const copied = await copyToClipboard(tradeShareUrl(result.id))
-    showToast(copied ? 'Live link copied — anyone with it can view these trades' : 'Link ready — copy it below')
+    showToast(copied
+      ? (opinion ? 'Opinion link copied — anyone with it can view and comment' : 'Live link copied — anyone with it can view these trades')
+      : 'Link ready — copy it below')
   }
 
   const handleCopy = async (id) => {
@@ -289,15 +297,15 @@ export default function TradeShareModal({ open, onClose }) {
                   className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg shadow-md"
                   style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.95), rgba(255,255,255,0.78))' }}
                 >
-                  <Share2 size={14} color="var(--ta-accent)" />
+                  {opinion ? <MessagesSquare size={14} color="var(--ta-accent)" /> : <Share2 size={14} color="var(--ta-accent)" />}
                 </motion.span>
                 <div className="relative min-w-0 flex-1">
                   <p className="flex items-center gap-1 text-[12px] font-bold leading-tight" style={{ color: '#fffcf2' }}>
-                    Share trades
+                    {opinion ? 'Public opinion' : 'Share trades'}
                     <Sparkles size={11} />
                   </p>
                   <p className="truncate text-[10px] leading-tight" style={{ color: 'rgba(255,255,255,0.72)' }}>
-                    Choose what a view-only link shows
+                    {opinion ? 'Pick trades — viewers comment on each card' : 'Choose what a view-only link shows'}
                   </p>
                 </div>
                 <motion.button
@@ -652,7 +660,7 @@ export default function TradeShareModal({ open, onClose }) {
                       <motion.span className="flex" animate={busy ? { rotate: 360 } : { rotate: 0 }} transition={busy ? { duration: 0.9, repeat: Infinity, ease: 'linear' } : { duration: 0.2 }}>
                         {busy ? <Loader2 size={14} /> : <Link2 size={14} />}
                       </motion.span>
-                      {busy ? 'Creating link…' : <span>Generate live link (<AnimatedNumber value={filteredTrades.length} />)</span>}
+                      {busy ? 'Creating link…' : <span>{opinion ? 'Generate opinion link' : 'Generate live link'} (<AnimatedNumber value={filteredTrades.length} />)</span>}
                     </Tap>
                   )}
                 </motion.div>
@@ -708,6 +716,11 @@ export default function TradeShareModal({ open, onClose }) {
                           <span className="flex items-center gap-0.5 font-semibold" style={{ color: 'var(--ta-ink)' }}>
                             <Eye size={9} /> {link.viewCount || 0} view{link.viewCount === 1 ? '' : 's'}
                           </span>
+                          {opinion && (
+                            <span className="flex items-center gap-0.5 font-semibold" style={{ color: 'var(--ta-ink)' }}>
+                              <MessagesSquare size={9} /> {link.commentCount || 0} comment{link.commentCount === 1 ? '' : 's'}
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center gap-1.5">
                           <motion.button

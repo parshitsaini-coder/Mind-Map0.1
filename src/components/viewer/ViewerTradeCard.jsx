@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from 'framer-motion'
-import { StickyNote, ListChecks } from 'lucide-react'
+import { StickyNote, ListChecks, MessagesSquare } from 'lucide-react'
 import { useUiStore } from '../../store/uiStore'
 import { TYPE_BADGE_STYLE, TIMEFRAME_BADGE_STYLE, TIMEFRAME_DEFAULT_STYLE } from '../trade-analysis/TradesTable'
 import { symbolForType } from '../../utils/currency'
@@ -21,7 +21,7 @@ const STATUS_STYLE = {
 // The card also tilts toward the cursor and carries a soft light that
 // tracks it (pure motion-values, no re-renders) — makes the read-only
 // grid feel alive to point at instead of just a flat sheet of paper.
-export default function ViewerTradeCard({ trade, validationRules, idx = 0 }) {
+export default function ViewerTradeCard({ trade, validationRules, idx = 0, opinion = false, commentCount = 0, onOpenComments }) {
   const [notesExpanded, setNotesExpanded] = useState(false)
   const cardRef = useRef(null)
 
@@ -65,8 +65,9 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0 }) {
       onPointerLeave={handlePointerLeave}
       initial={{ opacity: 0, y: 8, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      whileHover={{ scale: 1.025, y: -5 }}
-      whileTap={{ scale: 0.99 }}
+      // Opinion links hold a button inside the card, so the card must stay still under the pointer.
+      whileHover={opinion ? undefined : { scale: 1.025, y: -5 }}
+      whileTap={opinion ? undefined : { scale: 0.99 }}
       transition={{
         opacity: { delay: Math.min(idx, 14) * 0.022, duration: 0.16, ease: 'easeOut' },
         y: { type: 'spring', stiffness: 420, damping: 26, delay: Math.min(idx, 14) * 0.022 },
@@ -75,9 +76,7 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0 }) {
       style={{
         backgroundColor: 'var(--ta-surface)',
         borderColor: 'var(--ta-slate)',
-        rotateX,
-        rotateY,
-        transformPerspective: 700,
+        ...(opinion ? {} : { rotateX, rotateY, transformPerspective: 700 }),
       }}
       className="ta-card-glow group relative flex w-full flex-col gap-2 rounded-2xl border p-3"
     >
@@ -241,6 +240,23 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0 }) {
           <StickyNote size={10} className="mt-0.5 shrink-0" style={{ color: 'var(--ta-slate)' }} />
           <span className={notesExpanded ? 'whitespace-pre-wrap break-words' : 'truncate'}>{trade.notes}</span>
         </button>
+      )}
+
+      {/* Public Opinion links: opens the comment thread for this trade */}
+      {opinion && (
+        <motion.button
+          whileTap={{ scale: 0.97 }}
+          onClick={() => onOpenComments?.(trade.id)}
+          className="relative mt-0.5 flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11px] font-semibold sm:min-h-[32px] sm:py-1.5"
+          style={{
+            borderColor: 'var(--ta-accent)',
+            color: commentCount > 0 ? '#fffcf2' : 'var(--ta-accent)',
+            backgroundColor: commentCount > 0 ? 'var(--ta-accent)' : 'transparent',
+          }}
+        >
+          <MessagesSquare size={13} />
+          {commentCount > 0 ? `${commentCount} opinion${commentCount === 1 ? '' : 's'} · Add yours` : 'Give your opinion'}
+        </motion.button>
       )}
     </motion.div>
   )

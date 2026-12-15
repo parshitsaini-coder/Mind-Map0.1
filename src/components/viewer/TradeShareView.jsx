@@ -13,11 +13,14 @@ import {
   BarChart3,
   Eye,
   CalendarClock,
+  MessagesSquare,
 } from 'lucide-react'
 import { fetchTradeShare, registerTradeShareView, fetchTradeShareViewCount } from '../../lib/tradeShare'
 import { tradeThemeCssVars, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
 import { splitTradesByCurrency, formatSignedAmount, CURRENCY_GROUP_LABEL } from '../../utils/currency'
+import { fetchComments } from '../../lib/tradeComments'
 import ViewerTradeCard from './ViewerTradeCard'
+import TradeCommentsSheet from './TradeCommentsSheet'
 import ShareAnalysisWidgets from './ShareAnalysisWidgets'
 import ImageLightbox from '../common/ImageLightbox'
 
@@ -87,6 +90,39 @@ export default function TradeShareView({ shareId }) {
   // ShareAnalysisWidgets.jsx for why this can't just reuse the editor's
   // own Analysis tab.
   const [view, setView] = useState('cards')
+
+  // Public Opinion links (filters.opinion): a comment thread under every card.
+  // Hooks stay up here, before the loading/error early-returns below.
+  const opinion = !!state.data?.filters?.opinion
+  const [comments, setComments] = useState([])
+  const [commentsError, setCommentsError] = useState(null)
+  const [openTradeId, setOpenTradeId] = useState(null)
+
+  const loadComments = useCallback(async () => {
+    const r = await fetchComments(shareId)
+    if (r.error) { setCommentsError(r.error); return }
+    setCommentsError(null)
+    setComments((prev) => (JSON.stringify(prev) === JSON.stringify(r.data) ? prev : r.data))
+  }, [shareId])
+
+  useEffect(() => {
+    if (!opinion) return undefined
+    loadComments()
+    const t = setInterval(() => { if (!document.hidden) loadComments() }, 10000)
+    const onVis = () => { if (!document.hidden) loadComments() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis) }
+  }, [opinion, loadComments])
+
+  const commentsByTrade = useMemo(() => {
+    const m = new Map()
+    for (const c of comments) {
+      const k = String(c.trade_id)
+      if (!m.has(k)) m.set(k, [])
+      m.get(k).push(c)
+    }
+    return m
+  }, [comments])
 
   const load = useCallback(async () => {
     const result = await fetchTradeShare(shareId)
@@ -316,7 +352,11 @@ export default function TradeShareView({ shareId }) {
             <TrendingUp size={15} style={{ color: 'var(--ta-accent)' }} />
           </motion.div>
           <span className="min-w-0 truncate text-[12px] font-semibold" style={{ color: 'var(--ta-ink)' }}>
-            <span className="hidden min-[420px]:inline">📊 </span>Shared <span className="hidden sm:inline">Trades</span>
+            {opinion ? (
+              <><span className="hidden min-[420px]:inline">💬 </span>Public <span className="hidden sm:inline">Opinion</span></>
+            ) : (
+              <><span className="hidden min-[420px]:inline">📊 </span>Shared <span className="hidden sm:inline">Trades</span></>
+            )}
           </span>
           <motion.span
             key={trades.length}
@@ -407,6 +447,17 @@ export default function TradeShareView({ shareId }) {
           {expiresAt ? `Expires ${new Date(expiresAt).toLocaleDateString()}` : 'View only'}
         </div>
         </motion.div>
+
+        {opinion && view === 'cards' && trades.length > 0 && (
+          <div
+            className="flex items-center justify-center gap-1.5 border-b px-3 py-1.5 text-center text-[11px] font-medium"
+            style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'color-mix(in srgb, var(--ta-accent) 10%, transparent)', color: 'var(--ta-ink)' }}
+          >
+            <MessagesSquare size={12} className="shrink-0" style={{ color: 'var(--ta-accent)' }} />
+            Tap “Give your opinion” on any trade to comment — no login needed.
+            {commentsError && <span className="text-[#c1443c]"> (Comments unavailable)</span>}
+          </div>
+        )}
 
         {/* Stats strip — the at-a-glance numbers a visitor actually cares
             about (how many, which side, how it went), computed client-side
@@ -510,11 +561,37 @@ export default function TradeShareView({ shareId }) {
                 return (b.createdAt || 0) - (a.createdAt || 0)
               })
               .map((trade, idx) => (
-                <ViewerTradeCard key={trade.id} trade={trade} validationRules={validationRules} idx={idx} />
+                <ViewerTradeCard
+                  key={trade.id}
+                  trade={trade}
+                  validationRules={validationRules}
+                  idx={idx}
+                  opinion={opinion}
+                  commentCount={commentsByTrade.get(String(trade.id))?.length || 0}
+                  onOpenComments={setOpenTradeId}
+                />
               ))
           )}
         </div>
         )}
+
+        <AnimatePresence>
+          {opinion && openTradeId != null && (() => {
+            const t = trades.find((x) => String(x.id) === String(openTradeId))
+            if (!t) return null
+            return (
+              <TradeCommentsSheet
+                key={openTradeId}
+                trade={t}
+                shareId={shareId}
+                comments={commentsByTrade.get(String(openTradeId)) || []}
+                onClose={() => setOpenTradeId(null)}
+                onPosted={(row) => setComments((prev) => (prev.some((c) => c.id === row.id) ? prev : [...prev, row]))}
+                onDeleted={(id) => setComments((prev) => prev.filter((c) => c.id !== id))}
+              />
+            )
+          })()}
+        </AnimatePresence>
 
         <ImageLightbox blurCorner={state.data?.filters?.blurChartName !== false} unmasked={state.data?.filters?.blurChartName === false} />
       </motion.div>

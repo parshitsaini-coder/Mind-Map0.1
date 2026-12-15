@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { createTradeShare, endTradeShare, fetchTradeShareViewCounts, updateTradeShareData, fetchOwnActiveTradeShares } from '../lib/tradeShare'
+import { fetchCommentCounts } from '../lib/tradeComments'
 import { useUiStore } from './uiStore'
 import { applyFilters } from '../utils/tradeFilters'
 
@@ -93,10 +94,14 @@ export const useTradeShareStore = create(
       // from any browser, so this browser's own copy would go stale
       // instantly without a refresh). Called when the Share popup opens.
       refreshViewCounts: async (userId) => {
-        const counts = await fetchTradeShareViewCounts(userId)
-        if (!counts || Object.keys(counts).length === 0) return
+        const [counts, comments] = await Promise.all([fetchTradeShareViewCounts(userId), fetchCommentCounts(userId)])
+        if ((!counts || Object.keys(counts).length === 0) && Object.keys(comments).length === 0) return
         set((s) => ({
-          links: s.links.map((l) => (l.id in counts ? { ...l, viewCount: counts[l.id] } : l)),
+          links: s.links.map((l) => ({
+            ...l,
+            ...(l.id in counts ? { viewCount: counts[l.id] } : {}),
+            commentCount: comments[l.id] || 0,
+          })),
         }))
       },
     }),
