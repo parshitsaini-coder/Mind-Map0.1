@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { X, Send, Trash2, MessagesSquare, Loader2 } from 'lucide-react'
+import { X, Send, Trash2, MessagesSquare, Loader2, Check, Pencil } from 'lucide-react'
 import { postComment, removeComment, getSavedCommentName, saveCommentName, COMMENT_MAX, NAME_MAX } from '../../lib/tradeComments'
 
 const AVATAR_COLORS = ['#eb5e28', '#2a9d8f', '#6c5ce7', '#e17055', '#0984e3', '#d63384', '#5f8a52', '#b8860b']
@@ -22,7 +22,10 @@ function timeAgo(iso) {
 // Comment thread for one trade card on a Public Opinion link. A bottom sheet on
 // phones, a centred dialog from `sm` up. Visitors need no account — just a name.
 export default function TradeCommentsSheet({ trade, shareId, comments, onClose, onPosted, onDeleted }) {
+  // Name is remembered on this device (localStorage): typed once, then every later
+  // visit shows "Commenting as <name> · Change" instead of an empty field.
   const [name, setName] = useState(getSavedCommentName)
+  const [editingName, setEditingName] = useState(() => !getSavedCommentName())
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -46,6 +49,14 @@ export default function TradeCommentsSheet({ trade, shareId, comments, onClose, 
 
   const canSend = !busy && name.trim().length > 0 && text.trim().length > 0
 
+  const saveName = () => {
+    const n = name.trim()
+    if (!n) return
+    setName(n)
+    saveCommentName(n)
+    setEditingName(false)
+  }
+
   const send = async () => {
     if (!canSend) return
     setBusy(true)
@@ -54,6 +65,7 @@ export default function TradeCommentsSheet({ trade, shareId, comments, onClose, 
     setBusy(false)
     if (error) { setErr(error); return }
     saveCommentName(name.trim())
+    setEditingName(false)
     setText('')
     if (data) onPosted(data)
   }
@@ -157,15 +169,40 @@ export default function TradeCommentsSheet({ trade, shareId, comments, onClose, 
 
         {/* Composer — 16px inputs on phones so iOS doesn't zoom the page */}
         <div className="shrink-0 border-t px-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5" style={{ borderColor: 'var(--ta-slate)' }}>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value.slice(0, NAME_MAX))}
-            placeholder="Your name"
-            aria-label="Your name"
-            maxLength={NAME_MAX}
-            className="mb-1.5 w-full rounded-lg border bg-transparent px-2.5 py-2 text-[16px] outline-none focus:ring-1 sm:py-1.5 sm:text-[12.5px]"
-            style={{ borderColor: 'var(--ta-slate)', color: 'var(--ta-ink)' }}
-          />
+          {editingName ? (
+            <div className="mb-1.5 flex items-center gap-2">
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value.slice(0, NAME_MAX))}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); saveName() } }}
+                placeholder="Your name"
+                aria-label="Your name"
+                maxLength={NAME_MAX}
+                className="h-10 min-w-0 flex-1 rounded-lg border bg-transparent px-2.5 text-[16px] outline-none focus:ring-1 sm:h-9 sm:text-[12.5px]"
+                style={{ borderColor: 'var(--ta-slate)', color: 'var(--ta-ink)' }}
+              />
+              <button
+                onClick={saveName}
+                disabled={!name.trim()}
+                className="flex h-10 shrink-0 items-center gap-1 rounded-lg px-3 text-[12px] font-semibold text-white disabled:opacity-40 sm:h-9"
+                style={{ backgroundColor: 'var(--ta-accent)' }}
+              >
+                <Check size={14} /> Save name
+              </button>
+            </div>
+          ) : (
+            <div className="mb-1.5 flex h-10 items-center gap-2 rounded-lg px-1 sm:h-9">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ backgroundColor: colorFor(name) }}>
+                {name.trim().charAt(0).toUpperCase()}
+              </span>
+              <p className="min-w-0 flex-1 truncate text-[12px]">
+                Commenting as <span className="font-bold">{name}</span>
+              </p>
+              <button onClick={() => setEditingName(true)} className="flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-semibold hover:bg-black/10" style={{ color: 'var(--ta-accent)' }}>
+                <Pencil size={11} /> Change
+              </button>
+            </div>
+          )}
           <div className="flex items-end gap-2">
             <textarea
               value={text}
@@ -189,7 +226,7 @@ export default function TradeCommentsSheet({ trade, shareId, comments, onClose, 
             </motion.button>
           </div>
           <div className="mt-1 flex items-center justify-between text-[10px]" style={{ color: 'var(--ta-slate)' }}>
-            <span className={err ? 'text-[#c1443c]' : ''}>{err || 'Public — everyone with this link can see it'}</span>
+            <span className={err ? 'text-[#c1443c]' : ''}>{err || (editingName ? 'Name is saved on this device — you won\u2019t need to type it again' : 'Public — everyone with this link can see it')}</span>
             <span>{text.length}/{COMMENT_MAX}</span>
           </div>
         </div>

@@ -1,0 +1,93 @@
+/* "What's your take?" button on Public Opinion cards.
+   Always-on loops are pure CSS (transform/opacity only) so dozens of cards stay cheap;
+   framer-motion handles hover / press / click burst. */
+.vop-btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 14px;
+  padding: 1.5px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--ta-accent) 70%, transparent);
+  transition: box-shadow 0.25s ease;
+}
+.vop-btn:hover { box-shadow: 0 10px 26px -8px color-mix(in srgb, var(--ta-accent) 85%, transparent); }
+.vop-btn:focus-visible { outline: 2px solid var(--ta-accent); outline-offset: 2px; }
+
+/* rotating light that runs around the border */
+.vop-beam {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 230%;
+  aspect-ratio: 1;
+  z-index: -2;
+  background: conic-gradient(from 0deg, transparent 0 52%, color-mix(in srgb, var(--ta-accent) 55%, transparent) 70%, var(--ta-accent) 84%, #fff 92%, transparent 100%);
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: vop-spin 3.2s linear infinite;
+}
+.vop-btn[data-live='true'] .vop-beam { animation-duration: 5.5s; opacity: 0.55; }
+
+.vop-fill {
+  position: absolute;
+  inset: 1.5px;
+  z-index: -1;
+  border-radius: 12.5px;
+  background: var(--ta-surface);
+  transition: background 0.3s ease;
+}
+.vop-btn[data-live='true'] .vop-fill {
+  background: linear-gradient(135deg, var(--ta-accent), color-mix(in srgb, var(--ta-accent) 68%, #000));
+}
+.vop-btn:not([data-live='true']):hover .vop-fill {
+  background: color-mix(in srgb, var(--ta-accent) 9%, var(--ta-surface));
+}
+
+/* light sweep */
+.vop-shine {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
+  transform: translateX(-130%);
+  animation: vop-shine 3.6s ease-in-out 1.2s infinite;
+}
+
+.vop-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 41px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ta-accent);
+}
+.vop-btn[data-live='true'] .vop-content { color: #fffcf2; }
+
+.vop-icon { display: flex; animation: vop-bob 2.6s ease-in-out infinite; transform-origin: 50% 80%; }
+.vop-arrow { display: flex; opacity: 0.85; }
+
+@keyframes vop-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes vop-shine {
+  0%, 55% { transform: translateX(-130%); }
+  100% { transform: translateX(130%); }
+}
+@keyframes vop-bob {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  40% { transform: translateY(-2px) rotate(-8deg); }
+  70% { transform: translateY(0) rotate(5deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vop-beam, .vop-shine, .vop-icon { animation: none !important; }
+}

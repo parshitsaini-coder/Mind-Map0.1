@@ -17,9 +17,11 @@ import {
 } from 'lucide-react'
 import { fetchTradeShare, registerTradeShareView, fetchTradeShareViewCount } from '../../lib/tradeShare'
 import { tradeThemeCssVars, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
-import { splitTradesByCurrency, formatSignedAmount, CURRENCY_GROUP_LABEL } from '../../utils/currency'
+import { splitTradesByCurrency } from '../../utils/currency'
 import { fetchComments } from '../../lib/tradeComments'
+import { OPINION_COPY } from '../../lib/opinionCopy'
 import ViewerTradeCard from './ViewerTradeCard'
+import ViewerStatsBar from './ViewerStatsBar'
 import TradeCommentsSheet from './TradeCommentsSheet'
 import ShareAnalysisWidgets from './ShareAnalysisWidgets'
 import ImageLightbox from '../common/ImageLightbox'
@@ -446,6 +448,8 @@ export default function TradeShareView({ shareId }) {
           <CalendarClock size={10} />
           {expiresAt ? `Expires ${new Date(expiresAt).toLocaleDateString()}` : 'View only'}
         </div>
+        {/* Stats live inside the sticky header, so they stay put while cards scroll. */}
+        {trades.length > 0 && <ViewerStatsBar stats={stats} />}
         </motion.div>
 
         {opinion && view === 'cards' && trades.length > 0 && (
@@ -454,65 +458,8 @@ export default function TradeShareView({ shareId }) {
             style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'color-mix(in srgb, var(--ta-accent) 10%, transparent)', color: 'var(--ta-ink)' }}
           >
             <MessagesSquare size={12} className="shrink-0" style={{ color: 'var(--ta-accent)' }} />
-            Tap “Give your opinion” on any trade to comment — no login needed.
+            {OPINION_COPY.banner}
             {commentsError && <span className="text-[#c1443c]"> (Comments unavailable)</span>}
-          </div>
-        )}
-
-        {/* Stats strip — the at-a-glance numbers a visitor actually cares
-            about (how many, which side, how it went), computed client-side
-            from the same trades the cards below render. Wraps to its own
-            row(s) on narrow screens instead of squeezing into the 40px top
-            bar; fills out on wide screens instead of leaving dead air
-            beside a narrow card column. */}
-        {trades.length > 0 && (
-          <div
-            className="flex flex-wrap items-stretch justify-center gap-2 border-b px-3 py-2.5"
-            style={{ borderColor: 'var(--ta-slate)', backgroundColor: 'color-mix(in srgb, var(--ta-bg) 55%, transparent)' }}
-          >
-            {[
-              { emoji: '📊', label: 'Total Trades', value: stats.total, color: 'var(--ta-accent)' },
-              { emoji: '🟢', label: 'Buy Side', value: stats.buy, color: '#16a34a' },
-              { emoji: '🔴', label: 'Sell Side', value: stats.sell, color: '#dc2626' },
-              {
-                emoji: '🎯',
-                label: 'Win Rate',
-                value: stats.winRate === null ? '—' : `${stats.winRate}%`,
-                color: stats.winRate === null ? 'var(--ta-slate)' : stats.winRate >= 50 ? '#16a34a' : '#dc2626',
-              },
-              { emoji: '✅', label: 'Target Hit', value: stats.wins, color: '#16a34a' },
-              { emoji: '❌', label: 'SL Hit', value: stats.slHit, color: '#dc2626' },
-              { emoji: '⏳', label: 'Pending', value: stats.pending, color: '#d97706' },
-              ...(stats.pnlGroups.length > 0
-                ? stats.pnlGroups.map((g) => ({
-                    emoji: '💰',
-                    label: stats.pnlGroups.length > 1 ? `P&L · ${CURRENCY_GROUP_LABEL[g.currency]}` : 'P&L',
-                    value: formatSignedAmount(g.total, g.sampleType),
-                    color: g.total > 0 ? '#16a34a' : g.total < 0 ? '#dc2626' : 'var(--ta-ink)',
-                  }))
-                : [{ emoji: '💰', label: 'P&L', value: 'No P&L logged', color: 'var(--ta-slate)' }]),
-            ].map((stat, i) => (
-              <motion.div
-                key={stat.label}
-                initial={{ opacity: 0, y: 10, scale: 0.92 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                whileHover={{ y: -2 }}
-                transition={{ delay: 0.08 + i * 0.05, duration: 0.28, ease: 'easeOut' }}
-                className="ta-card-glow flex min-w-[104px] flex-1 flex-col items-center gap-0.5 rounded-xl border px-3 py-2 sm:flex-none"
-                style={{ backgroundColor: 'var(--ta-surface)', borderColor: 'var(--ta-slate)' }}
-              >
-                <span className="text-base leading-none">{stat.emoji}</span>
-                <span className="text-[13px] font-extrabold leading-tight" style={{ color: stat.color }}>
-                  {stat.value}
-                </span>
-                <span
-                  className="text-center text-[8.5px] font-semibold uppercase leading-tight tracking-wide"
-                  style={{ color: 'var(--ta-slate)' }}
-                >
-                  {stat.label}
-                </span>
-              </motion.div>
-            ))}
           </div>
         )}
 

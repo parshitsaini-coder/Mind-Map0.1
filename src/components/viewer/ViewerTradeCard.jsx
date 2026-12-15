@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from 'framer-motion'
-import { StickyNote, ListChecks, MessagesSquare } from 'lucide-react'
+import { StickyNote, ListChecks } from 'lucide-react'
+import OpinionButton from './OpinionButton'
 import { useUiStore } from '../../store/uiStore'
 import { TYPE_BADGE_STYLE, TIMEFRAME_BADGE_STYLE, TIMEFRAME_DEFAULT_STYLE } from '../trade-analysis/TradesTable'
 import { symbolForType } from '../../utils/currency'
@@ -243,21 +244,7 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0, opini
       )}
 
       {/* Public Opinion links: opens the comment thread for this trade */}
-      {opinion && (
-        <motion.button
-          whileTap={{ scale: 0.97 }}
-          onClick={() => onOpenComments?.(trade.id)}
-          className="relative mt-0.5 flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-[11px] font-semibold sm:min-h-[32px] sm:py-1.5"
-          style={{
-            borderColor: 'var(--ta-accent)',
-            color: commentCount > 0 ? '#fffcf2' : 'var(--ta-accent)',
-            backgroundColor: commentCount > 0 ? 'var(--ta-accent)' : 'transparent',
-          }}
-        >
-          <MessagesSquare size={13} />
-          {commentCount > 0 ? `${commentCount} opinion${commentCount === 1 ? '' : 's'} · Add yours` : 'Give your opinion'}
-        </motion.button>
-      )}
+      {opinion && <OpinionButton count={commentCount} idx={idx} onClick={() => onOpenComments?.(trade.id)} />}
     </motion.div>
   )
 }
