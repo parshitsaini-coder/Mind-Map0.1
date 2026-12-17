@@ -61,7 +61,7 @@ export default memo(function FieldCellMemo({ strategyId, field, dk, value, rowLa
     (v) => useStrategyTesterStore.getState().setCellValue(strategyId, dk, field.id, v),
     [strategyId, dk, field.id]
   )
-  return <FieldCell strategyId={strategyId} field={field} value={value} onChange={onChange} rowLabel={rowLabel} />
+  return <FieldCell strategyId={strategyId} field={field} value={value} onChange={onChange} rowLabel={rowLabel} dk={dk} />
 })
 
 // Also used by the shared-link viewer in edit mode (with `viewerApi`), so a visitor
@@ -70,7 +70,7 @@ export function FieldCellBare(props) {
   return <FieldCell {...props} />
 }
 
-function FieldCell({ strategyId, field, value, onChange, rowLabel, viewerApi }) {
+function FieldCell({ strategyId, field, value, onChange, rowLabel, viewerApi, dk }) {
   const [notesOpen, setNotesOpen] = useState(false)
 
   switch (field.type) {
@@ -172,7 +172,7 @@ function FieldCell({ strategyId, field, value, onChange, rowLabel, viewerApi }) 
       )
 
     case 'image':
-      return <ImageCell value={value} onChange={onChange} />
+      return <ImageCell value={value} onChange={onChange} strategyId={strategyId} fieldId={field.id} dk={dk} rowLabel={rowLabel} />
 
     case 'multiselect':
       return <SelectCell strategyId={strategyId} field={field} value={value} onChange={onChange} viewerApi={viewerApi} />

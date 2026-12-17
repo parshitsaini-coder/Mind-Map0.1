@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, ClipboardPaste, Loader2 } from 'lucide-react'
 import { uploadTradeImage } from '../../lib/imageUpload'
+import { openColumnGallery } from '../../lib/imageGallery'
 import { useUiStore } from '../../store/uiStore'
 import { LITE, thumbUrl, liteImgProps } from '../../lib/perfMode'
 
@@ -11,7 +12,7 @@ import { LITE, thumbUrl, liteImgProps } from '../../lib/perfMode'
 // right-click for a small "Paste image" menu that reads whatever's on
 // the system clipboard (a screenshot copied with Win+Shift+S / Cmd+Shift+4,
 // or a copied image) — no need to save it to disk first.
-export default function ImageCell({ value, onChange }) {
+export default function ImageCell({ value, onChange, strategyId, fieldId, dk, rowLabel }) {
   const [uploading, setUploading] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const [menu, setMenu] = useState(null) // { x, y } | null
@@ -154,7 +155,8 @@ export default function ImageCell({ value, onChange }) {
         <button
           key={value}
           type="button"
-          onClick={() => useUiStore.getState().openImageLightbox(value, () => onChange(null))}
+          onClick={(e) => openColumnGallery(e.currentTarget, value, () => onChange(null))}
+          data-st-img={value} data-st-sid={strategyId} data-st-dk={dk} data-st-fid={fieldId} data-st-label={rowLabel}
           className="st-tap st-thumb h-5 w-7 shrink-0 overflow-hidden rounded-[3px] border"
           style={{ borderColor: dragOver ? 'var(--ta-accent)' : 'var(--tad-border)' }}
           title="View image"
@@ -180,7 +182,8 @@ export default function ImageCell({ value, onChange }) {
           whileHover={{ scale: 1.18, zIndex: 3 }}
           whileTap={{ scale: 0.95 }}
           transition={{ type: 'spring', stiffness: 460, damping: 24 }}
-          onClick={() => useUiStore.getState().openImageLightbox(value, () => onChange(null))}
+          onClick={(e) => openColumnGallery(e.currentTarget, value, () => onChange(null))}
+          data-st-img={value} data-st-sid={strategyId} data-st-dk={dk} data-st-fid={fieldId} data-st-label={rowLabel}
           className="h-5 w-7 shrink-0 overflow-hidden rounded-[3px] border"
           style={{
             borderColor: dragOver ? 'var(--ta-accent)' : 'var(--tad-border)',

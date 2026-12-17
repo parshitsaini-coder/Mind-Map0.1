@@ -1,3 +1,4 @@
+import { openColumnGallery } from '../../lib/imageGallery'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import {
@@ -96,7 +97,7 @@ function ReadOnlyCell({ field, value }) {
   switch (field.type) {
     case 'image':
       return value ? (
-        <button type="button" onClick={() => useUiStore.getState().openImageLightbox(value)} className="h-6 w-9 overflow-hidden rounded-[3px] border transition-transform hover:scale-[1.15]" style={{ borderColor: 'var(--tad-border)' }}>
+        <button type="button" data-st-img={value} onClick={(e) => openColumnGallery(e.currentTarget, value, null)} className="h-6 w-9 overflow-hidden rounded-[3px] border transition-transform hover:scale-[1.15]" style={{ borderColor: 'var(--tad-border)' }}>
           <img src={thumbUrl(value, 112, 76)} alt="" className="h-full w-full object-cover" loading="lazy" {...liteImgProps} />
         </button>
       ) : (
