@@ -339,7 +339,7 @@ export default function TradeCommentsSheet({ trade, shareId, comments, onClose, 
               <button
                 key={c.label}
                 type="button"
-                onClick={() => useUiStore.getState().openImageLightbox(c.url)}
+                onClick={() => (charts.length > 1 ? useUiStore.getState().openImageGallery(charts.map((x) => ({ url: x.url, label: x.label })), charts.findIndex((x) => x.label === c.label)) : useUiStore.getState().openImageLightbox(c.url))}
                 title={`Zoom ${c.label.toLowerCase()} chart`}
                 aria-label={`Zoom ${c.label} chart`}
                 className="group relative inline-block shrink-0 cursor-zoom-in overflow-hidden rounded-lg border"

@@ -11,6 +11,7 @@ import { useTradeAnalysisStore } from '../../store/tradeAnalysisStore'
 import { useAuthStore } from '../../store/authStore'
 import { useUiStore } from '../../store/uiStore'
 import { useTradeShareStore } from '../../store/tradeShareStore'
+import ShareLinksPanel from './ShareLinksPanel'
 import { tradeShareUrl, LIVE_EXPIRY_OPTIONS } from '../../lib/tradeShare'
 import { isSupabaseConfigured } from '../../lib/supabaseClient'
 import { tradeThemeCssVars, themeBackdropClass } from '../../theme/tradeAnalysisThemes'
@@ -683,107 +684,8 @@ export default function TradeShareModal({ open, onClose, mode = 'share' }) {
               </div>
             )}
 
-            {/* Your active links */}
-                {activeLinks.length > 0 && (
-              <div className="flex flex-col gap-1.5 border-t pt-2.5" style={{ borderColor: 'var(--ta-slate)' }}>
-                <span className={fieldLabelCls} style={{ color: 'var(--ta-slate)' }}>
-                  Your active links ({activeLinks.length})
-                </span>
-                <div className="flex flex-col gap-1.5">
-                  <AnimatePresence initial={false}>
-                    {activeLinks.map((link) => (
-                      <motion.div
-                        key={link.id}
-                        layout
-                        initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.9, height: 0, marginTop: 0, marginBottom: 0, paddingTop: 0, paddingBottom: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="flex flex-col gap-1 overflow-hidden rounded-md border px-2 py-1.5"
-                        style={{ borderColor: 'var(--ta-slate)' }}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <span className="relative flex h-1.5 w-1.5 shrink-0">
-                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#3fa66a] opacity-60" />
-                            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#3fa66a]" />
-                          </span>
-                          <p className="min-w-0 flex-1 truncate text-[10px]" style={{ color: 'var(--ta-ink)' }} title={link.summary}>
-                            {link.summary || 'All trades'}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 text-[9px]" style={{ color: 'var(--ta-slate)' }}>
-                          <span>{link.expiresAt ? `Expires ${new Date(link.expiresAt).toLocaleString()}` : 'No expiry'}</span>
-                          <span className="flex items-center gap-0.5 font-semibold" style={{ color: 'var(--ta-ink)' }}>
-                            <Eye size={9} /> {link.viewCount || 0} view{link.viewCount === 1 ? '' : 's'}
-                          </span>
-                          {opinion && (
-                            <span className="flex items-center gap-0.5 font-semibold" style={{ color: 'var(--ta-ink)' }}>
-                              <MessagesSquare size={9} /> {link.commentCount || 0} comment{link.commentCount === 1 ? '' : 's'}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <motion.button
-                            whileHover={{ scale: 1.03 }}
-                            whileTap={{ scale: 0.94 }}
-                            onClick={() => handleCopy(link.id)}
-                            className="flex flex-1 items-center justify-center gap-1 overflow-hidden rounded py-1 text-[10px] font-medium transition-colors"
-                            style={
-                              copiedId === link.id
-                                ? { backgroundColor: 'var(--ta-accent)', color: '#fffcf2' }
-                                : { backgroundColor: 'var(--ta-bg)', color: 'var(--ta-ink)' }
-                            }
-                          >
-                            <AnimatePresence mode="wait" initial={false}>
-                              {copiedId === link.id ? (
-                                <motion.span
-                                  key="copied"
-                                  initial={{ opacity: 0, y: 6 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  exit={{ opacity: 0, y: -6 }}
-                                  transition={{ duration: 0.15 }}
-                                  className="flex items-center gap-1"
-                                >
-                                  <Check size={10} /> Copied!
-                                </motion.span>
-                              ) : (
-                                <motion.span
-                                  key="copy"
-                                  initial={{ opacity: 0, y: 6 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  exit={{ opacity: 0, y: -6 }}
-                                  transition={{ duration: 0.15 }}
-                                  className="flex items-center gap-1"
-                                >
-                                  <Copy size={10} /> Copy
-                                </motion.span>
-                              )}
-                            </AnimatePresence>
-                          </motion.button>
-                          <motion.button
-                            whileHover={endingId === link.id ? {} : { scale: 1.03 }}
-                            whileTap={endingId === link.id ? {} : { scale: 0.94 }}
-                            onClick={() => handleEnd(link.id)}
-                            disabled={endingId === link.id}
-                            className="flex items-center justify-center gap-1 rounded border px-2 py-1 text-[10px] transition-opacity disabled:opacity-60"
-                            style={{ borderColor: '#c1443c', color: '#c1443c' }}
-                          >
-                            <motion.span
-                              className="flex"
-                              animate={endingId === link.id ? { rotate: 360 } : { rotate: 0 }}
-                              transition={endingId === link.id ? { duration: 0.8, repeat: Infinity, ease: 'linear' } : { duration: 0.2 }}
-                            >
-                              {endingId === link.id ? <Loader2 size={9} /> : <Square size={9} />}
-                            </motion.span>
-                            {endingId === link.id ? 'Ending…' : 'End'}
-                          </motion.button>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </AnimatePresence>
-                </div>
-              </div>
-            )}
+            {/* Your links — pulled from the account, same on every device */}
+            <ShareLinksPanel opinion={opinion} userId={authUser?.id} />
               </motion.div>
             </div>
           </motion.div>

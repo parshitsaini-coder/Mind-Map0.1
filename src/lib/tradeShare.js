@@ -52,11 +52,11 @@ export async function createTradeShare({ userId, trades, validationRules, filter
 // Owner-side: push the latest trades into an existing live link so the
 // shared page reflects edits (status, P&L, images…) without a new link.
 // `filters` is read from the row when the caller doesn't have it.
-export async function updateTradeShareData(id, { trades, validationRules }) {
+export async function updateTradeShareData(id, { trades, validationRules, filters }) {
   if (!isSupabaseConfigured || !id) return { error: 'not-configured' }
   const { data, error } = await supabase
     .from('trade_shares')
-    .update({ trades, validation_rules: validationRules, updated_at: new Date().toISOString() })
+    .update({ trades, validation_rules: validationRules, ...(filters ? { filters } : {}), updated_at: new Date().toISOString() })
     .eq('id', id)
     .select('id')
   if (error) return { error: error.message }
@@ -76,6 +76,55 @@ export async function fetchOwnActiveTradeShares(userId) {
   if (error || !data) return []
   const now = Date.now()
   return data.filter((r) => !r.expires_at || new Date(r.expires_at).getTime() > now)
+}
+
+// Every link this account ever made (active + ended + expired), newest first — the source of truth
+// for the Share popup, so the list looks the same on every device and browser the owner logs in on.
+export async function fetchOwnTradeShares(userId) {
+  if (!isSupabaseConfigured || !userId) return null
+  const { data, error } = await supabase
+    .from('trade_shares')
+    .select('id, filters, theme_name, expires_at, ended_at, created_at, updated_at, view_count, first_trade:trades->0')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(200)
+  if (error || !data) return null
+  return data
+}
+
+// Owner-side edits of a link's settings: `filters` replaces the stored settings object, `expiresAt` /
+// `endedAt` use null to clear (undefined = leave as is).
+export async function updateTradeShareMeta(id, { filters, expiresAt, endedAt }) {
+  if (!isSupabaseConfigured || !id) return { error: 'not-configured' }
+  const patch = { updated_at: new Date().toISOString() }
+  if (filters !== undefined) patch.filters = filters
+  if (expiresAt !== undefined) patch.expires_at = expiresAt
+  if (endedAt !== undefined) patch.ended_at = endedAt
+  const { data, error } = await supabase.from('trade_shares').update(patch).eq('id', id).select('id')
+  if (error) return { error: error.message }
+  if (!data || data.length === 0) return { error: 'Update blocked (0 rows) — check the trade_shares RLS policy in SUPABASE_SETUP.md.' }
+  return {}
+}
+
+export async function deleteTradeShare(id) {
+  if (!isSupabaseConfigured || !id) return { error: 'not-configured' }
+  const { error } = await supabase.from('trade_shares').delete().eq('id', id)
+  return error ? { error: error.message } : {}
+}
+
+// One-line description of a link's filters, rebuilt from what is stored on the server — so a link made
+// on another device still gets a readable title here.
+export function describeStoredFilters(f = {}) {
+  const bits = []
+  bits.push(f.instrumentType?.length ? f.instrumentType.join('/') : 'All types')
+  if (f.pair?.length) bits.push(f.pair.length === 1 ? f.pair[0] : `${f.pair.length} pairs`)
+  if (f.timeframe?.length) bits.push(f.timeframe.join('/'))
+  if (f.direction?.length) bits.push(f.direction.join('/'))
+  if (f.status?.length) bits.push(f.status.join('/'))
+  if (f.setupType?.length) bits.push(f.setupType.length === 1 ? f.setupType[0] : `${f.setupType.length} setups`)
+  if (f.validationRuleId?.length) bits.push(`${f.validationRuleId.length} rule${f.validationRuleId.length === 1 ? '' : 's'}`)
+  if (f.dateFrom || f.dateTo) bits.push(`${f.dateFrom || '…'} → ${f.dateTo || '…'}`)
+  return bits.join(' · ')
 }
 
 export async function endTradeShare(id) {

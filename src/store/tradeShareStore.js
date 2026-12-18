@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { createTradeShare, endTradeShare, fetchTradeShareViewCounts, updateTradeShareData, fetchOwnActiveTradeShares } from '../lib/tradeShare'
+import { createTradeShare, endTradeShare, fetchTradeShareViewCounts, updateTradeShareData, fetchOwnActiveTradeShares, fetchOwnTradeShares, updateTradeShareMeta, deleteTradeShare, describeStoredFilters, LIVE_EXPIRY_OPTIONS } from '../lib/tradeShare'
 import { fetchCommentCounts } from '../lib/tradeComments'
 import { useUiStore } from './uiStore'
 import { applyFilters } from '../utils/tradeFilters'
@@ -29,7 +29,9 @@ export const useTradeShareStore = create(
       },
 
       create: async ({ userId, trades, validationRules, filters, themeName, expiryValue, summary }) => {
-        const result = await createTradeShare({ userId, trades, validationRules, filters, themeName, expiryValue })
+        // summary + trade count ride along inside `filters` so every device can title the link
+        const stored = { ...filters, summary, tradeCount: trades.length }
+        const result = await createTradeShare({ userId, trades, validationRules, filters: stored, themeName, expiryValue })
         if (result.error) return { error: result.error }
         set((s) => ({
           links: [
@@ -40,7 +42,8 @@ export const useTradeShareStore = create(
               endedAt: null,
               createdAt: new Date().toISOString(),
               summary,
-              filters,
+              filters: stored,
+              viewCount: 0,
             },
             ...s.links,
           ],
@@ -68,7 +71,7 @@ export const useTradeShareStore = create(
           const rules = validationRules.filter((r) => ruleIds.has(r.id))
           const payload = JSON.stringify([shared, rules])
           if (!force && lastSynced.get(row.id) === payload) continue
-          const { error } = await updateTradeShareData(row.id, { trades: shared, validationRules: rules })
+          const { error } = await updateTradeShareData(row.id, { trades: shared, validationRules: rules, filters: { ...(row.filters || {}), tradeCount: shared.length } })
           if (error) {
             console.warn('[trade share sync]', row.id, error)
             result.error = error
@@ -79,6 +82,81 @@ export const useTradeShareStore = create(
           }
         }
         return result
+      },
+
+      lastPulledAt: null,
+      pulling: false,
+
+      // Rebuilds the whole list from the server, so a link made on another device or browser shows up
+      // here too. View + comment counts come in the same round trip.
+      pullFromServer: async (userId) => {
+        if (!userId || get().pulling) return false
+        set({ pulling: true })
+        const [rows, comments] = await Promise.all([fetchOwnTradeShares(userId), fetchCommentCounts(userId)])
+        if (!rows) { set({ pulling: false }); return false }
+        const local = new Map(get().links.map((l) => [l.id, l]))
+        set({
+          pulling: false,
+          lastPulledAt: Date.now(),
+          links: rows.map((r) => {
+            const old = local.get(r.id)
+            const f = r.filters || {}
+            return {
+              id: r.id,
+              expiryValue: old?.expiryValue,
+              expiresAt: r.expires_at,
+              endedAt: r.ended_at,
+              createdAt: r.created_at,
+              summary: f.summary || old?.summary || describeStoredFilters(f),
+              filters: f,
+              viewCount: r.view_count || 0,
+              commentCount: comments[r.id] || 0,
+              tradeCount: f.tradeCount ?? null,
+            }
+          }),
+        })
+        return true
+      },
+
+      // Settings edits — written to the server first, local copy follows on success.
+      updateSettings: async (id, patch) => {
+        const link = get().links.find((l) => l.id === id)
+        if (!link) return { error: 'Link not found' }
+        const filters = { ...(link.filters || {}), ...patch }
+        const { error } = await updateTradeShareMeta(id, { filters })
+        if (error) return { error }
+        set((s) => ({ links: s.links.map((l) => (l.id === id ? { ...l, filters, summary: filters.summary || l.summary } : l)) }))
+        return {}
+      },
+
+      // value: an expiry preset value ('24h', '7d', '30d', 'never'). Extends from whichever is later: now or the current expiry.
+      extendExpiry: async (id, value) => {
+        const opt = LIVE_EXPIRY_OPTIONS.find((o) => o.value === value)
+        if (!opt) return { error: 'Unknown expiry' }
+        const link = get().links.find((l) => l.id === id)
+        const base = Math.max(Date.now(), link?.expiresAt ? new Date(link.expiresAt).getTime() : 0)
+        const expiresAt = opt.ms == null ? null : new Date(base + opt.ms).toISOString()
+        const { error } = await updateTradeShareMeta(id, { expiresAt })
+        if (error) return { error }
+        set((s) => ({ links: s.links.map((l) => (l.id === id ? { ...l, expiresAt } : l)) }))
+        return {}
+      },
+
+      // Brings an ended / expired link back to life (expiry preset counted from now).
+      restore: async (id, value = '7d') => {
+        const opt = LIVE_EXPIRY_OPTIONS.find((o) => o.value === value)
+        const expiresAt = !opt || opt.ms == null ? null : new Date(Date.now() + opt.ms).toISOString()
+        const { error } = await updateTradeShareMeta(id, { endedAt: null, expiresAt })
+        if (error) return { error }
+        set((s) => ({ links: s.links.map((l) => (l.id === id ? { ...l, endedAt: null, expiresAt } : l)) }))
+        return {}
+      },
+
+      remove: async (id) => {
+        const { error } = await deleteTradeShare(id)
+        if (error) return { error }
+        set((s) => ({ links: s.links.filter((l) => l.id !== id) }))
+        return {}
       },
 
       end: async (id) => {
@@ -105,6 +183,6 @@ export const useTradeShareStore = create(
         }))
       },
     }),
-    { name: 'trade-analysis-shares' }
+    { name: 'trade-analysis-shares', partialize: (s) => ({ links: s.links }) }
   )
 )

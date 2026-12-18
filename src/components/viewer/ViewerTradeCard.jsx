@@ -5,6 +5,7 @@ import OpinionButton from './OpinionButton'
 import { useUiStore } from '../../store/uiStore'
 import { TYPE_BADGE_STYLE, TIMEFRAME_BADGE_STYLE, TIMEFRAME_DEFAULT_STYLE } from '../trade-analysis/TradesTable'
 import { symbolForType } from '../../utils/currency'
+import { openTradeGallery } from '../../lib/imageGallery'
 
 const STATUS_STYLE = {
   Pending: { bg: 'rgba(235,94,40,0.14)', text: 'var(--ta-accent)' },
@@ -164,7 +165,7 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0, opini
           {trade.screenshotUrl && (
             <div className="flex flex-col items-center gap-0.5">
               <span className="text-[7px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ta-slate)' }}>Setup</span>
-              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => useUiStore.getState().openImageLightbox(trade.screenshotUrl)} title="View screenshot">
+              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => openTradeGallery(trade, 'setup', { owner: false })} title="View screenshot">
                 <img src={trade.screenshotUrl} alt="Screenshot" className="h-12 w-12 cursor-zoom-in rounded object-cover" />
               </motion.button>
             </div>
@@ -172,7 +173,7 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0, opini
           {trade.resultImageUrl && (
             <div className="flex flex-col items-center gap-0.5">
               <span className="text-[7px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ta-slate)' }}>Result</span>
-              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => useUiStore.getState().openImageLightbox(trade.resultImageUrl)} title="View result image">
+              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => openTradeGallery(trade, 'result', { owner: false })} title="View result image">
                 <img src={trade.resultImageUrl} alt="Result" className="h-12 w-12 cursor-zoom-in rounded object-cover" />
               </motion.button>
             </div>
@@ -180,7 +181,7 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0, opini
           {trade.orderImageUrl && (
             <div className="flex flex-col items-center gap-0.5">
               <span className="text-[7px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ta-slate)' }}>Order</span>
-              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => useUiStore.getState().openImageLightbox(trade.orderImageUrl)} title="Order details">
+              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => openTradeGallery(trade, 'order', { owner: false })} title="Order details">
                 <img src={trade.orderImageUrl} alt="Order details" loading="lazy" decoding="async" className="h-12 w-12 cursor-zoom-in rounded object-cover" />
               </motion.button>
             </div>
@@ -188,7 +189,7 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0, opini
           {trade.pnlImageUrl && (
             <div className="flex flex-col items-center gap-0.5">
               <span className="text-[7px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ta-slate)' }}>P&L</span>
-              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => useUiStore.getState().openImageLightbox(trade.pnlImageUrl)} title="Final P&L">
+              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => openTradeGallery(trade, 'pnl', { owner: false })} title="Final P&L">
                 <img src={trade.pnlImageUrl} alt="Final P&L" loading="lazy" decoding="async" className="h-12 w-12 cursor-zoom-in rounded object-cover" />
               </motion.button>
             </div>

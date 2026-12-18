@@ -4,8 +4,8 @@ import { ArrowDownRight, ArrowUpRight, Crosshair, Layers, ShieldAlert, TrendingD
 import { CountUp } from '../trade-analysis/analysis/primitives'
 import { rowHasOption } from '../../utils/strategyBreakdown'
 
-const GREEN = '#16a34a'
-const RED = '#e5484d'
+const GREEN = '#15803d'
+const RED = '#dc2626'
 const AMBER = '#f59e0b'
 const NEUTRAL = '#94a3b8'
 const R = 13 // win-rate ring radius (viewBox 32)
@@ -19,7 +19,8 @@ const SIZE = {
   full: { h: 42, px: 8, gap: 7, label: 11, num: 17, ring: 32, icon: 14, chipH: 30, chipPx: 9 },
 }
 
-const MUTED = 'color-mix(in srgb, var(--ta-ink) 60%, transparent)'
+// Labels (All / Buy / Win rate …) are near-black ink now, not a washed-out grey.
+const MUTED = 'color-mix(in srgb, var(--ta-ink) 92%, #000)'
 const HAIR = 'color-mix(in srgb, var(--ta-ink) 14%, transparent)'
 const tint = (c, p) => `color-mix(in srgb, ${c} ${p}%, transparent)`
 
@@ -56,14 +57,13 @@ function Capsule({ children, glow, label, sz, delay = 0 }) {
         paddingInline: sz.px,
         gap: sz.gap,
         color: 'var(--ta-ink)',
-        background: 'linear-gradient(180deg, color-mix(in srgb, var(--ta-surface) 96%, #fff) 0%, color-mix(in srgb, var(--ta-surface) 88%, var(--ta-bg)) 100%)',
-        border: `1px solid ${tint(glow, 26)}`,
-        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.7), inset 0 -1px 0 ${tint(glow, 10)}, 0 8px 18px -10px ${tint(glow, 75)}`,
+        // one flat colour taken from the current theme's accent (follows every theme)
+        background: 'color-mix(in srgb, var(--ta-accent) 20%, var(--ta-surface))',
+        border: '1px solid color-mix(in srgb, var(--ta-accent) 42%, transparent)',
+        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.35), 0 8px 18px -10px ${tint(glow, 70)}`,
         transition: 'border-color 240ms ease-out, box-shadow 240ms ease-out',
       }}
     >
-      {/* aurora wash in the capsule's own colour */}
-      <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(120% 140% at 0% 0%, ${tint(glow, 14)}, transparent 55%)` }} />
       {/* shine sweep on hover */}
       {!reduce && (
         <motion.span
@@ -126,7 +126,7 @@ function Chip({ kind, label, value, color, pct, sz, title, hover }) {
       layout={!reduce}
       title={title}
       className="relative flex items-center whitespace-nowrap rounded-full"
-      style={{ height: sz.chipH, paddingInline: sz.chipPx, gap: sz.gap * 0.7, background: tint(color, 11), boxShadow: `inset 0 0 0 1px ${tint(color, 24)}` }}
+      style={{ height: sz.chipH, paddingInline: sz.chipPx, gap: sz.gap * 0.7, background: tint(color, 14), boxShadow: `inset 0 0 0 1px ${tint(color, 34)}` }}
       transition={SPRING}
     >
       {/* flash when the number changes */}
@@ -134,7 +134,7 @@ function Chip({ kind, label, value, color, pct, sz, title, hover }) {
         <motion.span key={flash} aria-hidden className="pointer-events-none absolute inset-0 rounded-full" initial={{ opacity: 0.75, scale: 1 }} animate={{ opacity: 0, scale: 1.25 }} transition={{ duration: 0.7, ease: 'easeOut' }} style={{ background: tint(color, 40) }} />
       )}
       <MotionGlyph kind={kind} color={color} size={sz.icon} />
-      <span className="relative font-semibold leading-none" style={{ fontSize: sz.label, color: MUTED }}>{label}</span>
+      <span className="relative font-bold leading-none" style={{ fontSize: sz.label, color: MUTED }}>{label}</span>
       <motion.span key={value} initial={reduce ? false : { y: 6, opacity: 0, scale: 1.2 }} animate={{ y: 0, opacity: 1, scale: 1 }} transition={POP} className="relative inline-block font-extrabold tabular-nums leading-none" style={{ fontSize: sz.num, color }}>
         <CountUp value={value} duration={0.6} />
       </motion.span>
@@ -161,10 +161,10 @@ function Total({ value, sz }) {
   const flash = useFlash(value)
   const reduce = useReducedMotion()
   return (
-    <div className="relative flex items-center rounded-full" title="Rows shown after filters" style={{ height: sz.chipH, paddingInline: sz.chipPx, gap: sz.gap * 0.7, background: tint('#3b82f6', 11), boxShadow: `inset 0 0 0 1px ${tint('#3b82f6', 24)}` }}>
+    <div className="relative flex items-center rounded-full" title="Rows shown after filters" style={{ height: sz.chipH, paddingInline: sz.chipPx, gap: sz.gap * 0.7, background: tint('#3b82f6', 14), boxShadow: `inset 0 0 0 1px ${tint('#3b82f6', 34)}` }}>
       {flash > 0 && <motion.span key={flash} aria-hidden className="pointer-events-none absolute inset-0 rounded-full" initial={{ opacity: 0.7, scale: 1 }} animate={{ opacity: 0, scale: 1.25 }} transition={{ duration: 0.7 }} style={{ background: tint('#3b82f6', 40) }} />}
       <MotionGlyph kind="layers" color="#3b82f6" size={sz.icon} />
-      <span className="relative font-semibold leading-none" style={{ fontSize: sz.label, color: MUTED }}>All</span>
+      <span className="relative font-bold leading-none" style={{ fontSize: sz.label, color: MUTED }}>All</span>
       <motion.span key={value} initial={reduce ? false : { y: 6, opacity: 0, scale: 1.2 }} animate={{ y: 0, opacity: 1, scale: 1 }} transition={POP} className="relative inline-block font-extrabold tabular-nums leading-none" style={{ fontSize: sz.num, color: 'var(--ta-ink)' }}>
         <CountUp value={value} duration={0.6} />
       </motion.span>
@@ -242,7 +242,7 @@ export default function ShareFilterStats({ rows, cats, compact = false }) {
           <Capsule glow={rateColor} label="Filtered results" sz={sz} delay={0.07}>
             <Gauge rate={rate} decided={decided} color={rateColor} sz={sz} />
             <div className="flex items-baseline whitespace-nowrap" style={{ gap: sz.gap * 0.7 }} title="Wins out of decided trades">
-              <span className="font-semibold leading-none" style={{ fontSize: sz.label, color: MUTED }}>Win rate</span>
+              <span className="font-bold leading-none" style={{ fontSize: sz.label, color: MUTED }}>Win rate</span>
               <motion.span key={decided ? Math.round(rate) : 'x'} initial={{ y: 6, opacity: 0, scale: 1.2 }} animate={{ y: 0, opacity: 1, scale: 1 }} transition={POP} className="inline-block font-extrabold tabular-nums leading-none" style={{ fontSize: sz.num + 1, color: rateColor }}>
                 {decided ? <CountUp value={rate} duration={0.7} formatter={(v) => `${v.toFixed(0)}%`} /> : '–'}
               </motion.span>

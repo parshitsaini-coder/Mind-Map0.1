@@ -7,6 +7,7 @@ import { uploadTradeImage } from '../../lib/imageUpload'
 import StatusDropdown from './StatusDropdown'
 import { symbolForType } from '../../utils/currency'
 import { applyFilters } from '../../utils/tradeFilters'
+import { openTradeGallery } from '../../lib/imageGallery'
 
 // Step 10 (polish pass) note: status pill colors now live in
 // StatusDropdown.jsx alongside the custom animated menu that replaced the
@@ -370,11 +371,7 @@ export default function TradesTable() {
                     {trade.screenshotUrl ? (
                       <button
                         onClick={() =>
-                          useUiStore
-                            .getState()
-                            .openImageLightbox(trade.screenshotUrl, () =>
-                              useTradeAnalysisStore.getState().autosaveTrade(trade.id, { screenshotUrl: null, screenshotHosted: false })
-                            )
+                          openTradeGallery(trade, 'setup')
                         }
                         title="View screenshot"
                       >
@@ -437,11 +434,7 @@ export default function TradesTable() {
                     {trade.resultImageUrl ? (
                       <button
                         onClick={() =>
-                          useUiStore
-                            .getState()
-                            .openImageLightbox(trade.resultImageUrl, () =>
-                              useTradeAnalysisStore.getState().updateTradeResultImage(trade.id, null, false)
-                            )
+                          openTradeGallery(trade, 'result')
                         }
                         title="View result image"
                       >

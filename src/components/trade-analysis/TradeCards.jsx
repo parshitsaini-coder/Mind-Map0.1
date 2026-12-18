@@ -10,6 +10,7 @@ import PasteImageMenu from './PasteImageMenu'
 import { TYPE_BADGE_STYLE, TIMEFRAME_BADGE_STYLE, TIMEFRAME_DEFAULT_STYLE } from './TradesTable'
 import { symbolForType } from '../../utils/currency'
 import { applyFilters } from '../../utils/tradeFilters'
+import { openTradeGallery } from '../../lib/imageGallery'
 
 // A small image slot (Order details / Final P&L): thumbnail when filled,
 // dashed "add" box otherwise. Click to pick, drag & drop, right-click to
@@ -26,9 +27,7 @@ const ExtraImageSlot = memo(function ExtraImageSlot({ trade, kind, label, title,
         <button
           className="ta-thumb overflow-hidden rounded"
           onClick={() =>
-            useUiStore
-              .getState()
-              .openImageLightbox(url, () => useTradeAnalysisStore.getState().updateTradeExtraImage(trade.id, kind, null, false))
+            openTradeGallery(trade, kind)
           }
           title={`View ${title.toLowerCase()}`}
         >
@@ -266,11 +265,7 @@ const TradeCard = memo(function TradeCard({
                       <button
                         className="ta-thumb overflow-hidden rounded"
                         onClick={() =>
-                          useUiStore
-                            .getState()
-                            .openImageLightbox(trade.screenshotUrl, () =>
-                              useTradeAnalysisStore.getState().autosaveTrade(trade.id, { screenshotUrl: null, screenshotHosted: false })
-                            )
+                          openTradeGallery(trade, 'setup')
                         }
                         title="View screenshot"
                       >
@@ -292,11 +287,7 @@ const TradeCard = memo(function TradeCard({
                       <button
                         className="ta-thumb overflow-hidden rounded"
                         onClick={() =>
-                          useUiStore
-                            .getState()
-                            .openImageLightbox(trade.resultImageUrl, () =>
-                              useTradeAnalysisStore.getState().updateTradeResultImage(trade.id, null, false)
-                            )
+                          openTradeGallery(trade, 'result')
                         }
                         title="View result image"
                       >
