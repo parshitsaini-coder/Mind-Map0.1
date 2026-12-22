@@ -14,8 +14,6 @@ import {
   Expand,
   Shrink,
   Keyboard,
-  ChevronLeft,
-  ChevronRight,
 } from 'lucide-react'
 import { useUiStore } from '../../store/uiStore'
 import { maskedImage } from '../../utils/detectUsernameBox'
@@ -86,11 +84,6 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
   const url = useUiStore((s) => s.imageLightboxUrl)
   const onRemove = useUiStore((s) => s.imageLightboxOnRemove)
   const close = useUiStore((s) => s.closeImageLightbox)
-  // Strategy Tester: opened from an image column → previous / next entry's image.
-  const gallery = useUiStore((s) => s.imageLightboxGallery)
-  const step = useUiStore((s) => s.stepImageLightbox)
-  const galleryCount = gallery?.items.length || 0
-  const galleryIdx = gallery?.index ?? 0
   const reduceMotion = useReducedMotion()
 
   // The TradingView username (top-left of a screenshot) is blurred into the
@@ -110,19 +103,11 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
       return
     }
     let alive = true
-    let made = null
     maskedImage(url, { requireDetect: !blurCorner }).then((m) => {
-      if (m && !m.plain && !alive) {
-        URL.revokeObjectURL(m.url)
-        return
-      }
-      if (!alive) return
-      if (m && !m.plain) made = m
-      setMasked(m || { failed: true })
+      if (alive) setMasked(m || { failed: true })
     })
     return () => {
       alive = false
-      if (made) URL.revokeObjectURL(made.url)
     }
   }, [url, blurCorner, unmasked])
 
@@ -427,16 +412,8 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
         else if (!document.fullscreenElement) close()
         return
       }
-      // Previous / next entry: PageUp / PageDown always, ← → when the image is at "Fit"
-      // (zoomed in, the arrows keep panning like before).
-      if (gallery && galleryCount > 1) {
-        const dd = dims()
-        const fit = !dd || scale.get() <= dd.minS * 1.001
-        if (k === 'PageUp' || (fit && k === 'ArrowLeft')) { step(-1); e.preventDefault(); return }
-        if (k === 'PageDown' || (fit && k === 'ArrowRight')) { step(1); e.preventDefault(); return }
-      }
       const d = dims()
-      const stepPx = 60
+      const step = 60
       const nudge = (dx, dy) => {
         if (!d) return
         const lim = limits(d, scale.get())
@@ -456,26 +433,17 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
       else if (k === 'i' || k === 'I') setInvert((v) => !v)
       else if (k === 'f' || k === 'F') toggleFullscreen()
       else if (k === '?' || k === 'h' || k === 'H') setHelp((v) => !v)
-      else if (k === 'ArrowLeft') nudge(stepPx, 0)
-      else if (k === 'ArrowRight') nudge(-stepPx, 0)
-      else if (k === 'ArrowUp') nudge(0, stepPx)
-      else if (k === 'ArrowDown') nudge(0, -stepPx)
+      else if (k === 'ArrowLeft') nudge(step, 0)
+      else if (k === 'ArrowRight') nudge(-step, 0)
+      else if (k === 'ArrowUp') nudge(0, step)
+      else if (k === 'ArrowDown') nudge(0, -step)
       else return
       e.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, close, help, unsafe, toggleFullscreen, gallery, galleryCount, step])
-
-  // Warm the neighbours so ‹ › feels instant.
-  useEffect(() => {
-    if (!gallery) return
-    for (const i of [gallery.index - 1, gallery.index + 1]) {
-      const it = gallery.items[i]
-      if (it) new Image().src = it.url
-    }
-  }, [gallery])
+  }, [url, close, help, unsafe, toggleFullscreen])
 
   // ── pointer gestures ──────────────────────────────────────────────────────
   const rel = (e) => {
@@ -812,40 +780,6 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
               </div>
             )}
           </div>
-
-          {/* previous / next entry (Strategy Tester image column) */}
-          {galleryCount > 1 && (
-            <>
-              <div className="pointer-events-none absolute inset-x-0 flex justify-center" style={{ top: 'max(16px, env(safe-area-inset-top))' }}>
-                <div className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold tabular-nums text-white/90 backdrop-blur">
-                  {galleryIdx + 1} / {galleryCount}
-                  {gallery.items[galleryIdx]?.label ? <span className="ml-1.5 font-medium text-white/65">· {gallery.items[galleryIdx].label}</span> : null}
-                </div>
-              </div>
-              {[-1, 1].map((dir) => {
-                const disabled = galleryIdx + dir < 0 || galleryIdx + dir >= galleryCount
-                return (
-                  <motion.button
-                    key={dir}
-                    type="button"
-                    disabled={disabled}
-                    onClick={(e) => { e.stopPropagation(); step(dir) }}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onDoubleClick={(e) => e.stopPropagation()}
-                    whileTap={reduceMotion ? undefined : { scale: 0.88 }}
-                    whileHover={reduceMotion || disabled ? undefined : { scale: 1.08 }}
-                    transition={{ type: 'spring', stiffness: 520, damping: 30 }}
-                    aria-label={dir < 0 ? 'Previous image (←)' : 'Next image (→)'}
-                    title={dir < 0 ? 'Previous entry (←)' : 'Next entry (→)'}
-                    className={`absolute top-1/2 z-10 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/12 text-white backdrop-blur-md hover:bg-white/25 disabled:pointer-events-none disabled:opacity-25 ${dir < 0 ? 'left-3 sm:left-5' : 'right-3 sm:right-5'}`}
-                    style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 6px 24px rgba(0,0,0,0.35)' }}
-                  >
-                    {dir < 0 ? <ChevronLeft size={26} /> : <ChevronRight size={26} />}
-                  </motion.button>
-                )
-              })}
-            </>
-          )}
 
           {/* top-right: remove + close */}
           <div className="absolute right-4 top-4 flex items-center gap-2" style={{ top: 'max(16px, env(safe-area-inset-top))' }}>

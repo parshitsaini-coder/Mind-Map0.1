@@ -329,20 +329,6 @@ the visitor sees a small "N views" badge next to the trade count at the top
 of the page, and the owner sees the same number next to each link under
 "Your active links" in the Share popup.
 
-## 3c-1b. Public Opinion links — comments on trade cards (optional — Trade Journal's "Public Opinion" button)
-
-The **Public Opinion** button (top bar of Trade Journal, left of Deep Analysis) opens the same filter popup as
-Share, but the link it creates lets every visitor — phone or laptop, **no login needed** — leave a comment under
-any trade card. Requires the `trade_shares` table from 3c-1.
-
-Run the whole file `supabase-trade-opinions.sql` once in the Supabase SQL editor. It creates `trade_comments`
-(RLS on, owner can read/delete their own links' comments) and three SECURITY DEFINER functions:
-`get_trade_comments`, `add_trade_comment` (name 1-40 chars, comment 1-1000 chars, only on live Public Opinion
-links, only for trades on that link, 8 comments/min per browser and 300/day per link) and `delete_trade_comment`
-(the commenter's own comment, or any comment when you are the link owner).
-
-Without this SQL the link still opens and shows the trades; the comment box just shows an error when someone posts.
-
 ## 3c-3. Create the `strategy_shares` table (optional — Strategy Tester's Share button)
 
 Backs the **Share** button inside the Strategy Tester: it makes a short,
@@ -661,8 +647,3 @@ This is NOT a Supabase setting, but it is configured in the same places (Vercel 
    reached the terminal shows "Data provider quota reached" and keeps the last known price (badge: Delayed / Offline).
 6. Old demo accounts (made with the simulated prices) see a one-time dialog on first open; the choice is saved with the
    account and syncs through the usual Supabase `terminal_accounts` row — nothing extra to create.
-
-
-## 3c-1c. Public Opinion v2 — replies + emoji reactions (optional)
-
-Run `supabase-trade-opinions-v2.sql` once, after `supabase-trade-opinions.sql`. It adds `parent_id` (replies, one level deep), a reactions table and the `toggle_trade_reaction` function (👍 ❤️ 🔥 😂 😮 🎯). Without it the link works as before, but Reply / reactions show an error.

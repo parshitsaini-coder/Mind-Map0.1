@@ -109,26 +109,6 @@ export async function updateStrategyShareData(id, { strategy, entries }) {
   return {}
 }
 
-// Owner side: change WHAT ONE EXISTING LINK SHOWS — which columns are hidden
-// and whether the chart username is blurred — and push a rebuilt payload.
-// Hidden columns are stripped from the data itself, so hiding takes effect for
-// viewers on their next refresh; showing a column puts its data back.
-export async function updateStrategyShareSettings(id, { strategy, entries, blurChartName, hiddenFields }) {
-  if (!isSupabaseConfigured || !id) return { error: 'not-configured' }
-  const { data, error } = await supabase
-    .from('strategy_shares')
-    .update({
-      strategy_name: strategy.name,
-      payload: buildStrategyPayload(strategy, entries, blurChartName, hiddenFields),
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', id)
-    .select('id')
-  if (error) return { error: mapError(error) }
-  if (!data || data.length === 0) return { error: 'Update blocked (0 rows) — check the strategy_shares RLS policy in SUPABASE_SETUP.md.' }
-  return {}
-}
-
 // Every live link this account owns (optionally for one strategy), with its view count.
 export async function fetchOwnStrategyShares(userId, strategyId) {
   if (!isSupabaseConfigured || !userId) return []

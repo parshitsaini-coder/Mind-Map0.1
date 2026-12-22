@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Share2, X, Link2, Copy, Check, ExternalLink, Eye, Loader2, Clock3, RefreshCw, LogIn, Sparkles, Ban, Send, EyeOff, ChevronDown, Pencil, PencilOff, SlidersHorizontal, Search, RotateCcw } from 'lucide-react'
+import { Share2, X, Link2, Copy, Check, ExternalLink, Eye, Loader2, Clock3, RefreshCw, LogIn, Sparkles, Ban, Send, EyeOff, ChevronDown, Pencil, PencilOff } from 'lucide-react'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 import { useAuthStore } from '../../store/authStore'
 import { useUiStore } from '../../store/uiStore'
@@ -12,7 +12,6 @@ import {
   fetchOwnStrategyShares,
   endStrategyShare,
   setStrategyShareEditing,
-  updateStrategyShareSettings,
   strategyShareUrl,
   expiryLabel,
   LIVE_EXPIRY_OPTIONS,
@@ -54,7 +53,6 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
   const [allowEdit, setAllowEdit] = useState(false) // viewers may edit the sheet
   const [hiddenIds, setHiddenIds] = useState([]) // field ids hidden from viewers
   const [showMore, setShowMore] = useState(false)
-  const [visId, setVisId] = useState(null) // link whose visibility popup is open
 
   const stats = useMemo(() => {
     if (!strategy) return null
@@ -82,12 +80,11 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
     if (!open) return
     setError('')
     setJustCreated(null)
-    setVisId(null)
     reload(true)
   }, [open, reload])
 
   useEffect(() => {
-    if (!open || visId) return undefined // while the visibility popup is up, Esc closes only that
+    if (!open) return undefined
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
@@ -96,8 +93,7 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [open, onClose, visId])
-
+  }, [open, onClose])
 
   const copy = async (id) => {
     const ok = await copyText(strategyShareUrl(id))
@@ -180,12 +176,6 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
   // Hide / show one column for viewers of the next link.
   const toggleField = (fieldId) => setHiddenIds((ids) => (ids.includes(fieldId) ? ids.filter((x) => x !== fieldId) : [...ids, fieldId]))
   const setAllFields = (hideAll) => setHiddenIds(hideAll ? strategy.fields.map((f) => f.id) : [])
-
-  const onVisibilitySaved = (id, next) => {
-    setLinks((l) => l.map((x) => (x.id === id ? { ...x, hidden: next.hidden, blur: next.blur ? 'true' : 'false' } : x)))
-    notify()
-    useUiStore.getState().showToast('What viewers see was updated')
-  }
 
   const send = async (id) => {
     const url = strategyShareUrl(id)
@@ -507,14 +497,6 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
                                     </span>
                                   )}
                                   <span className="ml-auto flex items-center gap-1">
-                                    <IconBtn title="Choose what viewers see on this link" onClick={() => setVisId(l.id)}>
-                                      <span className="relative flex">
-                                        <SlidersHorizontal size={11} style={Array.isArray(l.hidden) && l.hidden.length ? { color: 'var(--ta-accent)' } : undefined} />
-                                        {Array.isArray(l.hidden) && l.hidden.length > 0 && (
-                                          <span className="absolute -right-1.5 -top-1.5 flex h-[11px] min-w-[11px] items-center justify-center rounded-full px-[2px] text-[7px] font-bold leading-none" style={{ background: 'var(--ta-accent)', color: '#fffcf2' }}>{l.hidden.length}</span>
-                                        )}
-                                      </span>
-                                    </IconBtn>
                                     <IconBtn title={l.allow_edit ? 'Editing ON — tap to make this link view-only' : 'View-only — tap to let viewers edit this link'} onClick={() => toggleLinkEdit(l.id)}>
                                       {l.allow_edit ? <Pencil size={11} style={{ color: 'var(--ta-accent)' }} /> : <PencilOff size={11} />}
                                     </IconBtn>
@@ -543,17 +525,6 @@ export default function StrategyShareModal({ open, strategyId, onClose }) {
               )}
             </div>
           </motion.div>
-          <AnimatePresence>
-            {visId && links.find((x) => x.id === visId) && (
-              <LinkVisibilityPopup
-                key={visId}
-                link={links.find((x) => x.id === visId)}
-                strategy={strategy}
-                onClose={() => setVisId(null)}
-                onSaved={onVisibilitySaved}
-              />
-            )}
-          </AnimatePresence>
         </motion.div>
       )}
     </AnimatePresence>
@@ -572,196 +543,5 @@ function IconBtn({ children, title, onClick, danger }) {
     >
       {children}
     </motion.button>
-  )
-}
-
-// Popup for ONE existing link: pick which columns viewers see and whether the
-// chart username is blurred. Saving rebuilds that link's data, so hidden
-// columns are really gone from what viewers download — not just masked.
-export function LinkVisibilityPopup({ link, strategy, onClose, onSaved }) {
-  const startHidden = useMemo(() => (Array.isArray(link.hidden) ? link.hidden.filter((id) => strategy.fields.some((f) => f.id === id)) : []), [link.hidden, strategy.fields])
-  const startBlur = link.blur !== 'false'
-  const [hidden, setHidden] = useState(startHidden)
-  const [blur, setBlur] = useState(startBlur)
-  const [query, setQuery] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-
-  const total = strategy.fields.length
-  const visible = total - hidden.length
-  const dirty = blur !== startBlur || hidden.length !== startHidden.length || hidden.some((id) => !startHidden.includes(id))
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
-
-  const toggle = (id) => setHidden((h) => (h.includes(id) ? h.filter((x) => x !== id) : [...h, id]))
-  const shown = strategy.fields.filter((f) => !query.trim() || (f.label || 'Untitled').toLowerCase().includes(query.trim().toLowerCase()))
-
-  const save = async () => {
-    if (!dirty || saving) return
-    setSaving(true)
-    setError('')
-    await pullViewerEditsNow() // merge anything viewers changed first so this push never overwrites it
-    const st = useStrategyTesterStore.getState()
-    const res = await updateStrategyShareSettings(link.id, { strategy, entries: st.entries, blurChartName: blur, hiddenFields: hidden })
-    setSaving(false)
-    if (res.error) {
-      setError(res.error)
-      return
-    }
-    onSaved(link.id, { hidden, blur })
-    onClose()
-  }
-
-  return (
-    <motion.div className="absolute inset-0 z-[10] flex items-center justify-center p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ duration: 0.14 }}>
-      <div className="absolute inset-0 bg-black/45" onMouseDown={onClose} />
-      <motion.div
-        role="dialog"
-        aria-label="Choose what viewers see"
-        initial={{ opacity: 0, y: 16, scale: 0.96 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 8, scale: 0.97, transition: { duration: 0.12 } }}
-        transition={SPRING}
-        className="relative flex max-h-[84vh] w-full max-w-sm flex-col overflow-hidden rounded-2xl border shadow-2xl"
-        style={{ backgroundColor: 'var(--ta-surface)', borderColor: 'var(--ta-slate)', color: 'var(--ta-ink)' }}
-      >
-        <div className="flex items-center gap-2 border-b px-4 py-3" style={{ borderColor: 'color-mix(in srgb, var(--ta-slate) 40%, transparent)' }}>
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: 'var(--ta-accent)', color: '#fffcf2' }}>
-            <SlidersHorizontal size={14} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[12px] font-bold leading-tight">What viewers see</p>
-            <p className="truncate text-[9.5px]" style={{ color: 'var(--ta-slate)' }}>…{link.id.slice(-6)} · {expiryLabel(link.expires_at)}</p>
-          </div>
-          <button type="button" onClick={onClose} className="rounded-full p-1 hover:bg-black/5" aria-label="Close">
-            <X size={14} />
-          </button>
-        </div>
-
-        <div className="flex flex-col gap-3 overflow-y-auto px-4 py-3.5">
-          {/* summary */}
-          <div className="rounded-xl px-3 py-2" style={{ backgroundColor: 'color-mix(in srgb, var(--ta-accent) 9%, transparent)' }}>
-            <div className="flex items-center justify-between text-[10px] font-semibold">
-              <span>
-                <b className="tabular-nums">{visible}</b> of {total} columns visible
-              </span>
-              {dirty && <span className="rounded-full px-1.5 py-[1px] text-[8.5px] font-bold" style={{ background: 'var(--ta-accent)', color: '#fffcf2' }}>Unsaved</span>}
-            </div>
-            <div className="mt-1.5 h-[3px] overflow-hidden rounded-full" style={{ background: 'color-mix(in srgb, var(--ta-ink) 14%, transparent)' }}>
-              <motion.div className="h-full rounded-full" style={{ background: 'var(--ta-accent)' }} animate={{ width: `${total ? (visible / total) * 100 : 0}%` }} transition={{ type: 'spring', stiffness: 300, damping: 30 }} />
-            </div>
-          </div>
-
-          {/* username blur */}
-          <div className="flex items-center justify-between gap-2 rounded-xl border p-2.5" style={{ borderColor: blur ? 'var(--ta-accent)' : 'var(--ta-slate)', transition: 'border-color .2s' }}>
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="flex items-center gap-1.5 text-[10.5px] font-semibold">
-                {blur ? <EyeOff size={13} /> : <Eye size={13} style={{ color: 'var(--ta-slate)' }} />}
-                Blur username on chart images
-              </span>
-              <span className="text-[9px] leading-snug" style={{ color: 'var(--ta-slate)' }}>{blur ? 'Hidden for viewers, even when they zoom.' : 'Viewers see the screenshots exactly as uploaded.'}</span>
-            </span>
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.9 }}
-              onClick={() => setBlur((v) => !v)}
-              role="switch"
-              aria-checked={blur}
-              className="relative flex h-5 w-9 shrink-0 items-center rounded-full p-0.5"
-              animate={{ backgroundColor: blur ? 'var(--ta-accent)' : 'color-mix(in srgb, var(--ta-slate) 60%, transparent)' }}
-              transition={{ duration: 0.2 }}
-            >
-              <motion.span layout transition={{ type: 'spring', stiffness: 500, damping: 30 }} className="h-4 w-4 rounded-full shadow" style={{ backgroundColor: '#fffcf2', marginLeft: blur ? 'auto' : 0 }} />
-            </motion.button>
-          </div>
-
-          {/* columns */}
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <p className="text-[9px] font-bold uppercase tracking-wide" style={{ color: 'var(--ta-slate)' }}>Columns</p>
-              <div className="flex items-center gap-2 text-[9px] font-semibold" style={{ color: 'var(--ta-accent)' }}>
-                <button type="button" onClick={() => setHidden([])} disabled={!hidden.length} className="disabled:opacity-40">Show all</button>
-                <span style={{ color: 'var(--ta-slate)' }}>·</span>
-                <button type="button" onClick={() => setHidden(strategy.fields.map((f) => f.id))} disabled={hidden.length === total} className="disabled:opacity-40">Hide all</button>
-                <span style={{ color: 'var(--ta-slate)' }}>·</span>
-                <button type="button" onClick={() => { setHidden(startHidden); setBlur(startBlur) }} disabled={!dirty} className="flex items-center gap-0.5 disabled:opacity-40" title="Undo unsaved changes">
-                  <RotateCcw size={9} /> Reset
-                </button>
-              </div>
-            </div>
-            {total > 8 && (
-              <div className="mb-1.5 flex items-center gap-1.5 rounded-lg px-2 py-1.5" style={{ backgroundColor: 'var(--ta-bg)' }}>
-                <Search size={11} style={{ color: 'var(--ta-slate)' }} />
-                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a column" className="min-w-0 flex-1 bg-transparent text-[10px] outline-none" style={{ color: 'var(--ta-ink)' }} />
-              </div>
-            )}
-            <div className="flex max-h-[260px] flex-col gap-1 overflow-y-auto pr-0.5">
-              {shown.length === 0 && <p className="px-2 py-3 text-center text-[9.5px]" style={{ color: 'var(--ta-slate)' }}>No column matches “{query}”.</p>}
-              {shown.map((f, i) => {
-                const isHidden = hidden.includes(f.id)
-                return (
-                  <motion.button
-                    key={f.id}
-                    type="button"
-                    layout="position"
-                    initial={{ opacity: 0, x: -6 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ ...SPRING, delay: Math.min(i, 10) * 0.018 }}
-                    whileTap={{ scale: 0.985 }}
-                    onClick={() => toggle(f.id)}
-                    aria-pressed={!isHidden}
-                    title={isHidden ? 'Hidden from viewers — tap to show' : 'Visible to viewers — tap to hide'}
-                    className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[10.5px] font-semibold"
-                    style={{ backgroundColor: 'var(--ta-bg)', opacity: isHidden ? 0.62 : 1, transition: 'opacity .15s' }}
-                  >
-                    <span className="min-w-0 flex-1 truncate" style={{ textDecoration: isHidden ? 'line-through' : 'none' }}>{f.label || 'Untitled'}</span>
-                    <span className="flex shrink-0 items-center gap-1 text-[9px]" style={{ color: isHidden ? 'var(--ta-slate)' : 'var(--ta-accent)' }}>
-                      {isHidden ? <EyeOff size={12} /> : <Eye size={12} />}
-                      {isHidden ? 'Hidden' : 'Visible'}
-                    </span>
-                  </motion.button>
-                )
-              })}
-            </div>
-          </div>
-
-          <p className="text-[9px] leading-snug" style={{ color: 'var(--ta-slate)' }}>
-            Hidden columns are removed from this link’s Table and Analysis — their data isn’t sent to viewers. Your own sheet is never changed. Viewers see the update when they refresh.
-          </p>
-
-          <AnimatePresence>
-            {error && (
-              <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden rounded-lg px-3 py-2 text-[9.5px]" style={{ backgroundColor: '#dc262614', color: '#dc2626' }}>
-                {error}
-              </motion.p>
-            )}
-          </AnimatePresence>
-        </div>
-
-        <div className="flex items-center gap-2 border-t px-4 py-3" style={{ borderColor: 'color-mix(in srgb, var(--ta-slate) 40%, transparent)' }}>
-          <button type="button" onClick={onClose} className="rounded-xl px-3 py-2 text-[10.5px] font-semibold hover:bg-black/5">Cancel</button>
-          <motion.button
-            type="button"
-            whileTap={dirty ? { scale: 0.97 } : undefined}
-            onClick={save}
-            disabled={!dirty || saving}
-            className="ml-auto flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-[11px] font-bold disabled:opacity-45"
-            style={{ background: 'var(--ta-accent)', color: '#fffcf2' }}
-          >
-            {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-            {saving ? 'Saving…' : 'Save changes'}
-          </motion.button>
-        </div>
-      </motion.div>
-    </motion.div>
   )
 }

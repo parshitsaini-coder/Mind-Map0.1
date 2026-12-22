@@ -28,7 +28,6 @@ import TableFilter from './TableFilter'
 import { categoriesOf, rowHasOption, rowHasValue } from '../../utils/strategyBreakdown'
 import StrategyRenamePopup from './StrategyRenamePopup'
 import StrategySideImages from './StrategySideImages'
-import ColumnVisibilityButton from './ColumnVisibility'
 import ShareFilterStats from '../viewer/ShareFilterStats'
 import { useProgressiveCount } from '../../lib/perfMode'
 
@@ -208,7 +207,6 @@ function StrategyGroupHeader({ strategy, isOnly, isNew, statRows, statCats }) {
           <StrategyName strategy={strategy} />
           <StrategySideImages strategy={strategy} />
           {statRows && statRows.length > 0 && <ShareFilterStats compact rows={statRows} cats={statCats} />}
-          <ColumnVisibilityButton strategy={strategy} />
         </div>
         <div className="min-w-0 flex-1" />
         <span style={{ color: 'var(--ta-ink)' }}>
@@ -251,7 +249,7 @@ function StrategyGroupHeader({ strategy, isOnly, isNew, statRows, statCats }) {
 // One grid row. Memoised: a cell edit only changes that row's `rowData`
 // object (the store copies just the touched row), so every other row skips
 // rendering — picking an option stays instant even with hundreds of rows.
-const TableRow = memo(function TableRow({ strategy: st, dk, baseKey, id, n, day, wd, rowIdx, isToday, rowData, showDate, fresh, showAddStrategy, onMenu }) {
+const TableRow = memo(function TableRow({ strategy: st, dk, baseKey, id, n, day, wd, rowIdx, serial, isToday, rowData, showDate, fresh, showAddStrategy, onMenu }) {
   const rowLabel = n === 0 ? `${day} ${WEEKDAY_SHORT[wd]}` : `${day} ${WEEKDAY_SHORT[wd]} · entry ${n + 1}`
   return (
     <tr className={`st-row-in ${isToday ? 'st-today' : ''} ${n > 0 ? 'st-row-extra' : ''}`} style={{ '--i': rowIdx }}>
@@ -266,6 +264,7 @@ const TableRow = memo(function TableRow({ strategy: st, dk, baseKey, id, n, day,
       >
         {(wd === 0 || wd === 6) && <span className="st-date-bg" aria-hidden="true" />}
         <div className="st-date">
+          <span className="row-no" style={{ '--i': Math.min(serial - 1, 25) }}>{serial}</span>
           {n === 0 || showDate ? (
             <>
               <span className="st-date-num">{day}</span>
@@ -532,16 +531,7 @@ export default function StrategyTesterTable() {
   const tableStrategyId = useStrategyTesterStore((s) => s.tableStrategyId)
   const shownStrategies = strategies.filter((st) => !st.hidden)
   const activeStrategy = shownStrategies.find((st) => st.id === tableStrategyId) || shownStrategies[0]
-  // Columns the user hid with the eye button: the table renders `fields` (visible only);
-  // `allFields` keeps the full list for the popup. Stats / filters keep using activeStrategy.
-  const hiddenFieldIds = useStrategyTesterStore((s) => (activeStrategy ? s.hiddenFields?.[activeStrategy.id] : undefined))
-  const tableStrategy = useMemo(() => {
-    if (!activeStrategy) return null
-    const hide = new Set(hiddenFieldIds || [])
-    const fields = hide.size ? activeStrategy.fields.filter((f) => !hide.has(f.id)) : activeStrategy.fields
-    return { ...activeStrategy, fields: fields.length ? fields : activeStrategy.fields, allFields: activeStrategy.fields }
-  }, [activeStrategy, hiddenFieldIds])
-  const visibleStrategies = tableStrategy ? [tableStrategy] : []
+  const visibleStrategies = activeStrategy ? [activeStrategy] : []
   const extraRows = (activeStrategy && entries?.[ROWS_KEY]?.[activeStrategy.id]) || {}
   const tableFilters = useStrategyTesterStore((s) => s.tableFilters)
   const activeFilter = activeStrategy ? tableFilters?.[activeStrategy.id] : undefined
@@ -569,13 +559,7 @@ export default function StrategyTesterTable() {
       fieldIds: strategy.fields.map((f) => f.id),
       fieldId: field.id,
       scroller: scrollerRef.current,
-      // indexes are within the VISIBLE columns → translate to the full list (hidden ones keep their place)
-      onReorder: (from, to) => {
-        const full = (strategy.allFields || strategy.fields).map((f) => f.id)
-        const a = full.indexOf(strategy.fields[from]?.id)
-        const b = full.indexOf(strategy.fields[to]?.id)
-        if (a >= 0 && b >= 0) useStrategyTesterStore.getState().reorderFields(strategy.id, a, b)
-      },
+      onReorder: (from, to) => useStrategyTesterStore.getState().reorderFields(strategy.id, from, to),
     })
 
   // Soft shadow under the sticky header / beside the sticky date column
@@ -614,6 +598,7 @@ export default function StrategyTesterTable() {
   }
   const bodyKey = `${activeStrategy?.id}-${year}-${month}-${visibleWeekdays.join('')}-${filterActive ? 'f' : ''}`
 
+  let serial = 0 // running row number over the rows actually shown
   const bodyRows = rows.flatMap((day, rowIdx) => {
             const baseKey = dateKey(year, month, day)
             const isToday = isCurrentMonth && today.getDate() === day
@@ -623,10 +608,11 @@ export default function StrategyTesterTable() {
               const dk = id ? `${baseKey}#${id}` : baseKey
               const rowData = entries?.[activeStrategy?.id]?.[dk]
               if (!rowPasses(rowData)) return null
+              serial += 1
               return (
                 <TableRow
                   key={dk}
-                  strategy={tableStrategy}
+                  strategy={activeStrategy}
                   dk={dk}
                   baseKey={baseKey}
                   id={id}
@@ -634,6 +620,7 @@ export default function StrategyTesterTable() {
                   day={day}
                   wd={wd}
                   rowIdx={rowIdx}
+                  serial={serial}
                   isToday={isToday}
                   rowData={rowData}
                   showDate={filterActive}
@@ -668,7 +655,7 @@ export default function StrategyTesterTable() {
       >
       <table className="st-table">
         <colgroup>
-          <col data-col="date" style={{ width: dateColWidth }} />
+          <col data-col="date" style={{ width: Math.max(dateColWidth, 96) }} />
           {visibleStrategies.map((st) =>
             st.fields.length > 0 ? (
               st.fields.map((f) => <col key={f.id} data-col={f.id} style={{ width: f.width || defaultFieldWidth(f.type) }} />)

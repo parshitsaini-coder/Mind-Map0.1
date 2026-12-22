@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AnimatePresence,
   motion,
   useMotionValue,
   useReducedMotion,
@@ -192,22 +193,15 @@ function greeting() {
   return 'Good evening'
 }
 
-const raf2 = (cb) => requestAnimationFrame(() => requestAnimationFrame(cb))
-
 export default function LaunchScreen() {
   const visible = useLaunchStore((s) => s.visible)
   const hide = useLaunchStore((s) => s.hide)
   const reduce = useReducedMotion()
   const stats = useStats()
   const [picked, setPicked] = useState(null)
-  const [leaving, setLeaving] = useState(false)
-  const [burst, setBurst] = useState(null)
+  const [origin, setOrigin] = useState({ x: 0, y: 0 })
   const [vp, setVp] = useState({ w: 1280, h: 800 })
   const rootRef = useRef(null)
-  const timers = useRef([])
-
-  const later = (fn, ms) => { timers.current.push(setTimeout(fn, ms)) }
-  useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
   // Fresh start: nothing from the last session should sit open under us.
   useEffect(() => { closeAllModes() }, [])
@@ -219,42 +213,19 @@ export default function LaunchScreen() {
     return () => window.removeEventListener('resize', measure)
   }, [])
 
-  useEffect(() => {
-    if (visible) {
-      setPicked(null); setLeaving(false); setBurst(null)
-      rootRef.current?.focus()
-    }
-  }, [visible])
+  useEffect(() => { if (visible) { setPicked(null); rootRef.current?.focus() } }, [visible])
 
   const pick = (mode, el) => {
     if (picked) return
-    setPicked(mode.id)
-
-    if (reduce) {
-      closeAllModes(); mode.action(); hide()
-      return
-    }
-
-    // 1) a circle in the card's colour grows from the card (GPU only)
     const r = el?.getBoundingClientRect?.()
-    const x = r ? r.left + r.width / 2 : vp.w / 2
-    const y = r ? r.top + r.height / 2 : vp.h / 2
-    const reach = Math.hypot(Math.max(x, vp.w - x), Math.max(y, vp.h - y))
-    setBurst({ x: x - 60, y: y - 60, s: (reach * 2) / 120 + 0.3, tint: mode.tint, title: mode.title, Icon: mode.Icon })
-
-    // 2) once it nearly covers the screen, mount the chosen workspace behind it.
-    //    The heavy render happens here, hidden, while the CSS animation keeps going.
-    const t0 = performance.now()
-    later(() => {
+    setOrigin(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: vp.w / 2, y: vp.h / 2 })
+    setPicked(mode.id)
+    // let the chosen card "lock in" for a beat, then reveal the workspace
+    setTimeout(() => {
       closeAllModes()
       mode.action()
-      // 3) wait until it has actually painted, then dissolve the launcher away
-      raf2(() => {
-        const wait = Math.max(0, 860 - (performance.now() - t0))
-        later(() => setLeaving(true), wait)
-        later(() => hide(), wait + 480)
-      })
-    }, 300)
+      hide()
+    }, reduce ? 0 : 380)
   }
 
   useEffect(() => {
@@ -279,108 +250,106 @@ export default function LaunchScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, picked, vp])
 
-  if (!visible) return null
-
+  const cx = vp.w / 2
+  const cy = vp.h / 2
   const targets = [12.5, 37.5, 62.5, 87.5]
-  const BurstIcon = burst?.Icon
 
   return (
-    <div
-      ref={rootRef}
-      tabIndex={-1}
-      role="dialog"
-      aria-label="Choose a workspace"
-      className={`lx-root${picked ? ' lx-picked' : ''}${leaving ? ' lx-leave' : ''}`}
-    >
-      <div className="lx-grid-bg" />
-      <div className="lx-blob" style={{ width: 380, height: 380, left: '-6%', top: '8%', background: '#f5cb5c', animation: 'lx-drift-a 14s ease-in-out infinite' }} />
-      <div className="lx-blob" style={{ width: 420, height: 420, right: '-8%', top: '30%', background: '#a8d5d1', animation: 'lx-drift-b 17s ease-in-out infinite' }} />
-      <Candles reduce={reduce} />
-
-      <div className="relative mx-auto flex min-h-full w-full max-w-[1280px] flex-col items-center px-5 pb-10 pt-12 sm:px-8 sm:pt-16">
-        <motion.h1
-          className="lx-serif text-center"
-          style={{ fontSize: 'clamp(30px, 5vw, 52px)', lineHeight: 1.05, fontWeight: 700, letterSpacing: '-0.02em' }}
-          initial={reduce ? false : { opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.25, duration: 0.7, ease: EASE }}
-        >
-          {greeting()}. Where to today?
-        </motion.h1>
-        <motion.p
-          className="mt-3 text-center"
-          style={{ fontSize: 15, color: 'rgba(36,36,35,.72)', maxWidth: 520 }}
-          initial={reduce ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.45, duration: 0.6 }}
-        >
-          Pick a workspace to start. Press 1–4, use ← →, or just click.
-        </motion.p>
-
-        {/* the root "node" of the workspace */}
+    <AnimatePresence>
+      {visible && (
         <motion.div
-          initial={reduce ? false : { scale: 0.2, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.55 }}
-          className="lx-node mt-7 flex items-center gap-3 rounded-full px-5 py-2.5"
-          style={{ background: '#f5cb5c', border: '1.5px solid #242423' }}
+          ref={rootRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-label="Choose a workspace"
+          className="lx-root"
+          custom={origin}
+          initial={reduce ? { opacity: 0 } : { clipPath: `circle(3200px at ${cx}px ${cy}px)`, opacity: 1 }}
+          animate={reduce ? { opacity: 1 } : { clipPath: `circle(3200px at ${cx}px ${cy}px)`, opacity: 1 }}
+          exit={
+            reduce
+              ? { opacity: 0, transition: { duration: 0.2 } }
+              : { clipPath: `circle(0px at ${origin.x}px ${origin.y}px)`, transition: { duration: 0.7, ease: [0.65, 0, 0.35, 1] } }
+          }
         >
-          <span aria-hidden="true" style={{ fontSize: 20 }}>🧠</span>
-          <span style={{ fontSize: 15, fontWeight: 700 }}>MindMap Workspace</span>
-        </motion.div>
+          <div className="lx-grid-bg" />
+          <div className="lx-blob" style={{ width: 380, height: 380, left: '-6%', top: '8%', background: '#f5cb5c', animation: 'lx-drift-a 14s ease-in-out infinite' }} />
+          <div className="lx-blob" style={{ width: 420, height: 420, right: '-8%', top: '30%', background: '#a8d5d1', animation: 'lx-drift-b 17s ease-in-out infinite' }} />
+          <Candles reduce={reduce} />
 
-        {/* branches from the root node to each workspace (desktop) */}
-        <svg className="hidden h-14 w-full lg:block" viewBox="0 0 100 64" preserveAspectRatio="none" aria-hidden="true">
-          {targets.map((x, i) => {
-            const d = `M50 0 C50 34, ${x} 26, ${x} 64`
-            return (
-              <g key={x}>
-                <motion.path
-                  d={d} fill="none" stroke="#242423" strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinecap="round"
-                  initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }}
-                  transition={{ delay: 0.5 + i * 0.07, duration: 0.7, ease: EASE }}
-                />
-                <path d={d} fill="none" stroke="#f5cb5c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" strokeLinecap="round" className="lx-flow" opacity="0.9" />
-              </g>
-            )
-          })}
-        </svg>
+          <div className="relative mx-auto flex min-h-full w-full max-w-[1280px] flex-col items-center px-5 pb-10 pt-12 sm:px-8 sm:pt-16">
+            <motion.h1
+              className="lx-serif mt-6 text-center"
+              style={{ fontSize: 'clamp(30px, 5vw, 52px)', lineHeight: 1.05, fontWeight: 700, letterSpacing: '-0.02em' }}
+              initial={reduce ? false : { opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.25, duration: 0.7, ease: EASE }}
+            >
+              {greeting()}. Where to today?
+            </motion.h1>
+            <motion.p
+              className="mt-3 text-center"
+              style={{ fontSize: 15, color: 'rgba(36,36,35,.72)', maxWidth: 520 }}
+              initial={reduce ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.45, duration: 0.6 }}
+            >
+              Pick a workspace to start. Press 1–4, use ← →, or just click.
+            </motion.p>
 
-        <div className="mt-8 grid w-full grid-cols-1 gap-y-4 sm:grid-cols-2 lg:mt-0 lg:grid-cols-4 lg:gap-y-0">
-          {MODES.map((m, i) => (
-            <div key={m.id} className="px-2 lg:px-2.5">
-              <ModeCard mode={m} stat={stats[m.id]} index={i} picked={picked} onPick={pick} reduce={reduce} />
+            {/* the root "node" of the workspace */}
+            <motion.div
+              initial={reduce ? false : { scale: 0.2, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.55 }}
+              className="lx-node mt-7 flex items-center gap-3 rounded-full px-5 py-2.5"
+              style={{ background: '#f5cb5c', border: '1.5px solid #242423' }}
+            >
+              <span aria-hidden="true" style={{ fontSize: 20 }}>🧠</span>
+              <span style={{ fontSize: 15, fontWeight: 700 }}>MindMap Workspace</span>
+            </motion.div>
+
+            {/* branches from the root node to each workspace (desktop) */}
+            <svg className="hidden h-14 w-full lg:block" viewBox="0 0 100 64" preserveAspectRatio="none" aria-hidden="true">
+              {targets.map((x, i) => {
+                const d = `M50 0 C50 34, ${x} 26, ${x} 64`
+                return (
+                  <g key={x}>
+                    <motion.path
+                      d={d} fill="none" stroke="#242423" strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinecap="round"
+                      initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }}
+                      transition={{ delay: 0.5 + i * 0.07, duration: 0.7, ease: EASE }}
+                    />
+                    <path d={d} fill="none" stroke="#f5cb5c" strokeWidth="2.4" vectorEffect="non-scaling-stroke" strokeLinecap="round" className="lx-flow" opacity="0.9" />
+                  </g>
+                )
+              })}
+            </svg>
+
+            <div className="mt-8 grid w-full grid-cols-1 gap-y-4 sm:grid-cols-2 lg:mt-0 lg:grid-cols-4 lg:gap-y-0">
+              {MODES.map((m, i) => (
+                <div key={m.id} className="px-2 lg:px-2.5">
+                  <ModeCard mode={m} stat={stats[m.id]} index={i} picked={picked} onPick={pick} reduce={reduce} />
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
 
-        <motion.button
-          type="button"
-          onClick={() => pick(MODES[0], null)}
-          className="mt-8 rounded-full px-4 py-2 text-sm font-semibold"
-          style={{ border: '1.2px solid rgba(36,36,35,.45)', background: 'rgba(255,255,255,.55)' }}
-          initial={reduce ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.4 }}
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.96 }}
-        >
-          Skip to Mind Map · Esc
-        </motion.button>
-      </div>
-
-      {burst && (
-        <>
-          <div className="lx-burst" style={{ '--x': `${burst.x}px`, '--y': `${burst.y}px`, '--s': burst.s, '--tint': burst.tint }} />
-          <div className="lx-label" aria-live="polite">
-            <span className="flex h-16 w-16 items-center justify-center rounded-3xl" style={{ background: '#fbfaf4', border: '1.5px solid #242423' }}>
-              <BurstIcon size={32} strokeWidth={1.8} />
-            </span>
-            <span className="lx-serif" style={{ fontSize: 'clamp(26px, 4vw, 40px)', fontWeight: 700, letterSpacing: '-0.01em' }}>{burst.title}</span>
-            <span className="lx-dots" aria-hidden="true"><b /><b /><b /></span>
+            <motion.button
+              type="button"
+              onClick={() => pick(MODES[0], null)}
+              className="mt-8 rounded-full px-4 py-2 text-sm font-semibold"
+              style={{ border: '1.2px solid rgba(36,36,35,.45)', background: 'rgba(255,255,255,.55)' }}
+              initial={reduce ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1.4 }}
+              whileHover={{ scale: 1.04 }}
+              whileTap={{ scale: 0.96 }}
+            >
+              Skip to Mind Map · Esc
+            </motion.button>
           </div>
-        </>
+        </motion.div>
       )}
-    </div>
+    </AnimatePresence>
   )
 }

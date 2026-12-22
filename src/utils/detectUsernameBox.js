@@ -77,7 +77,30 @@ export function detectUsernameBox(url) {
 // masked picture, not the original). Resolves { url } — a blob: URL — or
 // { url, plain: true } when requireDetect found nothing to hide, or null when the canvas can't be read (cross-origin) and the caller
 // has to fall back to a CSS overlay.
+// Results are remembered, so reopening a chart is instant (the masking canvas +
+// PNG encode takes a while on big screenshots). Oldest blob URLs are released.
+const maskCache = new Map()
+const MASK_CACHE_MAX = 12
 export function maskedImage(url, { requireDetect = false } = {}) {
+  const key = `${requireDetect ? 1 : 0}|${url}`
+  let hit = maskCache.get(key)
+  if (hit) maskCache.delete(key) // re-insert = most recently used
+  else {
+    hit = buildMaskedImage(url, requireDetect).then((m) => {
+      if (!m) maskCache.delete(key) // failed: try again next time
+      return m
+    })
+  }
+  maskCache.set(key, hit)
+  if (maskCache.size > MASK_CACHE_MAX) {
+    const [oldKey, old] = maskCache.entries().next().value
+    maskCache.delete(oldKey)
+    old.then((m) => { if (m && !m.plain) URL.revokeObjectURL(m.url) })
+  }
+  return hit
+}
+
+function buildMaskedImage(url, requireDetect) {
   return new Promise((resolve) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'

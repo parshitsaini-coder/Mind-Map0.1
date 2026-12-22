@@ -1,4 +1,3 @@
-import { openColumnGallery } from '../../lib/imageGallery'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import {
@@ -53,6 +52,7 @@ import { Card, Grid, Stat, HBar, SectionHeader, fmtPct, CountUp } from '../trade
 import { useUiStore } from '../../store/uiStore'
 import ImageLightbox from '../common/ImageLightbox'
 import { LITE, thumbUrl, liteImgProps, useProgressiveCount } from '../../lib/perfMode'
+import { preloadFull, fallbackToOriginal } from '../../lib/fastImage'
 import { takePrefetchedStrategyShare } from '../../lib/strategyShare'
 
 const EASE = [0.23, 1, 0.32, 1]
@@ -97,8 +97,8 @@ function ReadOnlyCell({ field, value }) {
   switch (field.type) {
     case 'image':
       return value ? (
-        <button type="button" data-st-img={value} onClick={(e) => openColumnGallery(e.currentTarget, value, null)} className="h-6 w-9 overflow-hidden rounded-[3px] border transition-transform hover:scale-[1.15]" style={{ borderColor: 'var(--tad-border)' }}>
-          <img src={thumbUrl(value, 112, 76)} alt="" className="h-full w-full object-cover" loading="lazy" {...liteImgProps} />
+        <button type="button" onPointerEnter={() => preloadFull(value)} onPointerDown={() => preloadFull(value)} onClick={() => useUiStore.getState().openImageLightbox(value)} className="h-6 w-9 overflow-hidden rounded-[3px] border transition-transform hover:scale-[1.15]" style={{ borderColor: 'var(--tad-border)' }}>
+          <img src={thumbUrl(value, 112, 76)} onError={fallbackToOriginal(value)} alt="" decoding="async" className="h-full w-full object-cover" {...liteImgProps} />
         </button>
       ) : (
         dash
@@ -241,6 +241,8 @@ function ShareStrategyTitle({ name, strategy }) {
             data-side={side.label.toLowerCase()}
             title={img ? `${side.label} chart — click to view` : `No ${side.label} chart added`}
             aria-label={img ? `View ${side.label} image` : `${side.label} chart not added`}
+            onPointerEnter={() => preloadFull(img)}
+            onPointerDown={() => preloadFull(img)}
             onClick={img ? () => useUiStore.getState().openImageLightbox(img) : undefined}
             disabled={!img}
             initial={{ opacity: 0, scale: 0.4, rotate: i ? 10 : -10 }}
@@ -251,7 +253,7 @@ function ShareStrategyTitle({ name, strategy }) {
             className={`st-side ${img ? 'is-set' : ''}`}
             style={{ '--sc': side.c, '--sc2': side.c2, height: 26, ...(img ? { width: 44 } : { minWidth: 44, cursor: 'default' }) }}
           >
-            {img ? <img src={thumbUrl(img, 132, 78)} alt={`${side.label} chart`} draggable={false} className="st-side-img" {...liteImgProps} /> : <Camera size={12} strokeWidth={2.4} />}
+            {img ? <img src={thumbUrl(img, 132, 78)} onError={fallbackToOriginal(img)} alt={`${side.label} chart`} draggable={false} className="st-side-img" {...liteImgProps} /> : <Camera size={12} strokeWidth={2.4} />}
             <span className="st-side-tag">{img ? side.tag : side.label}</span>
           </motion.button>
         )
@@ -935,11 +937,11 @@ export default function StrategyShareView({ shareId }) {
                   <table className="w-full border-collapse text-[10px]">
                     <thead>
                       <tr>
-                        <th className="ssv-th ssv-th-corner sticky left-0 top-0 z-30 w-[84px] px-2 py-1.5 text-left text-[9px] font-bold uppercase tracking-wide">
+                        <th className="ssv-th ssv-th-corner sticky left-0 top-0 z-30 w-[108px] min-w-[108px] px-2 py-1.5 text-left text-[9px] font-bold uppercase tracking-wide">
                           Date
                         </th>
                         {strategy.fields.map((f, fi) => (
-                          <th key={f.id} className={`ssv-th sticky top-0 px-2 py-1.5 text-center text-[9px] font-bold uppercase tracking-wide ${fi === 0 && f.type === 'image' ? 'ssv-frozen-th z-[25]' : 'z-20'}`} style={{ minWidth: Math.max(60, Math.min(defaultFieldWidth(f.type), 220)), ...(fi === 0 && f.type === 'image' ? { left: 84 } : null) }}>
+                          <th key={f.id} className={`ssv-th sticky top-0 px-2 py-1.5 text-center text-[9px] font-bold uppercase tracking-wide ${fi === 0 && f.type === 'image' ? 'ssv-frozen-th z-[25]' : 'z-20'}`} style={{ minWidth: Math.max(60, Math.min(defaultFieldWidth(f.type), 220)), ...(fi === 0 && f.type === 'image' ? { left: 108 } : null) }}>
                             {f.label}
                           </th>
                         ))}
@@ -962,6 +964,7 @@ export default function StrategyShareView({ shareId }) {
                         >
                           <td className="sticky left-0 z-10 px-2 py-1" style={{ backgroundColor: 'var(--ta-surface)' }}>
                             <span className="flex items-center gap-1">
+                              <span className="row-no" style={{ '--i': Math.min(i, 25) }}>{i + 1}</span>
                               <b className="w-4 text-right text-[11px]">{day}</b>
                               <span className="rounded-full px-1.5 py-[1px] text-[8px] font-bold" style={{ backgroundColor: `${WEEKDAY_COLORS[wd]}26`, color: '#000' }}>
                                 {WEEKDAY_SHORT[wd].toUpperCase()}
@@ -970,7 +973,7 @@ export default function StrategyShareView({ shareId }) {
                             </span>
                           </td>
                           {strategy.fields.map((f, fi) => (
-                            <td key={f.id} className={`px-1.5 py-1 text-center ${fi === 0 && f.type === 'image' ? 'ssv-frozen-td sticky z-10' : ''}`} style={fi === 0 && f.type === 'image' ? { left: 84, backgroundColor: 'var(--ta-surface)' } : undefined}>
+                            <td key={f.id} className={`px-1.5 py-1 text-center ${fi === 0 && f.type === 'image' ? 'ssv-frozen-td sticky z-10' : ''}`} style={fi === 0 && f.type === 'image' ? { left: 108, backgroundColor: 'var(--ta-surface)' } : undefined}>
                               {editable ? (
                                 <ShareEditCell strategyId={strategy.id} field={f} rk={rk} value={row?.[f.id]} rowLabel={`${MONTH_NAMES[month]} ${day}`} onCell={onCell} viewerApi={viewerApi} />
                               ) : (

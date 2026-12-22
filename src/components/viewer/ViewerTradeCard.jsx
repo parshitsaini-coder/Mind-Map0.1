@@ -1,11 +1,9 @@
 import { useRef, useState } from 'react'
 import { motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from 'framer-motion'
 import { StickyNote, ListChecks } from 'lucide-react'
-import OpinionButton from './OpinionButton'
 import { useUiStore } from '../../store/uiStore'
 import { TYPE_BADGE_STYLE, TIMEFRAME_BADGE_STYLE, TIMEFRAME_DEFAULT_STYLE } from '../trade-analysis/TradesTable'
 import { symbolForType } from '../../utils/currency'
-import { openTradeGallery } from '../../lib/imageGallery'
 
 const STATUS_STYLE = {
   Pending: { bg: 'rgba(235,94,40,0.14)', text: 'var(--ta-accent)' },
@@ -23,7 +21,7 @@ const STATUS_STYLE = {
 // The card also tilts toward the cursor and carries a soft light that
 // tracks it (pure motion-values, no re-renders) — makes the read-only
 // grid feel alive to point at instead of just a flat sheet of paper.
-export default function ViewerTradeCard({ trade, validationRules, idx = 0, opinion = false, commentCount = 0, onOpenComments }) {
+export default function ViewerTradeCard({ trade, validationRules, idx = 0 }) {
   const [notesExpanded, setNotesExpanded] = useState(false)
   const cardRef = useRef(null)
 
@@ -67,9 +65,8 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0, opini
       onPointerLeave={handlePointerLeave}
       initial={{ opacity: 0, y: 8, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      // Opinion links hold a button inside the card, so the card must stay still under the pointer.
-      whileHover={opinion ? undefined : { scale: 1.025, y: -5 }}
-      whileTap={opinion ? undefined : { scale: 0.99 }}
+      whileHover={{ scale: 1.025, y: -5 }}
+      whileTap={{ scale: 0.99 }}
       transition={{
         opacity: { delay: Math.min(idx, 14) * 0.022, duration: 0.16, ease: 'easeOut' },
         y: { type: 'spring', stiffness: 420, damping: 26, delay: Math.min(idx, 14) * 0.022 },
@@ -78,7 +75,9 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0, opini
       style={{
         backgroundColor: 'var(--ta-surface)',
         borderColor: 'var(--ta-slate)',
-        ...(opinion ? {} : { rotateX, rotateY, transformPerspective: 700 }),
+        rotateX,
+        rotateY,
+        transformPerspective: 700,
       }}
       className="ta-card-glow group relative flex w-full flex-col gap-2 rounded-2xl border p-3"
     >
@@ -165,7 +164,7 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0, opini
           {trade.screenshotUrl && (
             <div className="flex flex-col items-center gap-0.5">
               <span className="text-[7px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ta-slate)' }}>Setup</span>
-              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => openTradeGallery(trade, 'setup', { owner: false })} title="View screenshot">
+              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => useUiStore.getState().openImageLightbox(trade.screenshotUrl)} title="View screenshot">
                 <img src={trade.screenshotUrl} alt="Screenshot" className="h-12 w-12 cursor-zoom-in rounded object-cover" />
               </motion.button>
             </div>
@@ -173,7 +172,7 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0, opini
           {trade.resultImageUrl && (
             <div className="flex flex-col items-center gap-0.5">
               <span className="text-[7px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ta-slate)' }}>Result</span>
-              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => openTradeGallery(trade, 'result', { owner: false })} title="View result image">
+              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => useUiStore.getState().openImageLightbox(trade.resultImageUrl)} title="View result image">
                 <img src={trade.resultImageUrl} alt="Result" className="h-12 w-12 cursor-zoom-in rounded object-cover" />
               </motion.button>
             </div>
@@ -181,7 +180,7 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0, opini
           {trade.orderImageUrl && (
             <div className="flex flex-col items-center gap-0.5">
               <span className="text-[7px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ta-slate)' }}>Order</span>
-              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => openTradeGallery(trade, 'order', { owner: false })} title="Order details">
+              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => useUiStore.getState().openImageLightbox(trade.orderImageUrl)} title="Order details">
                 <img src={trade.orderImageUrl} alt="Order details" loading="lazy" decoding="async" className="h-12 w-12 cursor-zoom-in rounded object-cover" />
               </motion.button>
             </div>
@@ -189,7 +188,7 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0, opini
           {trade.pnlImageUrl && (
             <div className="flex flex-col items-center gap-0.5">
               <span className="text-[7px] font-semibold uppercase tracking-wide" style={{ color: 'var(--ta-slate)' }}>P&L</span>
-              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => openTradeGallery(trade, 'pnl', { owner: false })} title="Final P&L">
+              <motion.button whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.95 }} onClick={() => useUiStore.getState().openImageLightbox(trade.pnlImageUrl)} title="Final P&L">
                 <img src={trade.pnlImageUrl} alt="Final P&L" loading="lazy" decoding="async" className="h-12 w-12 cursor-zoom-in rounded object-cover" />
               </motion.button>
             </div>
@@ -243,9 +242,6 @@ export default function ViewerTradeCard({ trade, validationRules, idx = 0, opini
           <span className={notesExpanded ? 'whitespace-pre-wrap break-words' : 'truncate'}>{trade.notes}</span>
         </button>
       )}
-
-      {/* Public Opinion links: opens the comment thread for this trade */}
-      {opinion && <OpinionButton count={commentCount} idx={idx} onClick={() => onOpenComments?.(trade.id)} />}
     </motion.div>
   )
 }

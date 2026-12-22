@@ -16,18 +16,19 @@ export const LITE = typeof window !== 'undefined' && !!window.matchMedia?.(LITE_
 
 // Cloudinary delivery URL → small, auto-format, auto-quality thumbnail.
 // A grid cell is ~28×20 CSS px but the stored URL is the full chart screenshot
-// (often 1600–2500 px wide, 300 KB–1.5 MB). Decoding 50+ of those on a phone is
-// the single biggest cause of scroll stutter and memory pressure. Only touched
-// on LITE devices; any non-Cloudinary URL (Supabase, data:) comes back as-is.
+// (often 1600–2500 px wide, 300 KB–1.5 MB). Downloading and decoding 50+ of
+// those just to paint tiny cells is slow on every device, so all of them ask for
+// a thumbnail (w/h are ~3x the CSS size, so it stays sharp; the full image is
+// untouched). Any non-Cloudinary URL (Supabase, data:) comes back as-is.
 const CLD = /^(https?:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.+)$/i
 export function thumbUrl(url, w, h) {
-  if (!LITE || typeof url !== 'string') return url
+  if (typeof url !== 'string') return url
   const m = CLD.exec(url)
   if (!m) return url
   // Already transformed (first segment is a transform list, not v123 / a folder)
   if (/^[a-z]{1,3}_[^/]*,/.test(m[2]) || /^(c|w|h|q|f)_[^/]+\//.test(m[2])) return url
   const size = h ? `w_${Math.round(w)},h_${Math.round(h)},c_fill` : `w_${Math.round(w)},c_limit`
-  return `${m[1]}${size},q_auto,f_auto/${m[2]}`
+  return `${m[1]}${size},q_auto:best,f_auto/${m[2]}`
 }
 
 // Image attributes for thumbnails on LITE: lazy + async decode so a row of

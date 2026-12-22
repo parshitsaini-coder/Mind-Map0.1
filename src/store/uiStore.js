@@ -23,7 +23,6 @@ export const useUiStore = create(
       styleLibraryOpen: false,
       nodeLibraryOpen: false,
       imageLightboxUrl: null, // set to an image URL to open it fullscreen; null when closed
-      imageLightboxGallery: null, // { items: [{ url, label, onRemove }], index } — set by openImageGallery; the lightbox then shows previous / next buttons
       imageLightboxOnRemove: null, // optional () => void, passed to openImageLightbox — when set, the lightbox shows a "Remove image" button that calls it
       jumpToken: null, // { id, ts } — set to ask the canvas to pan/zoom to and select a node (used by Linked Nodes / Backlinks jump buttons)
 
@@ -63,23 +62,8 @@ export const useUiStore = create(
       setPresentationIndex: (presentationIndex) => set({ presentationIndex }),
       toggleSearch: () => set((s) => ({ searchOpen: !s.searchOpen })),
       toggleMockCursors: () => set((s) => ({ showMockCursors: !s.showMockCursors })),
-      openImageLightbox: (url, onRemove = null) => set({ imageLightboxUrl: url, imageLightboxOnRemove: onRemove, imageLightboxGallery: null }),
-      openImageGallery: (items, index = 0) => {
-        const it = items[index]
-        if (!it) return
-        set({ imageLightboxUrl: it.url, imageLightboxOnRemove: it.onRemove || null, imageLightboxGallery: { items, index } })
-      },
-      // dir: -1 previous, +1 next (stops at the ends, no wrap-around)
-      stepImageLightbox: (dir) =>
-        set((s) => {
-          const g = s.imageLightboxGallery
-          if (!g) return {}
-          const index = g.index + dir
-          const it = g.items[index]
-          if (!it) return {}
-          return { imageLightboxUrl: it.url, imageLightboxOnRemove: it.onRemove || null, imageLightboxGallery: { ...g, index } }
-        }),
-      closeImageLightbox: () => set({ imageLightboxUrl: null, imageLightboxOnRemove: null, imageLightboxGallery: null }),
+      openImageLightbox: (url, onRemove = null) => set({ imageLightboxUrl: url, imageLightboxOnRemove: onRemove }),
+      closeImageLightbox: () => set({ imageLightboxUrl: null, imageLightboxOnRemove: null }),
       openTradeLinkPicker: (nodeId) => set({ tradeLinkPickerNodeId: nodeId }),
       closeTradeLinkPicker: () => set({ tradeLinkPickerNodeId: null }),
       openTradeDetail: (nodeId, tradeId) => set({ tradeDetail: { nodeId, tradeId } }),
