@@ -14,6 +14,7 @@ import TableHeaderIcon from './TableHeaderIcon'
 import { TYPE_BADGE_STYLE, TIMEFRAME_BADGE_STYLE, TIMEFRAME_DEFAULT_STYLE } from './TradesTable'
 import { symbolForType } from '../../utils/currency'
 import { applyFilters } from '../../utils/tradeFilters'
+import { openTradeGallery } from '../../lib/imageGallery'
 
 // Deep Analysis view — the same entries table as the Table tab (same
 // columns, badges, inline P&L, status, images), with one multi-select
@@ -272,7 +273,7 @@ function ExtraImageCell({ trade, kind }) {
     return (
       <button
         onClick={() =>
-          useUiStore.getState().openImageLightbox(url, () => useTradeAnalysisStore.getState().updateTradeExtraImage(trade.id, kind, null, false))
+          openTradeGallery(trade, kind)
         }
         title={`View ${label} image`}
       >
@@ -485,11 +486,7 @@ const DeepRow = memo(function DeepRow({ trade, idx, groups, sigKey, total, isEdi
         {trade.screenshotUrl ? (
           <button
             onClick={() =>
-              useUiStore
-                .getState()
-                .openImageLightbox(trade.screenshotUrl, () =>
-                  useTradeAnalysisStore.getState().autosaveTrade(trade.id, { screenshotUrl: null, screenshotHosted: false })
-                )
+              openTradeGallery(trade, 'setup')
             }
             title="View screenshot"
           >
@@ -523,9 +520,7 @@ const DeepRow = memo(function DeepRow({ trade, idx, groups, sigKey, total, isEdi
         {trade.resultImageUrl ? (
           <button
             onClick={() =>
-              useUiStore
-                .getState()
-                .openImageLightbox(trade.resultImageUrl, () => useTradeAnalysisStore.getState().updateTradeResultImage(trade.id, null, false))
+              openTradeGallery(trade, 'result')
             }
             title="View result image"
           >

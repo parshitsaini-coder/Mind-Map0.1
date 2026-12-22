@@ -4,6 +4,7 @@ import { X, TrendingUp } from 'lucide-react'
 import { useViewerStore } from '../../store/viewerStore'
 import { useUiStore } from '../../store/uiStore'
 import { symbolForType } from '../../utils/currency'
+import { openTradeGallery } from '../../lib/imageGallery'
 
 const TYPE_BADGE_STYLE = {
   Equity: { bg: 'rgba(235,94,40,0.18)', text: '#c1450f' },
@@ -160,7 +161,7 @@ export default function ViewerTradeDetailModal() {
                 <div className="flex gap-2">
                   {trade.screenshotUrl && (
                     <Field label="Screenshot">
-                      <button onClick={() => useUiStore.getState().openImageLightbox(trade.screenshotUrl)}>
+                      <button onClick={() => openTradeGallery(trade, 'setup', { owner: false })}>
                         <img
                           src={trade.screenshotUrl}
                           alt="Entry screenshot"
@@ -172,7 +173,7 @@ export default function ViewerTradeDetailModal() {
                   )}
                   {trade.resultImageUrl && (
                     <Field label="Result">
-                      <button onClick={() => useUiStore.getState().openImageLightbox(trade.resultImageUrl)}>
+                      <button onClick={() => openTradeGallery(trade, 'result', { owner: false })}>
                         <img
                           src={trade.resultImageUrl}
                           alt="Result screenshot"
@@ -184,14 +185,14 @@ export default function ViewerTradeDetailModal() {
                   )}
                   {trade.orderImageUrl && (
                     <Field label="Order details">
-                      <button onClick={() => useUiStore.getState().openImageLightbox(trade.orderImageUrl)}>
+                      <button onClick={() => openTradeGallery(trade, 'order', { owner: false })}>
                         <img src={trade.orderImageUrl} alt="Order details" className="h-14 w-14 cursor-zoom-in rounded object-cover" />
                       </button>
                     </Field>
                   )}
                   {trade.pnlImageUrl && (
                     <Field label="Final P&L">
-                      <button onClick={() => useUiStore.getState().openImageLightbox(trade.pnlImageUrl)}>
+                      <button onClick={() => openTradeGallery(trade, 'pnl', { owner: false })}>
                         <img src={trade.pnlImageUrl} alt="Final P&L" className="h-14 w-14 cursor-zoom-in rounded object-cover" />
                       </button>
                     </Field>

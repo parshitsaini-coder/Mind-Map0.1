@@ -78,6 +78,9 @@ const initialState = {
   // Table filter PER strategy: { [strategyId]: { [fieldId]: [optionKey, …] } }.
   // OR inside a field, AND across fields.
   tableFilters: {},
+  // Columns hidden in the Table view PER strategy: { [strategyId]: [fieldId, …] }.
+  // Display only — the data stays, Cards / Analysis / sharing are untouched.
+  hiddenFields: {},
   // entries[strategyId][dateKey][fieldId] = value
   entries: {},
   // 'idle' | 'saving' | 'saved' | 'error' — surfaced by the cloud-sync
@@ -348,6 +351,19 @@ export const useStrategyTesterStore = create(
           else delete mine[fieldId]
           return { tableFilters: { ...s.tableFilters, [strategyId]: mine } }
         }),
+      toggleFieldHidden: (strategyId, fieldId) =>
+        set((s) => {
+          const st = s.strategies.find((x) => x.id === strategyId)
+          const cur = s.hiddenFields?.[strategyId] || []
+          const hide = !cur.includes(fieldId)
+          // always keep at least one column on screen
+          if (hide && st && st.fields.filter((f) => f.id !== fieldId && !cur.includes(f.id)).length === 0) return {}
+          const next = hide ? [...cur, fieldId] : cur.filter((id) => id !== fieldId)
+          return { hiddenFields: { ...s.hiddenFields, [strategyId]: next } }
+        }),
+      // ids = the columns to hide (replaces the list); [] shows everything.
+      setHiddenFields: (strategyId, ids) =>
+        set((s) => ({ hiddenFields: { ...s.hiddenFields, [strategyId]: ids } })),
       clearTableFilter: (strategyId) =>
         set((s) => {
           const all = { ...s.tableFilters }
@@ -430,6 +446,7 @@ export const useStrategyTesterStore = create(
         analysisStrategyId: state.analysisStrategyId,
         tableStrategyId: state.tableStrategyId,
         tableFilters: state.tableFilters,
+        hiddenFields: state.hiddenFields,
         entries: state.entries,
       }),
     }

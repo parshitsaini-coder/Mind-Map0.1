@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { stagger, rise, SPRING, AnimatedNumber, Tap, Chip, SectionLabel } from './motionKit'
-import { X, Share2, Link2, Copy, Square, SlidersHorizontal, Layers, Clock3, ArrowLeftRight, CheckCircle2, ShieldCheck, Target, Eraser, ChevronDown, Check, Loader2, Eye, EyeOff, CalendarRange, Sparkles, TrendingUp, TrendingDown, AlertTriangle, Timer } from 'lucide-react'
+import { X, Share2, Link2, Copy, Square, SlidersHorizontal, Layers, Clock3, ArrowLeftRight, CheckCircle2, ShieldCheck, Target, Eraser, ChevronDown, Check, Loader2, Eye, EyeOff, CalendarRange, Sparkles, TrendingUp, TrendingDown, AlertTriangle, Timer, MessagesSquare } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { INDIAN_STOCKS, FOREX_PAIRS, COMMODITIES, INDICES } from '../../data/instruments'
 import { applyFilters } from '../../utils/tradeFilters'
@@ -11,6 +11,7 @@ import { useTradeAnalysisStore } from '../../store/tradeAnalysisStore'
 import { useAuthStore } from '../../store/authStore'
 import { useUiStore } from '../../store/uiStore'
 import { useTradeShareStore } from '../../store/tradeShareStore'
+import ShareLinksPanel from './ShareLinksPanel'
 import { tradeShareUrl, LIVE_EXPIRY_OPTIONS } from '../../lib/tradeShare'
 import { isSupabaseConfigured } from '../../lib/supabaseClient'
 import { tradeThemeCssVars, themeBackdropClass } from '../../theme/tradeAnalysisThemes'
@@ -58,7 +59,13 @@ function describeFilters({ types, pair, timeframe, direction, status, setupType 
 // ReportFiltersModal already has so scoping a share feels identical to
 // scoping a PDF, then adds an expiry + live-link step in place of the PDF
 // quality picker.
-export default function TradeShareModal({ open, onClose }) {
+//
+// `mode="opinion"` is the "Public Opinion" button: identical filters, but the link it
+// makes is flagged `filters.opinion = true`, which turns on a comment thread under
+// every card for anyone who opens it (no login). The two kinds of links are listed
+// separately so they never get mixed up.
+export default function TradeShareModal({ open, onClose, mode = 'share' }) {
+  const opinion = mode === 'opinion'
   const trades = useTradeAnalysisStore((s) => s.trades)
   const validationRules = useTradeAnalysisStore((s) => s.validationRules)
   const validationCategories = useTradeAnalysisStore((s) => s.validationCategories)
@@ -96,7 +103,7 @@ export default function TradeShareModal({ open, onClose }) {
   // itself isn't reactive state, same convention as the mind map's
   // ShareModal.jsx LiveTab) — the value itself is unused.
   useTradeShareStore((s) => s.links)
-  const activeLinks = useTradeShareStore.getState().activeLinks()
+  const activeLinks = useTradeShareStore.getState().activeLinks().filter((l) => !!l.filters?.opinion === opinion)
 
   const [presetId, setPresetId] = useState('all')
   const [dateFrom, setDateFrom] = useState('')
@@ -193,7 +200,7 @@ export default function TradeShareModal({ open, onClose }) {
       userId: authUser.id,
       trades: shareTrades,
       validationRules: referencedValidationRules,
-      filters: { pair, instrumentType: types, timeframe, direction, status, setupType, validationRuleId, dateFrom, dateTo, hideValidation, blurChartName: blurName },
+      filters: { pair, instrumentType: types, timeframe, direction, status, setupType, validationRuleId, dateFrom, dateTo, hideValidation, blurChartName: blurName, ...(opinion ? { opinion: true } : {}) },
       themeName: theme,
       expiryValue,
       summary,
@@ -204,7 +211,9 @@ export default function TradeShareModal({ open, onClose }) {
       return
     }
     const copied = await copyToClipboard(tradeShareUrl(result.id))
-    showToast(copied ? 'Live link copied — anyone with it can view these trades' : 'Link ready — copy it below')
+    showToast(copied
+      ? (opinion ? 'Opinion link copied — anyone with it can view and comment' : 'Live link copied — anyone with it can view these trades')
+      : 'Link ready — copy it below')
   }
 
   const handleCopy = async (id) => {
@@ -289,15 +298,15 @@ export default function TradeShareModal({ open, onClose }) {
                   className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg shadow-md"
                   style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.95), rgba(255,255,255,0.78))' }}
                 >
-                  <Share2 size={14} color="var(--ta-accent)" />
+                  {opinion ? <MessagesSquare size={14} color="var(--ta-accent)" /> : <Share2 size={14} color="var(--ta-accent)" />}
                 </motion.span>
                 <div className="relative min-w-0 flex-1">
                   <p className="flex items-center gap-1 text-[12px] font-bold leading-tight" style={{ color: '#fffcf2' }}>
-                    Share trades
+                    {opinion ? 'Public opinion' : 'Share trades'}
                     <Sparkles size={11} />
                   </p>
                   <p className="truncate text-[10px] leading-tight" style={{ color: 'rgba(255,255,255,0.72)' }}>
-                    Choose what a view-only link shows
+                    {opinion ? 'Pick trades — viewers comment on each card' : 'Choose what a view-only link shows'}
                   </p>
                 </div>
                 <motion.button
@@ -652,7 +661,7 @@ export default function TradeShareModal({ open, onClose }) {
                       <motion.span className="flex" animate={busy ? { rotate: 360 } : { rotate: 0 }} transition={busy ? { duration: 0.9, repeat: Infinity, ease: 'linear' } : { duration: 0.2 }}>
                         {busy ? <Loader2 size={14} /> : <Link2 size={14} />}
                       </motion.span>
-                      {busy ? 'Creating link…' : <span>Generate live link (<AnimatedNumber value={filteredTrades.length} />)</span>}
+                      {busy ? 'Creating link…' : <span>{opinion ? 'Generate opinion link' : 'Generate live link'} (<AnimatedNumber value={filteredTrades.length} />)</span>}
                     </Tap>
                   )}
                 </motion.div>
@@ -675,102 +684,8 @@ export default function TradeShareModal({ open, onClose }) {
               </div>
             )}
 
-            {/* Your active links */}
-                {activeLinks.length > 0 && (
-              <div className="flex flex-col gap-1.5 border-t pt-2.5" style={{ borderColor: 'var(--ta-slate)' }}>
-                <span className={fieldLabelCls} style={{ color: 'var(--ta-slate)' }}>
-                  Your active links ({activeLinks.length})
-                </span>
-                <div className="flex flex-col gap-1.5">
-                  <AnimatePresence initial={false}>
-                    {activeLinks.map((link) => (
-                      <motion.div
-                        key={link.id}
-                        layout
-                        initial={{ opacity: 0, y: -6, scale: 0.97 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.9, height: 0, marginTop: 0, marginBottom: 0, paddingTop: 0, paddingBottom: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="flex flex-col gap-1 overflow-hidden rounded-md border px-2 py-1.5"
-                        style={{ borderColor: 'var(--ta-slate)' }}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <span className="relative flex h-1.5 w-1.5 shrink-0">
-                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#3fa66a] opacity-60" />
-                            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#3fa66a]" />
-                          </span>
-                          <p className="min-w-0 flex-1 truncate text-[10px]" style={{ color: 'var(--ta-ink)' }} title={link.summary}>
-                            {link.summary || 'All trades'}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 text-[9px]" style={{ color: 'var(--ta-slate)' }}>
-                          <span>{link.expiresAt ? `Expires ${new Date(link.expiresAt).toLocaleString()}` : 'No expiry'}</span>
-                          <span className="flex items-center gap-0.5 font-semibold" style={{ color: 'var(--ta-ink)' }}>
-                            <Eye size={9} /> {link.viewCount || 0} view{link.viewCount === 1 ? '' : 's'}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <motion.button
-                            whileHover={{ scale: 1.03 }}
-                            whileTap={{ scale: 0.94 }}
-                            onClick={() => handleCopy(link.id)}
-                            className="flex flex-1 items-center justify-center gap-1 overflow-hidden rounded py-1 text-[10px] font-medium transition-colors"
-                            style={
-                              copiedId === link.id
-                                ? { backgroundColor: 'var(--ta-accent)', color: '#fffcf2' }
-                                : { backgroundColor: 'var(--ta-bg)', color: 'var(--ta-ink)' }
-                            }
-                          >
-                            <AnimatePresence mode="wait" initial={false}>
-                              {copiedId === link.id ? (
-                                <motion.span
-                                  key="copied"
-                                  initial={{ opacity: 0, y: 6 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  exit={{ opacity: 0, y: -6 }}
-                                  transition={{ duration: 0.15 }}
-                                  className="flex items-center gap-1"
-                                >
-                                  <Check size={10} /> Copied!
-                                </motion.span>
-                              ) : (
-                                <motion.span
-                                  key="copy"
-                                  initial={{ opacity: 0, y: 6 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  exit={{ opacity: 0, y: -6 }}
-                                  transition={{ duration: 0.15 }}
-                                  className="flex items-center gap-1"
-                                >
-                                  <Copy size={10} /> Copy
-                                </motion.span>
-                              )}
-                            </AnimatePresence>
-                          </motion.button>
-                          <motion.button
-                            whileHover={endingId === link.id ? {} : { scale: 1.03 }}
-                            whileTap={endingId === link.id ? {} : { scale: 0.94 }}
-                            onClick={() => handleEnd(link.id)}
-                            disabled={endingId === link.id}
-                            className="flex items-center justify-center gap-1 rounded border px-2 py-1 text-[10px] transition-opacity disabled:opacity-60"
-                            style={{ borderColor: '#c1443c', color: '#c1443c' }}
-                          >
-                            <motion.span
-                              className="flex"
-                              animate={endingId === link.id ? { rotate: 360 } : { rotate: 0 }}
-                              transition={endingId === link.id ? { duration: 0.8, repeat: Infinity, ease: 'linear' } : { duration: 0.2 }}
-                            >
-                              {endingId === link.id ? <Loader2 size={9} /> : <Square size={9} />}
-                            </motion.span>
-                            {endingId === link.id ? 'Ending…' : 'End'}
-                          </motion.button>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </AnimatePresence>
-                </div>
-              </div>
-            )}
+            {/* Your links — pulled from the account, same on every device */}
+            <ShareLinksPanel opinion={opinion} userId={authUser?.id} />
               </motion.div>
             </div>
           </motion.div>

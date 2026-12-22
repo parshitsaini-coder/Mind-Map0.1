@@ -81,3 +81,41 @@
 @media (prefers-reduced-motion: reduce) {
   .lx-node, .lx-flow, .lx-blob, .lx-card:hover::after { animation: none !important; }
 }
+
+/* ── Open transition ────────────────────────────────────────────────────
+   Everything here animates transform / opacity only, as pure CSS keyframes,
+   so it runs on the compositor and stays smooth even while the chosen
+   workspace is mounting (the heavy part) behind the expanding circle. */
+.lx-burst {
+  position: fixed; left: 0; top: 0; width: 120px; height: 120px; border-radius: 50%;
+  background: var(--tint); z-index: 2; pointer-events: none; will-change: transform;
+  transform: translate3d(var(--x), var(--y), 0) scale(0);
+  animation: lx-burst .66s cubic-bezier(.65, 0, .35, 1) forwards;
+}
+@keyframes lx-burst { to { transform: translate3d(var(--x), var(--y), 0) scale(var(--s)); } }
+
+.lx-label {
+  position: fixed; inset: 0; z-index: 3; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  opacity: 0; animation: lx-label-in .42s .3s cubic-bezier(.22, 1, .36, 1) forwards;
+}
+@keyframes lx-label-in { from { opacity: 0; transform: translate3d(0, 18px, 0) scale(.96); } to { opacity: 1; transform: none; } }
+.lx-label .lx-dots { display: flex; gap: 6px; }
+.lx-label .lx-dots b {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--lx-ink); opacity: .25;
+  animation: lx-dot 0.9s ease-in-out infinite;
+}
+.lx-label .lx-dots b:nth-child(2) { animation-delay: .12s; }
+.lx-label .lx-dots b:nth-child(3) { animation-delay: .24s; }
+@keyframes lx-dot { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
+
+.lx-root.lx-picked .lx-blob, .lx-root.lx-picked .lx-flow, .lx-root.lx-picked .lx-node { animation-play-state: paused; }
+.lx-root.lx-leave {
+  pointer-events: none; will-change: transform, opacity;
+  animation: lx-leave .46s cubic-bezier(.4, 0, .2, 1) forwards;
+}
+@keyframes lx-leave { to { opacity: 0; transform: scale(1.05); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-burst, .lx-label, .lx-root.lx-leave { animation-duration: .01s !important; animation-delay: 0s !important; }
+}

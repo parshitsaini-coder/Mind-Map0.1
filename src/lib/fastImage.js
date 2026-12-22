@@ -1,4 +1,5 @@
-// Makes chart images feel instant without touching their quality.
+// Makes chart images feel instant.
+import { canResize, qualityUrl, savedQuality } from './imageQuality'
 
 // Cloudinary may refuse on-the-fly transforms ("strict transformations"):
 // fall back to the original so a thumbnail is never a broken image.
@@ -11,15 +12,19 @@ export function fallbackToOriginal(url) {
   }
 }
 
-// Start downloading the FULL image as soon as the pointer is on (or a finger
+// Start downloading the image (in the chosen quality) as soon as the pointer is on (or a finger
 // touches) its thumbnail, so the viewer opens with it already in cache.
 const warmed = new Set()
 export function preloadFull(url) {
-  if (typeof url !== 'string' || !/^https?:/i.test(url) || warmed.has(url)) return
-  warmed.add(url)
+  if (typeof url !== 'string' || !/^https?:/i.test(url)) return
+  const quality = savedQuality()
+  if (canResize(url) && !quality) return // nothing chosen yet: don't guess
+  const src = qualityUrl(url, quality)
+  if (warmed.has(src)) return
+  warmed.add(src)
   const img = new Image()
   img.crossOrigin = 'anonymous' // same request mode as the viewer, so it is reused
-  img.onerror = () => warmed.delete(url)
+  img.onerror = () => warmed.delete(src)
   img.decoding = 'async'
-  img.src = url
+  img.src = src
 }
