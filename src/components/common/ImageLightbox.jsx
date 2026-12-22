@@ -126,8 +126,19 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
   // masked: null = still checking, { url } = masked copy, { plain } = nothing
   // to hide, { failed } = canvas can't be read (cross-origin).
   const [masked, setMasked] = useState(null)
+  // Already-blurred canvas, shown while the full <img> is still being encoded.
+  const [preview, setPreview] = useState(null)
+  const [shownSrc, setShownSrc] = useState(null) // last src the <img> finished loading
+  const previewRef = useCallback((node) => {
+    if (!node || !preview) return
+    node.width = preview.width
+    node.height = preview.height
+    node.getContext('2d').drawImage(preview, 0, 0)
+  }, [preview])
   useEffect(() => {
     setMasked(null)
+    setPreview(null)
+    setShownSrc(null)
     if (!url) return
     // The owner chose to show the chart exactly as uploaded (share option).
     if (unmasked) {
@@ -135,7 +146,7 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
       return
     }
     let alive = true
-    maskedImage(url, { requireDetect: !blurCorner }).then((m) => {
+    maskedImage(url, { requireDetect: !blurCorner, onPreview: (c) => { if (alive) setPreview(c) } }).then((m) => {
       if (alive) setMasked(m || { failed: true })
     })
     return () => {
@@ -768,7 +779,10 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
                 src={src}
                 alt=""
                 draggable={false}
-                onLoad={onImgLoad}
+                onLoad={(e) => {
+                  setShownSrc(src)
+                  onImgLoad(e)
+                }}
                 onError={() => { if (url !== rawUrl) setBadUrl(url) }}
                 style={{
                   maxHeight: 'calc(100dvh - 120px)',
@@ -870,7 +884,12 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
             </>
           )}
 
-          {!ready && (
+          {preview && (!masked || shownSrc !== src) && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <canvas ref={previewRef} data-preview className="rounded-md" style={{ maxHeight: 'calc(100dvh - 120px)', maxWidth: 'calc(100vw - 32px)' }} />
+            </div>
+          )}
+          {(!ready || !masked) && !preview && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <div className="flex items-center gap-2 rounded-full bg-black/60 px-3 py-2 text-xs font-medium text-white">
                 <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />

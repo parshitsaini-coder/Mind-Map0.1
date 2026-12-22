@@ -81,12 +81,14 @@ export function detectUsernameBox(url) {
 // PNG encode takes a while on big screenshots). Oldest blob URLs are released.
 const maskCache = new Map()
 const MASK_CACHE_MAX = 12
-export function maskedImage(url, { requireDetect = false } = {}) {
+// onPreview(canvas) fires as soon as the masked pixels exist, before the slow
+// PNG encode, so the viewer can show the picture right away (phones/tablets).
+export function maskedImage(url, { requireDetect = false, onPreview } = {}) {
   const key = `${requireDetect ? 1 : 0}|${url}`
   let hit = maskCache.get(key)
   if (hit) maskCache.delete(key) // re-insert = most recently used
   else {
-    hit = buildMaskedImage(url, requireDetect).then((m) => {
+    hit = buildMaskedImage(url, requireDetect, onPreview).then((m) => {
       if (!m) maskCache.delete(key) // failed: try again next time
       return m
     })
@@ -100,7 +102,7 @@ export function maskedImage(url, { requireDetect = false } = {}) {
   return hit
 }
 
-function buildMaskedImage(url, requireDetect) {
+function buildMaskedImage(url, requireDetect, onPreview) {
   return new Promise((resolve) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
@@ -146,6 +148,7 @@ function buildMaskedImage(url, requireDetect) {
         ctx.fillStyle = 'rgba(150,150,150,0.4)'
         ctx.fillRect(bx, by, bw, bh)
         ctx.restore()
+        onPreview?.(c)
         c.toBlob((blob) => resolve(blob ? { url: URL.createObjectURL(blob) } : null), 'image/png')
       } catch {
         resolve(null)
