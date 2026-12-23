@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { LayoutDashboard, Microscope, Percent, Scale, X } from 'lucide-react'
+import { ChevronDown, LayoutDashboard, Microscope, Percent, Scale, X } from 'lucide-react'
 import { AnimatePresence } from 'framer-motion'
 import ProfitSlPopup from './ProfitSlPopup'
 import AdvancedDashboard from './AdvancedDashboard'
+import MonthSelect from './MonthSelect'
 import { CountUp } from '../trade-analysis/analysis/primitives'
 import { categoriesOf, rowHasOption, rowHasValue, rowsForMonth } from '../../utils/strategyBreakdown'
 
@@ -159,6 +160,48 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year: 
   const [showSl, setShowSl] = useState(false)
   const [psOpen, setPsOpen] = useState(false)
   const [dashOpen, setDashOpen] = useState(false)
+  // Month picker: right-click or long-press the month button, or click it again.
+  const [pickAt, setPickAt] = useState(null)
+  const monthBtn = useRef(null)
+  const press = useRef({ timer: 0, long: false })
+  const openPicker = () => setPickAt(monthBtn.current.getBoundingClientRect())
+  const closePicker = useCallback(() => {
+    setPickAt(null)
+    monthBtn.current?.focus({ preventScroll: true })
+  }, [])
+  const pickMonth = (y, m) => {
+    setViewDate(new Date(y, m, 1))
+    setScope('month')
+    closePicker()
+  }
+  const endPress = () => clearTimeout(press.current.timer)
+  useEffect(() => () => clearTimeout(press.current.timer), [])
+  const monthProps = {
+    ref: monthBtn,
+    title: 'Month badalne ke liye right-click karein',
+    'aria-haspopup': 'dialog',
+    onClick: () => {
+      if (press.current.long) press.current.long = false
+      else if (scope === 'month') openPicker()
+      else setScope('month')
+    },
+    onContextMenu: (e) => {
+      e.preventDefault()
+      endPress()
+      openPicker()
+    },
+    onPointerDown: (e) => {
+      press.current.long = false
+      if (e.pointerType === 'mouse') return
+      press.current.timer = setTimeout(() => {
+        press.current.long = true
+        openPicker()
+      }, 450)
+    },
+    onPointerUp: endPress,
+    onPointerLeave: endPress,
+    onPointerCancel: endPress,
+  }
   const closeRef = useRef(null)
   const closeFn = useRef(onClose)
   useEffect(() => {
@@ -255,11 +298,15 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year: 
               type="button"
               aria-pressed={scope === id}
               onClick={() => setScope(id)}
-              className="relative whitespace-nowrap rounded-full px-2 py-1 text-[9px] font-bold sm:px-2.5 sm:text-[10px]"
-              style={{ color: scope === id ? '#fffcf2' : 'var(--ta-ink)', transition: 'color .15s ease' }}
+              {...(id === 'month' ? monthProps : null)}
+              className="relative select-none whitespace-nowrap rounded-full px-2 py-1 text-[9px] font-bold sm:px-2.5 sm:text-[10px]"
+              style={{ color: scope === id ? '#fffcf2' : 'var(--ta-ink)', transition: 'color .15s ease', WebkitTouchCallout: 'none' }}
             >
               {scope === id && <motion.span layoutId="sda-scope" transition={{ type: 'spring', stiffness: 640, damping: 40 }} className="absolute inset-0 rounded-full" style={{ backgroundColor: 'var(--ta-accent)' }} />}
-              <span className="relative">{label}</span>
+              <span className="relative flex items-center gap-0.5">
+                {label}
+                {id === 'month' && <ChevronDown size={10} style={{ transform: pickAt ? 'rotate(180deg)' : 'none', transition: 'transform .18s ease' }} />}
+              </span>
             </button>
           ))}
         </div>
@@ -296,6 +343,7 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year: 
         )}
       </div>
       <AnimatePresence>
+        {pickAt && <MonthSelect key="month" anchor={pickAt} strategy={strategy} strategyEntries={strategyEntries} year={year} month={month} onPick={pickMonth} onClose={closePicker} />}
         {psOpen && <ProfitSlPopup strategy={strategy} rows={data.rows} result={data.result} scopeLabel={scope === 'month' ? monthLabel : 'All months'} onClose={() => setPsOpen(false)} />}
         {dashOpen && <AdvancedDashboard strategy={strategy} rowsMonth={data.rowsMonth} rowsAll={data.rowsAll} result={data.resultAll} monthLabel={monthLabel} onStepMonth={stepMonth} initialScope={scope} onClose={() => setDashOpen(false)} />}
       </AnimatePresence>

@@ -183,8 +183,8 @@ function FieldCell({ strategyId, field, value, onChange, rowLabel, viewerApi, dk
           type="text"
           value={value ?? ''}
           onChange={(e) => onChange(e.target.value)}
-          className={inputCls}
-          style={{ textAlign: 'left', paddingLeft: 4, paddingRight: 4 }}
+          className={`${inputCls} st-text-cell`}
+          autoCapitalize="characters"
           placeholder="—"
           title={value || field.label}
         />

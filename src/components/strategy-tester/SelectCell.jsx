@@ -7,6 +7,10 @@ import SelectOptionsPopup from './SelectOptionsPopup'
 import { SELECT_COLORS, optionTextStyle } from '../../utils/strategyTesterFields'
 import TapButton from './TapButton'
 
+// Phones / tablets: focusing the search box pops the on-screen keyboard, so it
+// only happens when the user taps the box.
+const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches
+
 const chipStyle = (color) => ({ backgroundColor: `${color}26`, color })
 
 function Chip({ option, className = '', pop = false }) {
@@ -74,6 +78,22 @@ export default function SelectCell({ strategyId, field, value, onChange, viewerA
       if (popRef.current?.contains(e.target) || btnRef.current?.contains(e.target)) return
       close()
     }
+    // The on-screen keyboard resizes the window (height only). That must not
+    // close the popup; only a real width change (rotate / window resize) does.
+    const width = window.innerWidth
+    const onResize = () => {
+      if (window.innerWidth !== width) close()
+    }
+    // Keep the popup above the keyboard while the user types in it.
+    const vv = window.visualViewport
+    const aboveKeyboard = () => {
+      if (!isTouch() || document.activeElement !== inputRef.current) return
+      const h = popRef.current?.offsetHeight || 0
+      const bottom = popRef.current?.getBoundingClientRect().bottom || 0
+      if (bottom <= vv.offsetTop + vv.height) return
+      const rootTop = getRoot().getBoundingClientRect().top
+      setPos((p) => p && { ...p, flipUp: false, top: vv.offsetTop + Math.max(4, vv.height - h - 4) - rootTop })
+    }
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
@@ -82,16 +102,18 @@ export default function SelectCell({ strategyId, field, value, onChange, viewerA
     }
     document.addEventListener('mousedown', onDown)
     window.addEventListener('keydown', onKey, true)
-    window.addEventListener('resize', close)
+    window.addEventListener('resize', onResize)
+    vv?.addEventListener('resize', aboveKeyboard)
     return () => {
       document.removeEventListener('mousedown', onDown)
       window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('resize', close)
+      window.removeEventListener('resize', onResize)
+      vv?.removeEventListener('resize', aboveKeyboard)
     }
   }, [open])
 
   useEffect(() => {
-    if (open) setTimeout(() => inputRef.current?.focus(), 0)
+    if (open && !isTouch()) setTimeout(() => inputRef.current?.focus(), 0)
   }, [open])
 
   const store = useStrategyTesterStore.getState

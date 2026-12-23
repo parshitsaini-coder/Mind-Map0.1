@@ -104,6 +104,8 @@ function ReadOnlyCell({ field, value }) {
       ) : (
         dash
       )
+    case 'text':
+      return empty ? dash : <span className="font-extrabold uppercase tracking-wide">{value}</span>
     case 'buysell':
       return value === 'buy' ? tag('Buy', '#16a34a') : value === 'sell' ? tag('Sell', '#dc2626') : dash
     case 'sltarget': {

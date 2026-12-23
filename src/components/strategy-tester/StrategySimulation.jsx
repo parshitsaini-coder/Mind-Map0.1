@@ -1,7 +1,7 @@
 import { lazy, memo, Suspense, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, animate, motion, useReducedMotion } from 'framer-motion'
 import { animate as anime, stagger } from 'animejs'
-import { ChevronLeft, ChevronRight, FlaskConical, RotateCcw, Trophy, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleDot, FlaskConical, Pause, Play, RotateCcw, Spline, TrendingDown, Trophy, X } from 'lucide-react'
 import { LITE } from '../../lib/perfMode'
 import DailyBarsPro from './DailyBarsPro'
 import { rowsForMonth } from '../../utils/strategyBreakdown'
@@ -292,6 +292,14 @@ const UP = '#22c55e'
 const DOWN = '#ef4444'
 
 // Hover lives in its own component: moving the mouse re-renders only this tooltip, never the chart.
+// The card is light and solid in every theme, so its text is always readable.
+const TIP_BG = {
+  backgroundColor: 'var(--lg-base, #ffffff)',
+  backgroundImage: 'linear-gradient(rgba(255,255,255,0.82), rgba(255,255,255,0.72))',
+  border: '1px solid rgba(255,255,255,0.95)',
+  color: '#111827',
+  boxShadow: '0 14px 30px -12px rgba(15,23,42,0.45), 0 2px 8px -4px rgba(15,23,42,0.25)',
+}
 const ChartHover = memo(function ChartHover({ curve, trades, capital, uid, W, H, P, lo, hi, n }) {
   const [hover, setHover] = useState(null)
   const raf = useRef(0)
@@ -305,35 +313,74 @@ const ChartHover = memo(function ChartHover({ curve, trades, capital, uid, W, H,
     want.current = Math.max(0, Math.min(n, Math.round(((x - P.l) / (W - P.l - P.r)) * n)))
     if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; setHover(want.current) })
   }
-  const leave = () => { want.current = null; cancelAnimationFrame(raf.current); raf.current = 0; setHover(null) }
+  const leave = (e) => {
+    if (e.pointerType === 'touch') return // on touch the card stays after the finger lifts
+    want.current = null; cancelAnimationFrame(raf.current); raf.current = 0; setHover(null)
+  }
+  useEffect(() => () => cancelAnimationFrame(raf.current), [])
   const hv = hover != null ? curve[hover] : null
   const ht = hover > 0 ? trades[hover - 1] : null
-  const tipW = 168
-  const tipX = hover != null ? Math.min(W - P.r - tipW, Math.max(P.l, X(hover) + (X(hover) > W * 0.6 ? -tipW - 12 : 12))) : 0
+  const color = hv && hv.equity >= capital ? UP : DOWN
+  const left = hv ? (X(hover) / W) * 100 : 0
+  const flip = hv && X(hover) > W * 0.55
+  const vs = hv && capital > 0 ? ((hv.equity - capital) / capital) * 100 : null
+  let peak = capital
+  for (let i = 0; i <= (hover ?? -1) && i < curve.length; i++) peak = Math.max(peak, curve[i].equity)
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full touch-none select-none" aria-hidden>
-      <defs>
-        <linearGradient id={`${uid}x`} gradientUnits="userSpaceOnUse" x1="0" y1={P.t} x2="0" y2={bottom}>
-          <stop offset="0" stopColor="currentColor" stopOpacity="0" /><stop offset="0.5" stopColor="currentColor" stopOpacity="0.5" /><stop offset="1" stopColor="currentColor" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <rect x="0" y="0" width={W} height={H} fill="transparent" onPointerMove={move} onPointerLeave={leave} />
-      {hv && (
-        <g pointerEvents="none">
-          <line x1={X(hover)} x2={X(hover)} y1={P.t} y2={bottom} stroke={`url(#${uid}x)`} strokeWidth="1.2" />
-          <circle cx={X(hover)} cy={Y(hv.equity)} r="5.5" fill="var(--ta-surface)" stroke={hv.equity >= capital ? UP : DOWN} strokeWidth="2.6" />
-          <g transform={`translate(${tipX} ${P.t})`}>
-            <rect width={tipW} height="52" rx="10" fill="var(--ta-ink)" opacity="0.94" />
-            <text x="10" y="16" fontSize="9" fontWeight="600" fill="var(--ta-bg,#fff)" opacity="0.75">{hover === 0 ? 'Start' : `Trade #${hover} · ${hv.date}`}</text>
-            <text x="10" y="35" fontSize="15" fontWeight="800" fill="var(--ta-bg,#fff)">{plain(hv.equity, 2)}</text>
-            {ht && <text x={tipW - 10} y="35" textAnchor="end" fontSize="10.5" fontWeight="800" fill={ht.pnl >= 0 ? '#4ade80' : '#f87171'}>{money(ht.pnl, 2)}</text>}
-            <text x="10" y="47" fontSize="8.6" fontWeight="600" fill="var(--ta-bg,#fff)" opacity="0.65">{capital > 0 ? `${((hv.equity - capital) / capital) * 100 >= 0 ? '+' : '−'}${Math.abs(((hv.equity - capital) / capital) * 100).toFixed(1)}% vs start` : ''}</text>
+    <>
+      <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full touch-pan-y select-none" aria-hidden>
+        <defs>
+          <linearGradient id={`${uid}x`} gradientUnits="userSpaceOnUse" x1="0" y1={P.t} x2="0" y2={bottom}>
+            <stop offset="0" stopColor="currentColor" stopOpacity="0" /><stop offset="0.5" stopColor="currentColor" stopOpacity="0.5" /><stop offset="1" stopColor="currentColor" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <rect x="0" y="0" width={W} height={H} fill="transparent" onPointerDown={move} onPointerMove={move} onPointerLeave={leave} />
+        {hv && (
+          <g pointerEvents="none">
+            <line x1={X(hover)} x2={X(hover)} y1={P.t} y2={bottom} stroke={`url(#${uid}x)`} strokeWidth="1.2" />
+            <motion.circle initial={false} animate={{ cx: X(hover), cy: Y(hv.equity) }} transition={SPRING} r="10" fill={color} opacity="0.18" />
+            <motion.circle initial={false} animate={{ cx: X(hover), cy: Y(hv.equity) }} transition={SPRING} r="5.5" fill="#fff" stroke={color} strokeWidth="2.6" />
           </g>
-        </g>
-      )}
-    </svg>
+        )}
+      </svg>
+      <AnimatePresence>
+        {hv && (
+          <motion.div key="tip" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} className="pointer-events-none absolute top-1 z-10" style={{ left: `${left}%`, transition: 'left .18s cubic-bezier(.23,1,.32,1)' }}>
+            <div style={{ transform: flip ? 'translateX(calc(-100% - 14px))' : 'translateX(14px)' }}>
+              <motion.div initial={{ scale: 0.92, y: 6 }} animate={{ scale: 1, y: 0 }} transition={SPRING} className="w-[196px] rounded-xl px-2.5 py-2 tabular-nums" style={{ ...TIP_BG, borderTop: `3px solid ${color}` }}>
+                <div className="flex items-center justify-between gap-1 text-[9.5px] font-bold">
+                  <span className="truncate">{hover === 0 ? 'Start' : `Trade #${hover} · ${hv.date}`}</span>
+                  {ht && <span className="rounded-full px-1.5 text-[8.5px] font-extrabold text-white" style={{ backgroundColor: ht.pnl > 0 ? '#15803d' : ht.pnl < 0 ? '#b91c1c' : '#64748b' }}>{ht.pnl > 0 ? 'WIN' : ht.pnl < 0 ? 'LOSS' : 'EVEN'}</span>}
+                </div>
+                <div className="mt-0.5 flex items-baseline justify-between">
+                  <motion.span key={hover} initial={{ opacity: 0.3, y: 4 }} animate={{ opacity: 1, y: 0 }} className="text-[16px] font-extrabold leading-tight">{plain(hv.equity, 2)}</motion.span>
+                  {ht && <span className="text-[11px] font-extrabold" style={{ color: ht.pnl >= 0 ? '#15803d' : '#b91c1c' }}>{money(ht.pnl, 2)}</span>}
+                </div>
+                <div className="flex justify-between gap-1 text-[9px] font-semibold" style={{ color: '#374151' }}>
+                  <span>{vs == null ? '' : `${vs >= 0 ? '+' : '−'}${Math.abs(vs).toFixed(1)}% vs start`}</span>
+                  {peak - hv.equity > 0.005 && <span style={{ color: '#b91c1c' }}>{plain(peak - hv.equity, 2)} below peak</span>}
+                </div>
+              </motion.div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   )
 })
+
+// Straight "staircase" version of the line: flat until the next trade lands.
+const stepPts = (pts) => pts.map(([x, y], i) => (i === 0 ? `M${x.toFixed(1)} ${y.toFixed(1)}` : `H${x.toFixed(1)} V${y.toFixed(1)}`)).join(' ')
+
+// An on/off pill above the chart.
+function Toggle({ on, onClick, Icon, children }) {
+  return (
+    <motion.button type="button" aria-pressed={on} whileTap={{ scale: 0.92 }} onClick={onClick} className="flex items-center gap-1 rounded-full px-2 py-[3px] text-[length:var(--sim-fs-xs)] font-bold" style={{ backgroundColor: on ? 'var(--ta-accent)' : 'var(--ta-bg)', color: on ? '#fffcf2' : 'var(--ta-ink)', transition: 'background-color .18s ease, color .18s ease' }}>
+      <motion.span key={String(on)} initial={{ rotate: -60, scale: 0.6 }} animate={{ rotate: 0, scale: 1 }} transition={SPRING} className="flex"><Icon size={11} /></motion.span>
+      {children}
+    </motion.button>
+  )
+}
 
 const EquityChart = memo(function EquityChart({ curve, capital, band, trades }) {
   const uid = useId().replace(/:/g, '')
@@ -345,6 +392,14 @@ const EquityChart = memo(function EquityChart({ curve, capital, band, trades }) 
   const glow2Ref = useRef(null)
   const clipRef = useRef(null)
   const headRef = useRef(null)
+  const liveRef = useRef(null)
+  const playRef = useRef(null)
+  const [shape, setShape] = useState('smooth')
+  const [dots, setDots] = useState(true)
+  const [dd, setDd] = useState(false)
+  const [run, setRun] = useState(0) // 0 = first draw, each Replay adds one
+  const [playing, setPlaying] = useState(false)
+  const [paused, setPaused] = useState(false)
   const n = Math.max(1, curve.length - 1)
   const eq = curve.map((c) => c.equity)
   const all = [...eq, capital, ...(band ? [...band.p10, ...band.p90] : [])]
@@ -358,7 +413,12 @@ const EquityChart = memo(function EquityChart({ curve, capital, band, trades }) 
   const Y = (v) => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b)
   const yb = Y(capital)
   const bottom = H - P.b
-  const line = smoothPts(eq.map((v, i) => [X(i), Y(v)]))
+  const pts = eq.map((v, i) => [X(i), Y(v)])
+  const draw = shape === 'step' ? stepPts : smoothPts
+  const line = draw(pts)
+  let top = capital
+  const peaks = eq.map((v, i) => [X(i), Y((top = Math.max(top, v)))])
+  const ddArea = dd && !band ? `${draw(peaks)} ${draw([...pts].reverse()).replace('M', 'L')} Z` : ''
   const area = `${line} L${X(eq.length - 1).toFixed(1)} ${yb.toFixed(1)} L${X(0).toFixed(1)} ${yb.toFixed(1)} Z`
   const last = eq[eq.length - 1]
   const up = last >= capital
@@ -371,6 +431,18 @@ const EquityChart = memo(function EquityChart({ curve, capital, band, trades }) 
   const ip = eq.reduce((m, v, i) => (v > eq[m] ? i : m), 0)
   const il = eq.reduce((m, v, i) => (v < eq[m] ? i : m), 0)
   const sig = `${eq.length}:${last.toFixed(2)}:${capital}:${band ? 1 : 0}`
+  // A replay is slower, so each trade can be followed.
+  const secs = run ? Math.min(12, Math.max(4, n * 0.18)) : 1.7
+  const replay = () => {
+    const c = playRef.current
+    if (playing && c) {
+      if (paused) c.play()
+      else c.pause()
+      setPaused(!paused)
+      return
+    }
+    setRun((r) => r + 1)
+  }
 
   // Draw the line, wipe the fill, and carry the glowing head along with it.
   useLayoutEffect(() => {
@@ -381,17 +453,26 @@ const EquityChart = memo(function EquityChart({ curve, capital, band, trades }) 
       for (const el of [path, glowRef.current, glow2Ref.current]) if (el) { el.style.strokeDasharray = `${L}`; el.style.strokeDashoffset = `${L * (1 - t)}` }
       const pt = path.getPointAtLength(L * t)
       clipRef.current?.setAttribute('width', String(Math.max(0, pt.x - P.l + 3)))
+      if (liveRef.current) {
+        const k = Math.max(0, Math.min(eq.length - 1, Math.floor(((pt.x - P.l) / (W - P.l - P.r)) * n + 0.02)))
+        liveRef.current.textContent = `Trade ${k}/${eq.length - 1} · ${plain(eq[k], 2)}`
+      }
       if (headRef.current) { headRef.current.style.left = `${((pt.x / W) * 100).toFixed(2)}%`; headRef.current.style.top = `${((pt.y / H) * 100).toFixed(2)}%` }
     }
     const done = () => {
       for (const el of [path, glowRef.current, glow2Ref.current]) if (el) el.style.strokeDasharray = 'none'
       clipRef.current?.setAttribute('width', String(W))
+      setPlaying(false)
+      setPaused(false)
     }
     if (reducedPref()) { set(1); done(); return undefined }
     set(0)
-    const c = animate(0, 1, { duration: 1.7, ease: [0.22, 1, 0.36, 1], onUpdate: set, onComplete: done })
+    setPlaying(run > 0)
+    setPaused(false)
+    const c = animate(0, 1, { duration: secs, ease: run ? 'linear' : [0.22, 1, 0.36, 1], onUpdate: set, onComplete: done })
+    playRef.current = c
     return () => c.stop()
-  }, [sig]) // eslint-disable-line
+  }, [sig, run, shape]) // eslint-disable-line
 
   const strokeUrl = band ? 'var(--ta-accent)' : `url(#${uid}s)`
   const pctNow = capital > 0 ? ((last - capital) / capital) * 100 : 0
@@ -411,8 +492,15 @@ const EquityChart = memo(function EquityChart({ curve, capital, band, trades }) 
           </motion.span>
         ))}
       </div>
+      <div className="mb-1 flex flex-wrap items-center gap-1.5">
+        {!reducedPref() && <Toggle on={playing} onClick={replay} Icon={playing && !paused ? Pause : Play}>{playing ? (paused ? 'Resume' : 'Pause') : 'Replay'}</Toggle>}
+        <Toggle on={shape === 'step'} onClick={() => setShape((v) => (v === 'step' ? 'smooth' : 'step'))} Icon={Spline}>{shape === 'step' ? 'Step' : 'Smooth'}</Toggle>
+        {!band && trades.length <= 80 && <Toggle on={dots} onClick={() => setDots((v) => !v)} Icon={CircleDot}>Dots</Toggle>}
+        {!band && <Toggle on={dd} onClick={() => setDd((v) => !v)} Icon={TrendingDown}>Drawdown</Toggle>}
+        <span ref={liveRef} aria-live="off" className="ml-auto rounded-full px-2 py-[2px] text-[length:var(--sim-fs-xs)] font-extrabold tabular-nums" style={{ backgroundColor: 'var(--ta-bg)', display: playing ? undefined : 'none' }} />
+      </div>
       <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full touch-none select-none" role="img" aria-label="Account balance after each trade">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full touch-pan-y select-none" role="img" aria-label="Account balance after each trade">
         <defs>
           <linearGradient id={`${uid}s`} gradientUnits="userSpaceOnUse" x1="0" y1={P.t} x2="0" y2={bottom}>
             <stop offset="0" stopColor={UP} /><stop offset={Math.max(0, off - 0.012)} stopColor={UP} />
@@ -449,6 +537,12 @@ const EquityChart = memo(function EquityChart({ curve, capital, band, trades }) 
               <path d={area} fill={`url(#${uid}d)`} clipPath={`url(#${uid}b)`} />
             </>
           )}
+          {ddArea && (
+            <motion.g initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }}>
+              <path d={ddArea} fill={DOWN} opacity="0.2" />
+              <path d={draw(peaks)} fill="none" stroke={DOWN} strokeWidth="1.2" strokeDasharray="3 3" />
+            </motion.g>
+          )}
         </g>
 
         <line x1={P.l} x2={W - P.r} y1={yb} y2={yb} stroke="currentColor" strokeOpacity="0.5" strokeWidth="1" strokeDasharray="4 4" />
@@ -465,8 +559,8 @@ const EquityChart = memo(function EquityChart({ curve, capital, band, trades }) 
         )}
         <path ref={lineRef} d={line} fill="none" stroke={strokeUrl} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
 
-        {!band && trades.length <= 80 && (
-          <g className="sim-fade" style={{ animationDelay: '0.9s' }}>
+        {!band && dots && trades.length <= 80 && (
+          <g clipPath={`url(#${uid}w)`}>
             {trades.map((t, i) => <circle key={i} cx={X(i + 1)} cy={Y(t.equity)} r="2.7" fill={t.pnl > 0 ? UP : t.pnl < 0 ? DOWN : '#64748b'} stroke="var(--ta-surface)" strokeWidth="1.2" />)}
           </g>
         )}
@@ -474,7 +568,7 @@ const EquityChart = memo(function EquityChart({ curve, capital, band, trades }) 
         {marks.map(([label, i, c, dy]) => {
           const mx = Math.min(W - P.r - 34, Math.max(P.l + 34, X(i)))
           return (
-            <g key={label} className="sim-pop" style={{ animationDelay: '1.7s' }}>
+            <g key={`${label}${run}`} className="sim-pop" style={{ animationDelay: `${secs}s` }}>
               <circle cx={X(i)} cy={Y(eq[i])} r="5.5" fill="none" stroke={c} strokeWidth="1.4" opacity="0.8" />
               <text x={mx} y={Y(eq[i]) + dy} textAnchor="middle" fontSize="9" fontWeight="700" fill={c}>{label} {plain(eq[i])}</text>
             </g>
