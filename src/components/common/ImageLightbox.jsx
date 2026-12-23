@@ -16,6 +16,10 @@ import {
   Keyboard,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  ChevronDown,
+  ArrowRight,
+  ArrowDown,
 } from 'lucide-react'
 import { useUiStore } from '../../store/uiStore'
 import { maskedImage } from '../../utils/detectUsernameBox'
@@ -92,6 +96,8 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
   const gallery = useUiStore((s) => s.imageLightboxGallery)
   const step = useUiStore((s) => s.stepImageLightbox)
   const galleryCount = gallery?.items.length || 0
+  const setAxis = useUiStore((s) => s.setImageGalleryAxis)
+  const axis = gallery?.axis
   const galleryIdx = gallery?.index ?? 0
   const reduceMotion = useReducedMotion()
 
@@ -460,8 +466,8 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
       if (gallery && galleryCount > 1) {
         const dd = dims()
         const fit = !dd || scale.get() <= dd.minS * 1.001
-        if (k === 'PageUp' || (fit && k === 'ArrowLeft')) { step(-1); e.preventDefault(); return }
-        if (k === 'PageDown' || (fit && k === 'ArrowRight')) { step(1); e.preventDefault(); return }
+        if (k === 'PageUp' || (fit && (k === 'ArrowLeft' || (axis === 'down' && k === 'ArrowUp')))) { step(-1); e.preventDefault(); return }
+        if (k === 'PageDown' || (fit && (k === 'ArrowRight' || (axis === 'down' && k === 'ArrowDown')))) { step(1); e.preventDefault(); return }
       }
       const d = dims()
       const stepPx = 60
@@ -494,7 +500,7 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, close, help, unsafe, toggleFullscreen, gallery, galleryCount, step])
+  }, [url, close, help, unsafe, toggleFullscreen, gallery, galleryCount, step, axis])
 
   // Warm the neighbours so ‹ › feels instant.
   useEffect(() => {
@@ -851,9 +857,9 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
           </div>
 
           {/* previous / next entry (Strategy Tester image column) */}
-          {galleryCount > 1 && (
+          {gallery && (galleryCount > 1 || gallery.all) && (
             <>
-              <div className="pointer-events-none absolute inset-x-0 flex justify-center" style={{ top: 'max(16px, env(safe-area-inset-top))' }}>
+              <div className="pointer-events-none absolute inset-x-0 bottom-[84px] flex justify-center lg:bottom-auto lg:top-[max(16px,env(safe-area-inset-top))]">
                 <div className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold tabular-nums text-white/90 backdrop-blur">
                   {galleryIdx + 1} / {galleryCount}
                   {gallery.items[galleryIdx]?.label ? <span className="ml-1.5 font-medium text-white/65">· {gallery.items[galleryIdx].label}</span> : null}
@@ -877,7 +883,7 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
                     className={`absolute top-1/2 z-10 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white/12 text-white backdrop-blur-md hover:bg-white/25 disabled:pointer-events-none disabled:opacity-25 ${dir < 0 ? 'left-3 sm:left-5' : 'right-3 sm:right-5'}`}
                     style={{ boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 6px 24px rgba(0,0,0,0.35)' }}
                   >
-                    {dir < 0 ? <ChevronLeft size={26} /> : <ChevronRight size={26} />}
+                    {axis === 'down' ? (dir < 0 ? <ChevronUp size={26} /> : <ChevronDown size={26} />) : dir < 0 ? <ChevronLeft size={26} /> : <ChevronRight size={26} />}
                   </motion.button>
                 )
               })}
@@ -898,8 +904,30 @@ export default function ImageLightbox({ blurCorner = false, unmasked = false }) 
             </div>
           )}
 
-          {/* top-right: remove + close */}
+          {/* top-right: direction, quality, remove + close */}
           <div className="absolute right-4 top-4 flex items-center gap-2" style={{ top: 'max(16px, env(safe-area-inset-top))' }}>
+            {gallery?.all && (
+              <div role="group" aria-label="Arrow direction" className="flex rounded-full bg-white/10 p-0.5 backdrop-blur" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+                {[
+                  ['right', ArrowRight, 'Right: isi date ki agli image'],
+                  ['down', ArrowDown, 'Down: neeche wali date ki image'],
+                ].map(([id, Icon, tip]) => (
+                  <motion.button
+                    key={id}
+                    type="button"
+                    whileTap={reduceMotion ? undefined : { scale: 0.85 }}
+                    aria-label={tip}
+                    aria-pressed={axis === id}
+                    title={tip}
+                    onClick={(e) => { e.stopPropagation(); setAxis(id) }}
+                    className={`relative flex h-8 w-9 items-center justify-center rounded-full ${axis === id ? 'text-neutral-900' : 'text-white hover:bg-white/15'}`}
+                  >
+                    {axis === id && <motion.span layoutId="lb-axis" transition={{ type: 'spring', stiffness: 600, damping: 38 }} className="absolute inset-0 rounded-full bg-white" />}
+                    <Icon size={16} strokeWidth={2.6} className="relative" />
+                  </motion.button>
+                ))}
+              </div>
+            )}
             {canResize(rawUrl) && (
               <button
                 type="button"

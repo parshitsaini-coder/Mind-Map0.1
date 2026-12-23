@@ -1,6 +1,20 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+const AXIS_KEY = 'st-img-axis'
+const readAxis = () => {
+  try {
+    return localStorage.getItem(AXIS_KEY) === 'right' ? 'right' : 'down'
+  } catch {
+    return 'down'
+  }
+}
+// The images the arrows walk through from `it`, and where `it` sits among them.
+const lineOf = (all, it, axis) => {
+  const items = all.filter((x) => (axis === 'right' ? x.r === it.r : x.c === it.c))
+  return { items, index: items.indexOf(it) }
+}
+
 export const useUiStore = create(
   persist(
     (set) => ({
@@ -69,6 +83,23 @@ export const useUiStore = create(
         if (!it) return
         set({ imageLightboxUrl: it.url, imageLightboxOnRemove: it.onRemove || null, imageLightboxGallery: { items, index } })
       },
+      // Strategy Tester grid: `all` is every image with its row (r) and column (c).
+      // axis 'right' walks one row, 'down' walks one column.
+      openImageGrid: (all, start) => {
+        const it = all[start]
+        if (!it) return
+        const axis = readAxis()
+        set({ imageLightboxUrl: it.url, imageLightboxOnRemove: it.onRemove || null, imageLightboxGallery: { all, axis, ...lineOf(all, it, axis) } })
+      },
+      setImageGalleryAxis: (axis) =>
+        set((s) => {
+          const g = s.imageLightboxGallery
+          if (!g?.all) return {}
+          try {
+            localStorage.setItem(AXIS_KEY, axis)
+          } catch { /* private mode: the choice just isn't remembered */ }
+          return { imageLightboxGallery: { ...g, axis, ...lineOf(g.all, g.items[g.index], axis) } }
+        }),
       // dir: -1 previous, +1 next (stops at the ends, no wrap-around)
       stepImageLightbox: (dir) =>
         set((s) => {

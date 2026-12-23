@@ -1662,8 +1662,9 @@ tr:nth-child(n + 6) > td:has(.st-text-cell, .ssv-text) :is(.st-text-cell, .ssv-t
 }
 .st-table tbody tr.st-today .st-wk {
   background: var(--ta-accent);
-  color: #000;
+  color: #fffcf2;
   box-shadow: none;
+  opacity: 1 !important; /* extra-entry tags are dimmed inline; keep today's readable */
 }
 @keyframes st-date-in {
   from {
