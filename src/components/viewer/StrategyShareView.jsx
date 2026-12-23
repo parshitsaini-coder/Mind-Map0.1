@@ -963,7 +963,7 @@ export default function StrategyShareView({ shareId }) {
                           className="border-t"
                           style={{ borderColor: 'color-mix(in srgb, var(--ta-slate) 30%, transparent)' }}
                         >
-                          <td className="sticky left-0 z-10 px-2 py-1" style={{ backgroundColor: 'var(--ta-surface)' }}>
+                          <td className="ssv-stick sticky left-0 z-10 px-2 py-1">
                             <span className="flex items-center gap-1">
                               <span className="row-no" style={{ '--i': Math.min(i, 25) }}>{i + 1}</span>
                               <b className="w-4 text-right text-[11px]">{day}</b>
@@ -974,7 +974,7 @@ export default function StrategyShareView({ shareId }) {
                             </span>
                           </td>
                           {strategy.fields.map((f, fi) => (
-                            <td key={f.id} className={`px-1.5 py-1 text-center ${fi === 0 && f.type === 'image' ? 'ssv-frozen-td sticky z-10' : ''}`} style={fi === 0 && f.type === 'image' ? { left: 108, backgroundColor: 'var(--ta-surface)' } : undefined}>
+                            <td key={f.id} className={`px-1.5 py-1 text-center ${fi === 0 && f.type === 'image' ? 'ssv-stick ssv-frozen-td sticky z-10' : ''}`} style={fi === 0 && f.type === 'image' ? { left: 108 } : undefined}>
                               {editable ? (
                                 <ShareEditCell strategyId={strategy.id} field={f} rk={rk} value={row?.[f.id]} rowLabel={`${MONTH_NAMES[month]} ${day}`} onCell={onCell} viewerApi={viewerApi} />
                               ) : (

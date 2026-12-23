@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { LayoutDashboard, Microscope, Scale, X } from 'lucide-react'
+import { LayoutDashboard, Microscope, Percent, Scale, X } from 'lucide-react'
 import { AnimatePresence } from 'framer-motion'
 import ProfitSlPopup from './ProfitSlPopup'
 import AdvancedDashboard from './AdvancedDashboard'
@@ -81,7 +81,11 @@ function tally(rows, result) {
 const rateText = (t) => (t.rate == null ? '–' : `${t.rate.toFixed(0)}%`)
 const rateColor = (t) => (t.rate == null ? 'var(--ta-ink)' : t.rate >= 50 ? GREEN : RED)
 
-function SummaryCard({ col, total, hasResult, delay }) {
+// SL rate: the share of decided trades that hit the stop-loss (100 − win rate).
+const slText = (t) => (t.rate == null ? '–' : `${(100 - Number(t.rate.toFixed(0))).toFixed(0)}%`)
+const SL_IN = { initial: { opacity: 0, scale: 0.4 }, animate: { opacity: 1, scale: 1 }, transition: { type: 'spring', stiffness: 520, damping: 22 } }
+
+function SummaryCard({ col, total, hasResult, showSl, delay }) {
   const t = col.total
   return (
     <div className="sda-in rounded-2xl border px-2.5 py-2" style={{ ...GLASS, borderTop: `3px solid ${col.color}`, animationDelay: `${delay}ms` }}>
@@ -94,7 +98,8 @@ function SummaryCard({ col, total, hasResult, delay }) {
         {hasResult && (
           <span className="text-[10px] font-bold">
             <span style={{ color: GREEN }}>{t.wins} W</span> <span style={{ color: RED }}>{t.losses} L</span>{' '}
-            <span style={{ color: rateColor(t) }}>{rateText(t)}</span>
+            <span style={{ color: rateColor(t) }}>{showSl ? 'Win ' : ''}{rateText(t)}</span>
+            {showSl && <motion.span {...SL_IN} className="ml-1.5 inline-block" style={{ color: RED }}>SL {slText(t)}</motion.span>}
           </span>
         )}
       </div>
@@ -103,7 +108,7 @@ function SummaryCard({ col, total, hasResult, delay }) {
 }
 
 // One small widget: every option of one field, counted inside one column.
-function FieldCard({ options, stats, total, hasResult }) {
+function FieldCard({ options, stats, total, hasResult, showSl }) {
   return (
     <div className="sda-card min-w-0 rounded-2xl border px-1.5 py-2 sm:px-3" style={GLASS}>
       {hasResult && (
@@ -112,6 +117,7 @@ function FieldCard({ options, stats, total, hasResult }) {
           <span className="hidden w-5 text-right sm:block">W</span>
           <span className="hidden w-5 text-right sm:block">L</span>
           <span className="w-6 text-right sm:w-7">Win</span>
+          {showSl && <motion.span {...SL_IN} className="w-6 text-right sm:w-7" style={{ color: RED }}>SL</motion.span>}
         </div>
       )}
       {options.map((o) => {
@@ -129,6 +135,7 @@ function FieldCard({ options, stats, total, hasResult }) {
                   <span className="hidden w-5 text-right sm:block" style={{ color: GREEN }}>{t.wins}</span>
                   <span className="hidden w-5 text-right sm:block" style={{ color: RED }}>{t.losses}</span>
                   <span className="w-6 text-right sm:w-7 font-bold" style={{ color: rateColor(t) }}>{rateText(t)}</span>
+                  {showSl && <motion.span {...SL_IN} className="w-6 text-right font-bold sm:w-7" style={{ color: t.rate == null ? 'var(--ta-ink)' : RED }}>{slText(t)}</motion.span>}
                 </>
               )}
             </div>
@@ -149,6 +156,7 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year: 
   const monthLabel = viewDate.toLocaleString('en-US', { month: 'long', year: 'numeric' })
   const stepMonth = (by) => setViewDate((d) => new Date(d.getFullYear(), d.getMonth() + by, 1))
   const [scope, setScope] = useState('month')
+  const [showSl, setShowSl] = useState(false)
   const [psOpen, setPsOpen] = useState(false)
   const [dashOpen, setDashOpen] = useState(false)
   const closeRef = useRef(null)
@@ -222,7 +230,7 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year: 
       style={{ ...panelStyle, color: 'var(--ta-ink)' }}
     >
       <style>{ANIM}</style>
-      <div className="flex shrink-0 items-center gap-1.5 border-b px-2 py-2 sm:gap-2 sm:px-3" style={CARD}>
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-2 py-2 sm:gap-2 sm:px-3" style={CARD}>
         <Microscope size={14} className="hidden shrink-0 sm:block" style={{ color: 'var(--ta-accent)' }} />
         <Title text="Deep analysis" className="text-[12px] sm:text-[14px]" />
         {data.hasResult && (
@@ -235,7 +243,12 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year: 
             <LayoutDashboard size={11} style={{ color: 'var(--ta-accent)' }} /> Dashboard
           </button>
         )}
-        <div className="ml-auto flex rounded-full p-0.5" style={{ backgroundColor: 'var(--ta-bg)' }}>
+        {data.hasResult && (
+          <motion.button type="button" whileTap={{ scale: 0.9 }} aria-pressed={showSl} onClick={() => setShowSl((v) => !v)} title="SL rate dikhayein / chhupayein" className="ml-auto flex items-center gap-0.5 whitespace-nowrap rounded-full px-2 py-1 text-[9px] font-bold sm:px-2.5 sm:text-[10px]" style={{ backgroundColor: showSl ? '#b91c1c' : 'var(--ta-bg)', color: showSl ? '#fffcf2' : 'var(--ta-ink)', transition: 'background-color .18s ease, color .18s ease' }}>
+            SL <Percent size={10} />
+          </motion.button>
+        )}
+        <div className={`${data.hasResult ? '' : 'ml-auto '}flex rounded-full p-0.5`} style={{ backgroundColor: 'var(--ta-bg)' }}>
           {[['month', monthLabel], ['all', 'All months']].map(([id, label]) => (
             <button
               key={id}
@@ -260,7 +273,7 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year: 
         <div className="shrink-0 overflow-hidden border-b px-2.5 pb-3.5 pt-2.5" style={{ ...GUTTER, borderColor: CARD.borderColor }}>
           <div className="grid gap-1.5 sm:gap-2.5" style={grid}>
             {data.columns.map((col, i) => (
-              <SummaryCard key={col.id} col={col} total={data.total} hasResult={data.hasResult} delay={60 + i * 50} />
+              <SummaryCard key={col.id} col={col} total={data.total} hasResult={data.hasResult} showSl={showSl} delay={60 + i * 50} />
             ))}
           </div>
         </div>
@@ -275,7 +288,7 @@ export default function StrategyDeepAnalysis({ strategy, strategyEntries, year: 
               <Title text={cat.label} className="mb-1.5 text-[13px]" />
               <div className="grid items-start gap-1.5 sm:gap-2.5" style={grid}>
                 {data.columns.map((col, i) => (
-                  <FieldCard key={col.id} options={cat.options} stats={cat.stats[i]} total={col.total.count} hasResult={data.hasResult && cat.fieldId !== data.resultField} />
+                  <FieldCard key={col.id} options={cat.options} stats={cat.stats[i]} total={col.total.count} hasResult={data.hasResult && cat.fieldId !== data.resultField} showSl={showSl} />
                 ))}
               </div>
             </section>

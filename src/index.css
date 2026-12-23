@@ -2942,7 +2942,18 @@ body {
 .ssv-table-wrap[data-scrolled='1'] .ssv-th { box-shadow: 0 6px 10px -6px rgba(0, 0, 0, 0.35); }
 .ssv-table-wrap tbody tr { transition: background-color 0.15s ease; }
 .ssv-table-wrap tbody tr:hover > td:not(:first-child) { background-color: color-mix(in srgb, var(--ta-accent) 7%, transparent); }
-.ssv-table-wrap tbody tr:hover > td.ssv-frozen-td { background-color: color-mix(in srgb, var(--ta-accent) 7%, var(--ta-surface)); }
+.ssv-table-wrap tbody tr:hover > td.ssv-frozen-td { background-color: var(--lg-base, var(--ssv-solid, #ffffff)); }
+/* Pinned Date / Image body cells: --ta-surface can be see-through (Liquid
+   Glass), so paint it over a solid base or scrolled cells show underneath. */
+.ssv-table-wrap td.ssv-stick {
+  background-color: var(--lg-base, var(--ssv-solid, #ffffff));
+  background-image: linear-gradient(var(--ta-surface), var(--ta-surface));
+}
+.ssv-table-wrap tbody tr:hover > td.ssv-frozen-td {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--ta-accent) 7%, transparent), color-mix(in srgb, var(--ta-accent) 7%, transparent)),
+    linear-gradient(var(--ta-surface), var(--ta-surface));
+}
 .ssv-frozen-td, .ssv-frozen-th { box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.3); }
 .ssv-table-wrap[data-scrolled='1'] .ssv-frozen-th { box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.3), 0 6px 10px -6px rgba(0, 0, 0, 0.35); }
 .ssv-filter-btn, .ssv-seg { transition: box-shadow 0.2s ease; }
