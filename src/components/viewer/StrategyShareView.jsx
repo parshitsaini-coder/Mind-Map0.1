@@ -87,6 +87,9 @@ function ErrorScreen({ kind, onRetry }) {
 }
 
 // Read-only version of the Table cells — same look, nothing editable.
+// Cells you type in: the input fills the whole box, not a thin strip in it.
+const TYPED_CELLS = new Set(['text', 'number', 'pnl', 'time'])
+
 function ReadOnlyCell({ field, value }) {
   const dash = <span style={{ color: 'var(--ta-slate)', opacity: 0.5 }}>—</span>
   const empty = value == null || value === '' || (Array.isArray(value) && value.length === 0)
@@ -105,7 +108,7 @@ function ReadOnlyCell({ field, value }) {
         dash
       )
     case 'text':
-      return empty ? dash : <span className="font-extrabold uppercase tracking-wide">{value}</span>
+      return empty ? dash : <span className="ssv-text font-extrabold uppercase tracking-wide">{value}</span>
     case 'buysell':
       return value === 'buy' ? tag('Buy', '#16a34a') : value === 'sell' ? tag('Sell', '#dc2626') : dash
     case 'sltarget': {
@@ -976,7 +979,7 @@ export default function StrategyShareView({ shareId }) {
                             </span>
                           </td>
                           {strategy.fields.map((f, fi) => (
-                            <td key={f.id} className={`px-1.5 py-1 text-center ${fi === 0 && f.type === 'image' ? 'ssv-stick ssv-frozen-td sticky z-10' : ''}`} style={fi === 0 && f.type === 'image' ? { left: 108 } : undefined}>
+                            <td key={f.id} className={`px-1.5 py-1 text-center ${fi === 0 && f.type === 'image' ? 'ssv-stick ssv-frozen-td sticky z-10' : ''} ${editable && TYPED_CELLS.has(f.type) ? 'ssv-typed' : ''}`} style={fi === 0 && f.type === 'image' ? { left: 108 } : undefined}>
                               {editable ? (
                                 <ShareEditCell strategyId={strategy.id} field={f} rk={rk} value={row?.[f.id]} rowLabel={`${MONTH_NAMES[month]} ${day}`} onCell={onCell} viewerApi={viewerApi} />
                               ) : (

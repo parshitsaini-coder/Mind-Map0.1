@@ -1102,6 +1102,90 @@ body {
   text-transform: uppercase;
   text-overflow: ellipsis;
 }
+.ssv-typed { position: relative; }
+.ssv-typed .st-cell-input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  border-radius: 0;
+}
+.st-cell-input.st-text-cell { font-size: 11px; }
+/* Text box effects (CSS only). A side bar grows in on filled boxes, the text
+   slides in from the side, and a light sweeps across on load, hover and focus.
+   Same look on the owner's table and the share link. Black and white only:
+   --ta-ink is black on light themes and white on dark ones. */
+.st-table td:has(> .st-text-cell),
+td:has(.st-text-cell),
+td:has(.ssv-text) { position: relative; }
+td:has(.st-text-cell)::before,
+td:has(.ssv-text)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 15%;
+  bottom: 15%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ta-ink);
+  pointer-events: none;
+  z-index: 1;
+  transform: scaleY(0);
+  transition: transform 0.22s var(--ease-out), width 0.18s var(--ease-out);
+}
+td:has(.st-text-cell:not(:placeholder-shown))::before,
+td:has(.ssv-text)::before {
+  transform: scaleY(1);
+  animation: st-text-bar 0.4s var(--ease-out) backwards;
+}
+td:has(.st-text-cell:focus)::before {
+  width: 5px;
+  transform: scaleY(1.4);
+  animation: st-text-pulse 1.2s ease-in-out infinite;
+}
+td:has(.st-text-cell)::after,
+td:has(.ssv-text)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.55) 48%, color-mix(in srgb, var(--ta-ink) 14%, transparent) 54%, transparent 64%) 200% 0 / 260% 100% no-repeat;
+  opacity: 0;
+}
+td:has(.st-text-cell:not(:placeholder-shown))::after,
+td:has(.ssv-text)::after { animation: st-text-sweep 0.9s ease-in-out 0.25s; }
+td:has(.st-text-cell:focus)::after { animation: st-text-sweep-focus 0.7s ease-out; }
+.st-text-cell:not(:placeholder-shown),
+.ssv-text {
+  display: inline-block;
+  animation: st-text-in 0.42s var(--ease-out) backwards;
+}
+@media (hover: hover) and (pointer: fine) {
+  td:has(.st-text-cell):hover::before { width: 5px; transform: scaleY(1.25); }
+  td:has(.st-text-cell):hover::after { animation: st-text-sweep-hover 0.7s ease-out; }
+  .st-cell-input.st-text-cell:hover { background-color: color-mix(in srgb, var(--ta-ink) 6%, transparent); }
+}
+/* Black-and-white focus, in place of the accent colour other cells use. */
+.st-cell-input.st-text-cell:focus {
+  background-color: color-mix(in srgb, var(--ta-ink) 8%, transparent);
+  box-shadow: inset 0 -2px 0 0 var(--ta-ink);
+}
+/* Rows come in one after another. */
+tr:nth-child(2) > td:has(.st-text-cell, .ssv-text) :is(.st-text-cell, .ssv-text), tr:nth-child(2) > td:has(.st-text-cell, .ssv-text)::before { animation-delay: 50ms; }
+tr:nth-child(3) > td:has(.st-text-cell, .ssv-text) :is(.st-text-cell, .ssv-text), tr:nth-child(3) > td:has(.st-text-cell, .ssv-text)::before { animation-delay: 100ms; }
+tr:nth-child(4) > td:has(.st-text-cell, .ssv-text) :is(.st-text-cell, .ssv-text), tr:nth-child(4) > td:has(.st-text-cell, .ssv-text)::before { animation-delay: 150ms; }
+tr:nth-child(5) > td:has(.st-text-cell, .ssv-text) :is(.st-text-cell, .ssv-text), tr:nth-child(5) > td:has(.st-text-cell, .ssv-text)::before { animation-delay: 200ms; }
+tr:nth-child(n + 6) > td:has(.st-text-cell, .ssv-text) :is(.st-text-cell, .ssv-text), tr:nth-child(n + 6) > td:has(.st-text-cell, .ssv-text)::before { animation-delay: 250ms; }
+@keyframes st-text-in { from { opacity: 0; transform: translateX(-14px); } }
+@keyframes st-text-bar { from { transform: scaleY(0); } }
+@keyframes st-text-pulse { 50% { opacity: 0.45; } }
+@keyframes st-text-sweep { from { opacity: 1; background-position: 100% 0; } to { opacity: 1; background-position: 0 0; } }
+@keyframes st-text-sweep-hover { from { opacity: 1; background-position: 100% 0; } to { opacity: 1; background-position: 0 0; } }
+@keyframes st-text-sweep-focus { from { opacity: 1; background-position: 100% 0; } to { opacity: 1; background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .st-text-cell, .ssv-text,
+  td:has(.st-text-cell, .ssv-text)::before,
+  td:has(.st-text-cell, .ssv-text)::after { animation: none !important; transition: none !important; }
+}
 .st-cell-input::-webkit-outer-spin-button,
 .st-cell-input::-webkit-inner-spin-button {
   -webkit-appearance: none;
