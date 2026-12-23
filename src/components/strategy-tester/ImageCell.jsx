@@ -13,7 +13,7 @@ import { LITE, thumbUrl, liteImgProps } from '../../lib/perfMode'
 // right-click for a small "Paste image" menu that reads whatever's on
 // the system clipboard (a screenshot copied with Win+Shift+S / Cmd+Shift+4,
 // or a copied image) — no need to save it to disk first.
-export default function ImageCell({ value, onChange, strategyId, fieldId, dk, rowLabel }) {
+export default function ImageCell({ value, onChange, strategyId, fieldId, dk, rowLabel, canRemove = true }) {
   const [uploading, setUploading] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const [menu, setMenu] = useState(null) // { x, y } | null
@@ -21,6 +21,8 @@ export default function ImageCell({ value, onChange, strategyId, fieldId, dk, ro
   const wrapRef = useRef(null)
   const menuRef = useRef(null)
   const dragDepth = useRef(0)
+  // Null hides "Remove image" in the full-screen viewer (share link).
+  const remove = canRemove ? () => onChange(null) : null
 
   useEffect(() => {
     if (!menu) return
@@ -157,7 +159,7 @@ export default function ImageCell({ value, onChange, strategyId, fieldId, dk, ro
           key={value}
           type="button"
           onPointerEnter={() => preloadFull(value)} onPointerDown={() => preloadFull(value)}
-          onClick={(e) => openColumnGallery(e.currentTarget, value, () => onChange(null))}
+          onClick={(e) => openColumnGallery(e.currentTarget, value, remove)}
           data-st-img={value} data-st-sid={strategyId} data-st-dk={dk} data-st-fid={fieldId} data-st-label={rowLabel}
           className="st-tap st-thumb h-5 w-7 shrink-0 overflow-hidden rounded-[3px] border"
           style={{ borderColor: dragOver ? 'var(--ta-accent)' : 'var(--tad-border)' }}
@@ -185,7 +187,7 @@ export default function ImageCell({ value, onChange, strategyId, fieldId, dk, ro
           whileTap={{ scale: 0.95 }}
           transition={{ type: 'spring', stiffness: 460, damping: 24 }}
           onPointerEnter={() => preloadFull(value)} onPointerDown={() => preloadFull(value)}
-          onClick={(e) => openColumnGallery(e.currentTarget, value, () => onChange(null))}
+          onClick={(e) => openColumnGallery(e.currentTarget, value, remove)}
           data-st-img={value} data-st-sid={strategyId} data-st-dk={dk} data-st-fid={fieldId} data-st-label={rowLabel}
           className="h-5 w-7 shrink-0 overflow-hidden rounded-[3px] border"
           style={{

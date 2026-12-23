@@ -172,7 +172,7 @@ function FieldCell({ strategyId, field, value, onChange, rowLabel, viewerApi, dk
       )
 
     case 'image':
-      return <ImageCell value={value} onChange={onChange} strategyId={strategyId} fieldId={field.id} dk={dk} rowLabel={rowLabel} />
+      return <ImageCell value={value} onChange={onChange} strategyId={strategyId} fieldId={field.id} dk={dk} rowLabel={rowLabel} canRemove={!viewerApi} />
 
     case 'multiselect':
       return <SelectCell strategyId={strategyId} field={field} value={value} onChange={onChange} viewerApi={viewerApi} />
