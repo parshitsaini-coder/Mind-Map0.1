@@ -28,6 +28,7 @@ import {
   SlidersHorizontal,
   Rows3,
 } from 'lucide-react'
+import ShareHeadChip from './ShareHeadChip'
 import { fetchStrategyShare, registerStrategyShareView, editStrategyShare } from '../../lib/strategyShare'
 import { tradeThemeCssVars, tradeHeaderCssVars, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
 import {
@@ -944,11 +945,11 @@ export default function StrategyShareView({ shareId }) {
                     <thead>
                       <tr>
                         <th className="ssv-th ssv-th-corner sticky left-0 top-0 z-30 w-[108px] min-w-[108px] px-2 py-1.5 text-left text-[9px] font-bold uppercase tracking-wide">
-                          Date
+                          <ShareHeadChip type="date" label="Date" />
                         </th>
                         {strategy.fields.map((f, fi) => (
                           <th key={f.id} className={`ssv-th sticky top-0 px-2 py-1.5 text-center text-[9px] font-bold uppercase tracking-wide ${fi === 0 && f.type === 'image' ? 'ssv-frozen-th z-[25]' : 'z-20'}`} style={{ minWidth: Math.max(60, Math.min(defaultFieldWidth(f.type), 220)), ...(fi === 0 && f.type === 'image' ? { left: 108 } : null) }}>
-                            {f.label}
+                            <ShareHeadChip type={f.type} label={f.label} i={fi + 1} />
                           </th>
                         ))}
                       </tr>
