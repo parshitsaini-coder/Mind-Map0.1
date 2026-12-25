@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { GitCompare, Layers } from 'lucide-react'
 import { Card, CardTitle, Grid, SectionHeader, EmptyHint, CountUp } from '../trade-analysis/analysis/primitives'
+import CompareModal from './CompareModal'
 import { computeBreakdown } from '../../utils/strategyBreakdown'
 
 const EASE = [0.16, 1, 0.3, 1]
@@ -122,21 +123,11 @@ export default function StrategyCompare({ strategy, strategyEntries, year, month
 
   return (
     <>
-      <SectionHeader icon={GitCompare} title="Compare options" subtitle={`${data.total} entr${data.total === 1 ? 'y' : 'ies'} this month`} />
-
+      <CompareModal total={data.total} selected={active.length} onClear={() => setPicked(new Set())}>
+        <div className={compared.length > 0 ? 'grid items-start gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : ''}>
       <Card>
         <div className="mb-2 flex items-center justify-between">
           <CardTitle icon={Layers} title="Pick options to compare" subtitle="select as many as you like" />
-          {active.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setPicked(new Set())}
-              className="rounded-full px-2 py-0.5 text-[8.5px] font-semibold"
-              style={{ backgroundColor: 'var(--ta-bg)', color: 'var(--ta-slate)' }}
-            >
-              Clear ({active.length})
-            </button>
-          )}
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -182,7 +173,7 @@ export default function StrategyCompare({ strategy, strategyEntries, year, month
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.22, ease: EASE }}
-            className="mt-2"
+            className="lg:sticky lg:top-0"
           >
             <Card>
               <CardTitle icon={GitCompare} title="Comparison" subtitle={`${compared.length} selected · ranked by count`} />
@@ -236,6 +227,9 @@ export default function StrategyCompare({ strategy, strategyEntries, year, month
           </motion.div>
         )}
       </AnimatePresence>
+
+        </div>
+      </CompareModal>
 
       <SectionHeader icon={Layers} title="By field" subtitle="share of this month's entries" />
       <Grid cols="grid-cols-1 sm:grid-cols-2">

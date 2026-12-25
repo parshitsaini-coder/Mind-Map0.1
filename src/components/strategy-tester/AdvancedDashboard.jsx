@@ -3,6 +3,7 @@ import { motion, useReducedMotion, useScroll, useSpring } from 'framer-motion'
 import { ChevronLeft, ChevronRight, LayoutDashboard, X } from 'lucide-react'
 import { categoriesOf, rowHasOption } from '../../utils/strategyBreakdown'
 import { CountNum, DonutChart, GroupedChart, HeatTable } from './dashboardCharts'
+import DashboardFilterBar from './DashboardFilterBar'
 
 const GOOD = '#16a34a'
 const BAD = '#dc2626'
@@ -26,7 +27,6 @@ const SERIES = [
   { id: 'sl', label: 'SL', color: '#dc2626' },
 ]
 const METRICS = [['count', 'Trades'], ['share', '% share'], ['rate', 'Win rate']]
-const SORTS = [['natural', 'Natural order'], ['high', 'Highest first'], ['az', 'A → Z']]
 const PALETTE = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#0891b2', '#db2777', '#ca8a04', '#64748b']
 
 const RATE_FMT = Object.assign((v, axis) => (axis ? `${Math.round(v)}%` : pct(v)), { isCount: false })
@@ -209,22 +209,12 @@ export default function AdvancedDashboard({ strategy, rowsMonth, rowsAll, result
             {cats.length === 0 && <span className="text-[11px] opacity-65">Add a Select / Time column to the strategy to chart it here.</span>}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Lines to show">
-            {SERIES.map((s) => {
-              const on = active.includes(s.id) && available(s.id)
-              return (
-                <button key={s.id} type="button" aria-pressed={on} disabled={!available(s.id)} onClick={() => toggle(s.id)} className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-bold active:scale-95 disabled:opacity-35" style={{ borderColor: s.color, backgroundColor: on ? s.color : 'transparent', color: on ? '#fff' : 'var(--ta-ink)', transition: 'background-color .2s ease, color .2s ease, transform .12s ease-out' }}>
-                  <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: on ? '#fff' : s.color }} />{s.label}
-                </button>
-              )
-            })}
-          </div>
-          <Seg label="Metric" value={metric} onChange={setMetric} options={METRICS} />
-          <Seg label="Chart type" value={type} onChange={setType} options={[['bars', 'Bars'], ['line', 'Line'], ['area', 'Area']]} />
-          <Seg label="Sort" value={sortBy} onChange={setSortBy} options={SORTS} />
-          <label className="flex items-center gap-1 text-[10.5px] font-bold"><input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} /> Hide empty</label>
-        </div>
+        <DashboardFilterBar
+          series={SERIES} active={active} available={available} counts={sets} onToggle={toggle}
+          metric={metric} onMetric={setMetric} type={type} onType={setType}
+          sort={sortBy} onSort={setSortBy} hideEmpty={hideEmpty} onHideEmpty={setHideEmpty}
+          onReset={() => { setActive(['profit', 'sl']); setMetric('count'); setType('bars'); setSortBy('natural'); setHideEmpty(true) }}
+        />
       </div>
 
       <div ref={scrollRef} className="ta-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-8 pt-3" style={{ scrollbarGutter: 'stable', scrollBehavior: calm ? 'auto' : 'smooth', WebkitOverflowScrolling: 'touch' }}>

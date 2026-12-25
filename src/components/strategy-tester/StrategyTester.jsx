@@ -1,17 +1,17 @@
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
-import { ArrowLeft, ChevronLeft, ChevronRight, LayoutGrid, LineChart, List, PanelRightClose, PanelRightOpen, Share2, Table2 } from 'lucide-react'
+import { LineChart, PanelRightClose, PanelRightOpen, Share2, Table2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 import { useScrollingFlag } from '../../hooks/useScrollingFlag'
 import { tradeThemeCssVars, tradeHeaderCssVars, themeBackdropClass, hasThemedBackdrop } from '../../theme/tradeAnalysisThemes'
-import { MONTH_NAMES } from '../../utils/strategyTesterFields'
 import StrategyTesterThemePicker from './StrategyTesterThemePicker'
 import StrategyTesterTable from './StrategyTesterTable'
 import StrategyTesterCards from './StrategyTesterCards'
 import StrategyTesterAnalysis from './StrategyTesterAnalysis'
 import StrategyShareModal from './StrategyShareModal'
 import { useStrategyShareSync } from '../../hooks/useStrategyShareSync'
-import { EASE_OUT, useNavDirection } from './motionBits'
+import { EASE_OUT } from './motionBits'
+import { BackButton, StrategyTitle, MonthNav, EntriesViewSwitch } from './HeaderControls'
 import { LITE } from '../../lib/perfMode'
 
 // Body cross-slide between Table and Analysis (direction follows the tab order).
@@ -58,105 +58,6 @@ function ViewSwitch({ activeView, onChange }) {
           </motion.button>
         )
       })}
-    </div>
-  )
-}
-
-// List | Cards switch for the Table tab — same idea as Trade Journal's
-// List/Cards toggle. 'list' is the spreadsheet grid, 'cards' one card per day.
-function EntriesViewSwitch({ view, onChange }) {
-  const tabs = [
-    { id: 'list', label: 'List', icon: List },
-    { id: 'cards', label: 'Cards', icon: LayoutGrid },
-  ]
-  return (
-    <div className="ml-1 flex shrink-0 items-center gap-0.5 rounded-full p-0.5" style={{ backgroundColor: 'var(--ta-bg)' }}>
-      {tabs.map((tab) => {
-        const active = view === tab.id
-        return (
-          <motion.button
-            key={tab.id}
-            onClick={() => onChange(tab.id)}
-            whileHover={{ scale: 1.06 }}
-            whileTap={{ scale: 0.92 }}
-            transition={{ type: 'spring', stiffness: 500, damping: 24 }}
-            className="relative flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-            style={{ color: active ? '#fffcf2' : 'var(--ta-ink)' }}
-          >
-            {active && (
-              <motion.span
-                layoutId="st-entries-view-pill"
-                transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                className="absolute inset-0 rounded-full"
-                style={{ backgroundColor: 'var(--ta-accent)' }}
-              />
-            )}
-            <span className="relative flex">
-              <tab.icon size={10} />
-            </span>
-            <span className="relative">{tab.label}</span>
-          </motion.button>
-        )
-      })}
-    </div>
-  )
-}
-
-function MonthNav() {
-  const year = useStrategyTesterStore((s) => s.year)
-  const month = useStrategyTesterStore((s) => s.month)
-  const dir = useNavDirection(year * 12 + month)
-  return (
-    <div className="ml-1 flex shrink-0 items-center gap-0.5 rounded-full px-1 py-0.5" style={{ backgroundColor: 'var(--ta-bg)' }}>
-      <motion.button
-        whileHover={{ scale: 1.15, x: -1 }}
-        whileTap={{ scale: 0.88 }}
-        transition={{ type: 'spring', stiffness: 520, damping: 24 }}
-        onClick={() => useStrategyTesterStore.getState().goToMonth(-1)}
-        title="Previous month"
-        className="flex items-center justify-center rounded-full p-0.5"
-        style={{ color: 'var(--ta-ink)' }}
-      >
-        <ChevronLeft size={12} />
-      </motion.button>
-      <motion.button
-        whileHover={{ scale: 1.04 }}
-        whileTap={{ scale: 0.96 }}
-        onClick={() => useStrategyTesterStore.getState().goToToday()}
-        title="Jump to current month"
-        className="relative flex items-center overflow-hidden whitespace-nowrap px-1 text-[10px] font-semibold"
-        style={{ color: 'var(--ta-ink)' }}
-      >
-        <AnimatePresence mode="popLayout" initial={false} custom={dir}>
-          <motion.span
-            key={`${year}-${month}`}
-            custom={dir}
-            variants={{
-              enter: (d) => ({ opacity: 0, transform: `translateY(${d * 9}px)` }),
-              center: { opacity: 1, transform: 'translateY(0px)' },
-              exit: (d) => ({ opacity: 0, transform: `translateY(${d * -9}px)` }),
-            }}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ duration: 0.2, ease: EASE_OUT }}
-            className="block"
-          >
-            {MONTH_NAMES[month]} {year}
-          </motion.span>
-        </AnimatePresence>
-      </motion.button>
-      <motion.button
-        whileHover={{ scale: 1.15, x: 1 }}
-        whileTap={{ scale: 0.88 }}
-        transition={{ type: 'spring', stiffness: 520, damping: 24 }}
-        onClick={() => useStrategyTesterStore.getState().goToMonth(1)}
-        title="Next month"
-        className="flex items-center justify-center rounded-full p-0.5"
-        style={{ color: 'var(--ta-ink)' }}
-      >
-        <ChevronRight size={12} />
-      </motion.button>
     </div>
   )
 }
@@ -240,32 +141,11 @@ export default function StrategyTester() {
             className="st-topbar ta-scroll flex h-8 shrink-0 items-center gap-1.5 overflow-x-auto overflow-y-hidden border-b px-2"
             style={{ backgroundColor: 'var(--ta-surface)', borderColor: 'var(--ta-slate)' }}
           >
-            <motion.button
-              whileHover={{ x: -2 }}
-              whileTap={{ scale: 0.94 }}
-              transition={{ type: 'spring', stiffness: 500, damping: 24 }}
-              onClick={() => useStrategyTesterStore.getState().close()}
-              title="Back to mind map (Esc)"
-              className="flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium transition-colors hover:bg-black/5"
-              style={{ color: 'var(--ta-ink)' }}
-            >
-              <ArrowLeft size={11} />
-              Back
-            </motion.button>
+            <BackButton onClick={() => useStrategyTesterStore.getState().close()} />
 
             <div className="mx-0.5 h-4 w-px shrink-0" style={{ backgroundColor: 'var(--ta-slate)', opacity: 0.25 }} />
 
-            <span className="flex shrink-0 items-center gap-0.5 text-[11px] font-semibold" style={{ color: 'var(--ta-ink)' }}>
-              <motion.span
-                initial={{ rotate: 0 }}
-                animate={{ rotate: [0, -16, 12, -7, 0] }}
-                transition={{ duration: 0.75, delay: 0.35, ease: 'easeInOut' }}
-                className="inline-block origin-bottom"
-              >
-                🧪
-              </motion.span>
-              Strategy Tester
-            </span>
+            <StrategyTitle />
 
             <StrategyTesterThemePicker />
 
