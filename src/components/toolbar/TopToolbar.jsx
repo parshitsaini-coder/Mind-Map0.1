@@ -1,4 +1,5 @@
 import 'motion-icons-react/style.css'
+import BuddyButton from '../buddies/BuddyButton'
 import BrandLogo from './BrandLogo'
 import { MotionIcon } from 'motion-icons-react'
 import {
@@ -14,6 +15,8 @@ import {
   PlayCircle,
   Undo2,
   Redo2,
+  Zap,
+  ZapOff,
   Search,
   Target,
   Shapes,
@@ -114,6 +117,7 @@ export default function TopToolbar() {
   const activePanel = useUiStore((s) => s.activePanel)
   const setActivePanel = useUiStore((s) => s.setActivePanel)
   const focusMode = useUiStore((s) => s.focusMode)
+  const startScreen = useLaunchStore((s) => s.startScreen)
   const toggleFocusMode = useUiStore((s) => s.toggleFocusMode)
   const togglePresentationMode = useUiStore((s) => s.togglePresentationMode)
   const searchOpen = useUiStore((s) => s.searchOpen)
@@ -285,9 +289,11 @@ export default function TopToolbar() {
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
+        <BuddyButton />
         <IconBtn plain icon={Search} label="Search & replace" active={searchOpen} onClick={toggleSearch} />
         <IconBtn plain icon={Undo2} label="Undo (Ctrl+Z)" onClick={undo} />
         <IconBtn plain icon={Redo2} label="Redo (Ctrl+Y)" onClick={redo} />
+        <IconBtn plain icon={startScreen ? Zap : ZapOff} label={startScreen ? 'Start animation: ON (click to turn off)' : 'Start animation: OFF (click to turn on)'} active={startScreen} onClick={() => useLaunchStore.getState().toggleStartScreen()} />
         <div className="mx-0.5 hidden h-4 w-px sm:block" style={{ backgroundColor: 'var(--color-sage)' }} />
         <IconBtn plain icon={Focus} label="Focus mode" active={focusMode} onClick={toggleFocusMode} />
         <IconBtn plain icon={PlayCircle} label="Presentation mode" onClick={togglePresentationMode} />

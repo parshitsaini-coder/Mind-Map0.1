@@ -1,9 +1,29 @@
 import { create } from 'zustand'
 
-// The launch screen shows on every app start, so this is deliberately NOT
-// persisted: a refresh always lands back on "pick a workspace".
-export const useLaunchStore = create((set) => ({
-  visible: true,
+// Whether the start screen appears when the app opens. Only this choice is
+// saved; the toolbar toggle sets it, and the logo opens the screen any time.
+const KEY = 'mindmap-start-screen'
+
+function readPref() {
+  try {
+    return localStorage.getItem(KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+export const useLaunchStore = create((set, get) => ({
+  visible: readPref(),
+  startScreen: readPref(),
   show: () => set({ visible: true }),
   hide: () => set({ visible: false }),
+  toggleStartScreen: () => {
+    const startScreen = !get().startScreen
+    try {
+      localStorage.setItem(KEY, startScreen ? 'on' : 'off')
+    } catch {
+      // Storage blocked: the choice lasts until the page is closed.
+    }
+    set({ startScreen })
+  },
 }))

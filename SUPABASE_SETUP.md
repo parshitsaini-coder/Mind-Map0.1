@@ -200,6 +200,11 @@ Creating a live link requires being signed in (it needs somewhere to write
 to), so the Live Link tab in the share modal prompts sign-in if needed. The
 One-time tab keeps working for anyone with no login and no setup at all.
 
+### Editable live links (optional)
+
+After the table above exists, run `supabase-live-share-edit.sql` once in the SQL Editor. It adds the
+permission and guest-edit columns and the `apply_live_share_edit` function. Until then, live links stay view-only.
+
 ## 3c-1. Create the `trade_shares` table (optional — Trade Journal's own Share button)
 
 Separate from the `live_shares` table above (which shares the whole mind

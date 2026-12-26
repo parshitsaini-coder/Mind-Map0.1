@@ -9,6 +9,7 @@ import { useTradeAnalysisStore } from '../../store/tradeAnalysisStore'
 import { useChecklistStore } from '../../store/checklistStore'
 import { ICONS } from '../../theme/iconSet'
 import { nodeTextStyle } from '../../utils/textStyle'
+import { useGuestStore } from '../../store/guestStore'
 
 const shapeClass = {
   rectangle: 'rounded-md',
@@ -75,9 +76,15 @@ function CustomNode({ id, data, selected }) {
   // the trade up live so renaming/deleting it in Trade Journal is
   // reflected immediately; a stale id (trade deleted) simply renders no
   // badge rather than erroring.
-  const linkedTrade = useTradeAnalysisStore((s) =>
+  // `guest` is null in the owner's editor. On an editable live link it holds
+  // what the visitor may do, plus the checklists/trades shared with the map.
+  const guest = useGuestStore((s) => s.guest)
+  const perms = guest?.permissions
+  const canText = (!guest || perms.text) && !data.locked
+  const ownTrade = useTradeAnalysisStore((s) =>
     data.linkedTradeId ? s.trades.find((t) => t.id === data.linkedTradeId) : null
   )
+  const linkedTrade = guest ? guest.trades.find((t) => t.id === data.linkedTradeId) : ownTrade
 
   // Section — Checklist Library badge. Sums checked/total across every
   // checklist applied to this node (data.checklists), looking each
@@ -85,7 +92,8 @@ function CustomNode({ id, data, selected }) {
   // show up immediately. Clicking it reopens ChecklistPanel scoped to
   // this node so items can be ticked off without leaving the canvas.
   const appliedChecklists = data.checklists || []
-  const allChecklists = useChecklistStore((s) => s.checklists)
+  const ownChecklists = useChecklistStore((s) => s.checklists)
+  const allChecklists = guest ? guest.checklists : ownChecklists
 
   const toggleChecklistItemOnNode = useMapStore((s) => s.toggleChecklistItemOnNode)
   // Section — Checklist Library collapse state. Purely local/visual (not
@@ -102,7 +110,7 @@ function CustomNode({ id, data, selected }) {
   // Drop files from the computer straight onto a node.
   const [fileDrag, setFileDrag] = useState(false)
   const [uploading, setUploading] = useState(0)
-  const takesFiles = (e) => !data.locked && e.dataTransfer.types.includes('Files')
+  const takesFiles = (e) => !guest && !data.locked && e.dataTransfer.types.includes('Files')
 
   const IconComp = data.icon ? ICONS[data.icon] : null
   const badges = data.badges || {}
@@ -163,7 +171,7 @@ function CustomNode({ id, data, selected }) {
     return (
       <motion.button
         type="button"
-        onClick={() => toggleHidden(id)}
+        onClick={() => !guest && toggleHidden(id)}
         title="Hidden node — click to reveal"
         initial={{ opacity: 0, scale: 0.5 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -247,9 +255,16 @@ function CustomNode({ id, data, selected }) {
         // these: since the field can only ever hold a number anyway, a
         // single click is enough to drop straight into typing, instead of
         // making every edit start with an extra double-click.
-        if (data.numbersOnly && !data.locked && !editing) setEditing(true)
+        if (data.numbersOnly && canText && !editing) {
+          setLabel(data.label)
+          setEditing(true)
+        }
       }}
-      onDoubleClick={() => !data.locked && setEditing(true)}
+      onDoubleClick={() => {
+        if (!canText) return
+        setLabel(data.label) // the label may have changed elsewhere since last edit
+        setEditing(true)
+      }}
     >
       <Handle type="target" position={Position.Left} className="!bg-slate-600 !w-1.5 !h-1.5" />
       <Handle type="target" position={Position.Top} id="top" className="!bg-slate-600 !w-1.5 !h-1.5" />
@@ -286,7 +301,7 @@ function CustomNode({ id, data, selected }) {
           <button
             onClick={(e) => {
               e.stopPropagation()
-              updateNodeData(id, { task: { ...task, done: !task.done } })
+              if (canText) updateNodeData(id, { task: { ...task, done: !task.done } })
             }}
             className="shrink-0"
             title={task.dueDate ? `Due ${task.dueDate}` : 'To-do'}
@@ -347,7 +362,7 @@ function CustomNode({ id, data, selected }) {
           <button
             onClick={(e) => {
               e.stopPropagation()
-              useUiStore.getState().openTradeDetail(id, linkedTrade.id)
+              if (!guest) useUiStore.getState().openTradeDetail(id, linkedTrade.id)
             }}
             className="flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold"
             style={{ backgroundColor: 'var(--color-accent)', color: '#fff' }}
@@ -459,7 +474,7 @@ function CustomNode({ id, data, selected }) {
                   <button
                     onClick={(e) => {
                       e.stopPropagation()
-                      useUiStore.getState().openChecklistPanel(id)
+                      if (!guest) useUiStore.getState().openChecklistPanel(id)
                     }}
                     className="flex flex-1 items-center gap-1 truncate text-left"
                     title="Manage this checklist"
@@ -491,7 +506,7 @@ function CustomNode({ id, data, selected }) {
                               key={item.id}
                               onClick={(e) => {
                                 e.stopPropagation()
-                                toggleChecklistItemOnNode(id, applied.checklistId, item.id)
+                                if (!guest) toggleChecklistItemOnNode(id, applied.checklistId, item.id)
                               }}
                               className="flex w-full items-center gap-1.5 rounded px-0.5 py-0.5 text-left text-[11px] hover:bg-black/5"
                             >
@@ -535,17 +550,19 @@ function CustomNode({ id, data, selected }) {
       )}
 
       <div className={`absolute -top-6 right-0 gap-1 group-hover:flex ${selected ? 'flex' : 'hidden'}`}>
-        <motion.button
-          whileHover={{ scale: 1.12 }}
-          whileTap={{ scale: 0.82 }}
-          transition={{ duration: 0.14 }}
-          onClick={() => addChildNode(id)}
-          className="rounded-full bg-[var(--color-accent)] p-0.5 shadow hover:brightness-95"
-          title="Add child (Tab)"
-        >
-          <Plus size={10} />
-        </motion.button>
-        {!data.isRoot && (
+        {(!guest || perms.add) && (
+          <motion.button
+            whileHover={{ scale: 1.12 }}
+            whileTap={{ scale: 0.82 }}
+            transition={{ duration: 0.14 }}
+            onClick={() => addChildNode(id)}
+            className="rounded-full bg-[var(--color-accent)] p-0.5 shadow hover:brightness-95"
+            title="Add child (Tab)"
+          >
+            <Plus size={10} />
+          </motion.button>
+        )}
+        {!data.isRoot && (!guest || (perms.delete && !data.locked)) && (
           <motion.button
             whileHover={{ scale: 1.12 }}
             whileTap={{ scale: 0.82 }}

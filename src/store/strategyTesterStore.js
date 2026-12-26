@@ -152,11 +152,16 @@ export const useStrategyTesterStore = create(
         }),
       goToToday: () => set({ year: today.getFullYear(), month: today.getMonth() }),
 
-      addStrategy: () =>
+      // rowCount > 0 makes a strategy without dates: that many numbered rows each month.
+      addStrategy: (rowCount = 0) =>
         set((s) => {
-          const next = makeStrategy(`Strategy :- ${s.strategies.length}`)
+          const next = { ...makeStrategy(`Strategy :- ${s.strategies.length}`), ...(rowCount > 0 && { rowCount }) }
           return { strategies: [...s.strategies, next], tableStrategyId: next.id }
         }),
+      addStrategyRows: (strategyId, count) =>
+        set((s) => ({
+          strategies: s.strategies.map((st) => (st.id === strategyId ? { ...st, rowCount: Math.min(500, st.rowCount + count) } : st)),
+        })),
       renameStrategy: (strategyId, name) =>
         set((s) => ({
           strategies: s.strategies.map((st) => (st.id === strategyId ? { ...st, name } : st)),

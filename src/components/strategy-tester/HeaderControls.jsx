@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, FlaskConical, LayoutGrid, List, Plus } from 'lucide-react'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 import { MONTH_NAMES } from '../../utils/strategyTesterFields'
 import { EASE_OUT, useNavDirection } from './motionBits'
+import NewStrategyPopup from './NewStrategyPopup'
+import BrandLogo from '../toolbar/BrandLogo'
 
 // Theme variables only: no new colours.
 const CSS = `
@@ -35,16 +38,7 @@ export function BackButton({ onClick }) {
 }
 
 export function StrategyTitle() {
-  return (
-    <span className="sth-pill sth-title" style={{ paddingRight: 10, gap: 6 }}>
-      <span className="sth-badge">
-        <motion.span className="flex" initial={{ rotate: 0 }} animate={{ rotate: [0, -16, 12, -7, 0] }} transition={{ duration: 0.75, delay: 0.35, ease: 'easeInOut' }}>
-          <FlaskConical size={12} strokeWidth={2.6} />
-        </motion.span>
-      </span>
-      <span className="whitespace-nowrap text-[11px] font-extrabold">Strategy Tester</span>
-    </span>
-  )
+  return <BrandLogo text="Strategy Tester" Icon={FlaskConical} label="Strategy Tester" hint="Strategy Tester" className="flex cursor-default" fogZ={61} />
 }
 
 export function MonthNav() {
@@ -105,10 +99,17 @@ export function EntriesViewSwitch({ view, onChange }) {
 }
 
 export function AddStrategyButton() {
+  const [root, setRoot] = useState(null)
+  const [open, setOpen] = useState(false)
   return (
+    <>
     <motion.button
       type="button"
-      onClick={() => useStrategyTesterStore.getState().addStrategy()}
+      aria-haspopup="dialog"
+      onClick={(e) => {
+        setRoot(e.currentTarget.closest('[data-ta-theme]') || document.body)
+        setOpen(true)
+      }}
       title="Add another strategy to test"
       whileTap={{ scale: 0.94 }}
       transition={{ type: 'spring', duration: 0.3, bounce: 0.2 }}
@@ -120,5 +121,7 @@ export function AddStrategyButton() {
       </span>
       Strategy
     </motion.button>
+    {root && <NewStrategyPopup open={open} root={root} onClose={() => setOpen(false)} />}
+    </>
   )
 }

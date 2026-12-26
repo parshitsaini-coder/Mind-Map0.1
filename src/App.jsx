@@ -9,6 +9,7 @@ import NodeLibraryPanel from './components/panels/NodeLibraryPanel'
 import ChecklistPanel from './components/panels/ChecklistPanel'
 import AuthPanel from './components/auth/AuthPanel'
 import ShareModal from './components/toolbar/ShareModal'
+import BuddyPlayground from './components/buddies/BuddyPlayground'
 import BackupModal from './components/toolbar/BackupModal'
 import ImageLightbox from './components/common/ImageLightbox'
 import Whiteboard from './components/whiteboard/Whiteboard'
@@ -388,6 +389,16 @@ export default function App() {
     applyThemeVars(themeName)
   }, [themeName])
 
+  // Editable live link: check for guest edits every few seconds.
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.hidden) return
+      const projectId = useMapStore.getState().activeProjectId || 'default'
+      useLiveShareStore.getState().pullGuestEdits(projectId, useUiStore.getState().themeName)
+    }, 4000)
+    return () => clearInterval(t)
+  }, [])
+
   // Section — live share theme sync. Changing the theme alone (no node/edge
   // edit) wouldn't otherwise trigger the map-change subscriber above, so an
   // active live link's visitors would keep seeing the old background until
@@ -434,6 +445,7 @@ export default function App() {
       )}
       <AuthPanel />
       <ShareModal />
+      <BuddyPlayground />
       <BackupModal />
       <ProjectsDashboard />
       <StyleLibraryPanel />

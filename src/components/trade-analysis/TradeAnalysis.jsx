@@ -1,4 +1,6 @@
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion'
+import BrandLogo from '../toolbar/BrandLogo'
+import { CandlestickChart } from 'lucide-react'
 import { ArrowLeft, SlidersHorizontal, Settings, ChevronLeft, ChevronRight, Table2, LineChart, Wallet, Target, List, LayoutGrid, FileDown, Loader2, Share2, ScanSearch, MessagesSquare } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { applyFilters } from '../../utils/tradeFilters'
@@ -380,9 +382,7 @@ export default function TradeAnalysis() {
 
             <div className="mx-0.5 h-4 w-px shrink-0" style={{ backgroundColor: 'var(--ta-slate)', opacity: 0.25 }} />
 
-            <span className="shrink-0 text-[11px] font-semibold" style={{ color: 'var(--ta-ink)' }}>
-              📊 Trade Journal
-            </span>
+            <BrandLogo text="Trade Journal" Icon={CandlestickChart} label="Trade Journal" hint="Trade Journal" className="flex cursor-default" height={24} fogZ={61} />
 
             <ThemePicker />
 

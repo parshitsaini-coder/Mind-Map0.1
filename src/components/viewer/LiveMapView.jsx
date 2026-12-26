@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw, DownloadCloud, Check } from 'lucide-react'
 import { fetchLiveShare } from '../../lib/liveShare'
 import SharedMapView from './SharedMapView'
+import GuestEditor from './GuestEditor'
 import { useProjectsStore, writeProjectData } from '../../store/projectsStore'
 import { useChecklistStore } from '../../store/checklistStore'
 import { useTradeAnalysisStore } from '../../store/tradeAnalysisStore'
@@ -93,7 +94,11 @@ export default function LiveMapView({ shareId }) {
     )
   }
 
-  const { nodes, edges, checklists, trades, validation_rules, theme_name } = state.data
+  const { nodes, edges, checklists, trades, validation_rules, theme_name, permissions } = state.data
+
+  if (permissions?.edit) {
+    return <GuestEditor shareId={shareId} initial={state.data} onReadOnly={load} />
+  }
 
   const handleImport = () => {
     if (imported) return

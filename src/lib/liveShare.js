@@ -78,6 +78,40 @@ export async function pushLiveShareUpdate(id, payload) {
     .eq('id', id)
 }
 
+// Owner side. Returns null when the database doesn't have the editing columns
+// yet, so view-only live links keep working before the SQL is run.
+export async function readGuestOps(id) {
+  const { data, error } = await supabase.from('live_shares').select('guest_ops, guest_seq').eq('id', id).maybeSingle()
+  return error ? null : data
+}
+
+// Pushes the owner's map only if no guest edit arrived since `seq` was read.
+export async function pushIfUnchanged(id, payload, seq) {
+  const { data, error } = await supabase
+    .from('live_shares')
+    .update({ ...payload, guest_ops: [], updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('guest_seq', seq)
+    .select('id')
+  return !error && data?.length > 0
+}
+
+export async function saveLiveSharePermissions(id, permissions) {
+  const { error } = await supabase.from('live_shares').update({ permissions }).eq('id', id)
+  if (!error) return {}
+  return {
+    error: /permissions/.test(error.message)
+      ? 'Run supabase-live-share-edit.sql in Supabase first.'
+      : error.message,
+  }
+}
+
+export async function sendGuestEdit(id, ops, guestName) {
+  const { data, error } = await supabase.rpc('apply_live_share_edit', { share_id: id, ops, guest_name: guestName })
+  if (error) return { error: error.message }
+  return { data: Array.isArray(data) ? data[0] : data }
+}
+
 export async function endLiveShare(id) {
   if (!isSupabaseConfigured || !id) return
   await supabase.from('live_shares').update({ ended_at: new Date().toISOString() }).eq('id', id)

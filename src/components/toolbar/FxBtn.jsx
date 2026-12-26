@@ -1,5 +1,6 @@
+import Fog from './Fog'
 import './fxBtn.css'
-import { useId, useState } from 'react'
+import { useId, useState, useRef } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 
 // Two "hero" toolbar buttons — Trade Journal (candles) and Strategy Tester
@@ -63,9 +64,12 @@ function LabArt() {
 export default function FxBtn({ kind = 'trade', label, onClick, active }) {
   const reduce = useReducedMotion()
   const [burst, setBurst] = useState(0)
+  const ref = useRef(null)
 
   return (
+    <>
     <motion.button
+      ref={ref}
       type="button"
       data-tip={label}
       aria-label={label}
@@ -84,5 +88,7 @@ export default function FxBtn({ kind = 'trade', label, onClick, active }) {
       {kind === 'lab' ? <LabArt /> : <TradeArt />}
       {burst > 0 && <span key={burst} className="fx-ring" aria-hidden="true" />}
     </motion.button>
+    <Fog anchor={ref} />
+    </>
   )
 }

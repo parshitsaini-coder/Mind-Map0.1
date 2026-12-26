@@ -38,18 +38,18 @@ export default function TabsBar() {
   return (
     <MotionConfig reducedMotion="user">
       <div
-        className="no-scrollbar flex h-9 shrink-0 items-center gap-1.5 overflow-x-auto border-b px-2"
+        className="no-scrollbar flex h-6 shrink-0 items-center gap-1.5 overflow-x-auto border-b px-2"
         style={{ backgroundColor: 'var(--color-sage)', borderColor: '#b8c4bd' }}
       >
         <motion.button
           onClick={openDashboard}
           data-tip="All projects"
           aria-label="All projects"
-          whileHover={{ y: -1 }}
+          whileHover={{ scale: 1.04 }}
           whileTap={{ scale: 0.92 }}
-          className="group flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-cream)] text-[var(--color-ink)] shadow-sm transition-colors hover:bg-[var(--color-ink)] hover:text-[var(--color-cream)]"
+          className="group flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-cream)] text-[var(--color-ink)] shadow-sm transition-colors hover:bg-[var(--color-ink)] hover:text-[var(--color-cream)]"
         >
-          <LayoutGrid size={13} className="transition-transform duration-200 group-hover:rotate-90" />
+          <LayoutGrid size={12} className="transition-transform duration-200 group-hover:rotate-90" />
         </motion.button>
         <AnimatePresence initial={false}>
           {openTabs.map((id) => {
@@ -63,25 +63,25 @@ export default function TabsBar() {
                 initial={{ opacity: 0, scale: 0.9, y: 6 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.14 } }}
-                whileHover={{ y: -1 }}
+                whileHover={{ scale: 1.04 }}
                 whileTap={{ scale: 0.96 }}
                 transition={{ type: 'spring', duration: 0.35, bounce: 0.18 }}
                 onClick={() => handleSwitch(id)}
                 data-tip={project.name}
                 aria-current={active ? 'page' : undefined}
-                className={`group relative flex h-7 shrink-0 items-center gap-1.5 rounded-full py-0.5 pl-1 pr-1.5 text-[11px] font-semibold text-[var(--color-ink)] transition-colors ${active ? '' : 'hover:bg-[var(--color-cream)]/70'}`}
+                className={`group relative flex h-5 shrink-0 items-center gap-1 rounded-full pl-0.5 pr-1 text-[10px] font-semibold text-[var(--color-ink)] transition-colors ${active ? '' : 'hover:bg-[var(--color-cream)]/70'}`}
               >
                 {active && (
                   <motion.span
                     layoutId="project-tab-pill"
                     transition={{ type: 'spring', duration: 0.4, bounce: 0.18 }}
-                    className="absolute inset-0 rounded-full bg-[var(--color-cream)] shadow-md"
+                    className="absolute inset-0 rounded-full bg-[var(--color-cream)] shadow-sm"
                   />
                 )}
                 <span
-                  className={`relative flex h-5 w-5 items-center justify-center rounded-full transition-transform duration-200 group-hover:-rotate-12 ${active ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-cream)]/80'}`}
+                  className={`relative flex h-4 w-4 items-center justify-center rounded-full transition-transform duration-200 group-hover:-rotate-12 ${active ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-cream)]/80'}`}
                 >
-                  <Waypoints size={11} strokeWidth={2.5} />
+                  <Waypoints size={10} strokeWidth={2.5} />
                 </span>
                 <span className={`relative max-w-[140px] truncate ${active ? '' : 'opacity-70 group-hover:opacity-100'}`}>{project.name}</span>
                 <span
@@ -102,11 +102,11 @@ export default function TabsBar() {
           onClick={openDashboard}
           data-tip="New project"
           aria-label="New project"
-          whileHover={{ y: -1 }}
+          whileHover={{ scale: 1.04 }}
           whileTap={{ scale: 0.92 }}
-          className="group flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-dashed border-[var(--color-slate)] text-[var(--color-ink)] transition-colors hover:border-solid hover:bg-[var(--color-accent)]"
+          className="group flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-dashed border-[var(--color-slate)] text-[var(--color-ink)] transition-colors hover:border-solid hover:bg-[var(--color-accent)]"
         >
-          <Plus size={13} className="transition-transform duration-200 group-hover:rotate-90" />
+          <Plus size={12} className="transition-transform duration-200 group-hover:rotate-90" />
         </motion.button>
       </div>
     </MotionConfig>

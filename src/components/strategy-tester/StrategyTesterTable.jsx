@@ -251,23 +251,24 @@ function StrategyGroupHeader({ strategy, isOnly, isNew, statRows, statCats }) {
 // One grid row. Memoised: a cell edit only changes that row's `rowData`
 // object (the store copies just the touched row), so every other row skips
 // rendering — picking an option stays instant even with hundreds of rows.
-const TableRow = memo(function TableRow({ strategy: st, dk, baseKey, id, n, day, wd, rowIdx, serial, isToday, rowData, showDate, fresh, onMenu }) {
-  const rowLabel = n === 0 ? `${day} ${WEEKDAY_SHORT[wd]}` : `${day} ${WEEKDAY_SHORT[wd]} · entry ${n + 1}`
+const TableRow = memo(function TableRow({ strategy: st, dk, baseKey, id, n, day, wd, rowIdx, serial, isToday, rowData, showDate, fresh, onMenu, plain }) {
+  const rowLabel = plain ? `Row ${serial}` : n === 0 ? `${day} ${WEEKDAY_SHORT[wd]}` : `${day} ${WEEKDAY_SHORT[wd]} · entry ${n + 1}`
   return (
     <tr className={`st-row-in ${isToday ? 'st-today' : ''} ${n > 0 ? 'st-row-extra' : ''}`} style={{ '--i': rowIdx }}>
       <td
         className="st-td-date"
-        style={{ '--wk': WEEKDAY_COLORS[wd] }}
+        style={{ '--wk': plain ? 'var(--ta-accent)' : WEEKDAY_COLORS[wd] }}
         onContextMenu={(e) => {
           e.preventDefault()
+          if (plain) return
           onMenu({ x: e.clientX, y: e.clientY, dk: baseKey, id, label: rowLabel })
         }}
-        title="Right-click to add another entry on this date"
+        title={plain ? undefined : 'Right-click to add another entry on this date'}
       >
-        {(wd === 0 || wd === 6) && <span className="st-date-bg" aria-hidden="true" />}
+        {!plain && (wd === 0 || wd === 6) && <span className="st-date-bg" aria-hidden="true" />}
         <div className="st-date">
           <span className="row-no" style={{ '--i': Math.min(serial - 1, 25) }}>{serial}</span>
-          {n === 0 || showDate ? (
+          {plain ? null : n === 0 || showDate ? (
             <>
               <span className="st-date-num">{day}</span>
               <span className="st-wk">{WEEKDAY_SHORT[wd]}</span>
@@ -590,37 +591,35 @@ export default function StrategyTesterTable() {
 
   // Re-keying the body replays the row cascade whenever the month or the
   // weekday filter changes.
+  // A strategy without dates has numbered rows. They are stored under the
+  // 1st of the month (date#r1, date#r2, …) so analysis still counts them.
+  const plain = activeStrategy?.rowCount > 0
+  const flatRows = plain
+    ? Array.from({ length: activeStrategy.rowCount }, (_, i) => ({ day: 1, id: `r${i + 1}`, n: 0, rowIdx: i }))
+    : rows.flatMap((day, rowIdx) => [null, ...(extraRows[dateKey(year, month, day)] || [])].map((id, n) => ({ day, id, n, rowIdx })))
+  const keyOf = ({ day, id }) => (id ? `${dateKey(year, month, day)}#${id}` : dateKey(year, month, day))
+
   // Rows matching the filter (main + extra rows), counted for the badge.
   let shownCount = 0
-  if (filterActive && activeStrategy) {
-    const own = entries?.[activeStrategy.id] || {}
-    for (const day of rows) {
-      const base = dateKey(year, month, day)
-      for (const id of [null, ...(extraRows[base] || [])]) if (rowPasses(own[id ? `${base}#${id}` : base])) shownCount++
-    }
-  }
-  // Live totals for the header: every filled row of the shown month/filter.
-  const statRows = []
+  const statRows = [] // every filled row of the shown month/filter, for the header totals
   if (activeStrategy) {
     const own = entries?.[activeStrategy.id] || {}
-    for (const day of rows) {
-      const base = dateKey(year, month, day)
-      for (const id of [null, ...(extraRows[base] || [])]) {
-        const rd = own[id ? `${base}#${id}` : base]
-        if (rowPasses(rd) && rowHasValue(activeStrategy, rd)) statRows.push({ row: rd })
-      }
+    for (const row of flatRows) {
+      const rd = own[keyOf(row)]
+      if (!rowPasses(rd)) continue
+      if (filterActive) shownCount++
+      if (rowHasValue(activeStrategy, rd)) statRows.push({ row: rd })
     }
   }
   const bodyKey = `${activeStrategy?.id}-${year}-${month}-${visibleWeekdays.join('')}-${filterActive ? 'f' : ''}`
 
   let serial = 0 // running row number over the rows actually shown
-  const bodyRows = rows.flatMap((day, rowIdx) => {
-            const baseKey = dateKey(year, month, day)
-            const isToday = isCurrentMonth && today.getDate() === day
-            const wd = new Date(year, month, day).getDay()
-            const ids = [null, ...(extraRows[baseKey] || [])]
-            return ids.map((id, n) => {
-              const dk = id ? `${baseKey}#${id}` : baseKey
+  const bodyRows = flatRows.map((row) => {
+              const { day, id, n, rowIdx } = row
+              const baseKey = dateKey(year, month, day)
+              const isToday = !plain && isCurrentMonth && today.getDate() === day
+              const wd = new Date(year, month, day).getDay()
+              const dk = keyOf(row)
               const rowData = entries?.[activeStrategy?.id]?.[dk]
               if (!rowPasses(rowData)) return null
               serial += 1
@@ -641,10 +640,10 @@ export default function StrategyTesterTable() {
                   showDate={filterActive}
                   fresh={freshStable}
                   onMenu={setRowMenu}
+                  plain={plain}
                 />
               )
-            })
-          }).filter(Boolean)
+  }).filter(Boolean)
   const visibleCount = useProgressiveCount(bodyRows.length, bodyKey)
 
   return (
@@ -699,10 +698,10 @@ export default function StrategyTesterTable() {
               <div className="st-corner">
                 <span className="st-hd-chip st-hd-themed st-hd-in st-corner-chip" style={{ '--i': 0, '--c1': DATE_HEADER_COLORS[0], '--c2': DATE_HEADER_COLORS[1] }}>
                   <CalendarDays size={10} strokeWidth={2.6} />
-                  Date
+                  {plain ? 'Row' : 'Date'}
                 </span>
                 <AnimatePresence initial={false}>
-                  {dayFilterActive && (
+                  {!plain && dayFilterActive && (
                     <motion.span
                       key="day-filter-badge"
                       initial={{ opacity: 0, scale: 0.6 }}
@@ -768,6 +767,15 @@ export default function StrategyTesterTable() {
           {bodyRows.slice(0, visibleCount)}
         </tbody>
       </table>
+      {plain && activeStrategy.rowCount < 500 && (
+        <div className="sticky left-0 flex w-fit gap-1.5 p-2">
+          {[1, 10].map((count) => (
+            <button key={count} type="button" onClick={() => useStrategyTesterStore.getState().addStrategyRows(activeStrategy.id, count)} className="rounded-full px-3 py-1 text-[10.5px] font-bold transition-transform active:scale-95" style={{ backgroundColor: 'var(--ta-accent)', color: '#fffcf2' }}>
+              + {count} {count === 1 ? 'row' : 'rows'}
+            </button>
+          ))}
+        </div>
+      )}
       </div>
       <AnimatePresence>
         {rowMenu && (
