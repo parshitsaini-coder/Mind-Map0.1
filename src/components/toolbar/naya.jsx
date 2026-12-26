@@ -49,26 +49,11 @@ function weekStats(trades, rules, back) {
     net: closed.reduce((s, t) => s + Number(t.pnl), 0), best, missed, losses: losses.length, worst }
 }
 
-export function ReportCard({ close }) {
-  const trades = useTradeAnalysisStore((s) => s.trades)
-  const rules = useTradeAnalysisStore((s) => s.validationRules)
-  const [back, setBack] = useState(0)
-  const r = weekStats(trades, rules || [], back)
-  const row = (k, v) => <div className="flex justify-between gap-3 border-b border-black/10 py-1.5"><span className="opacity-60">{k}</span><b className="text-right">{v}</b></div>
-  return createPortal(
-    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 p-4" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <motion.div className="w-full max-w-sm rounded-2xl bg-white p-4 text-sm text-neutral-800 shadow-2xl" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.2 }}>
-        <div className="mb-2 flex items-center justify-between"><b className="text-base">📊 Weekly report card</b><button type="button" aria-label="Close" onClick={close}>✕</button></div>
-        <div className="mb-2 flex gap-1">{['Is hafte', 'Pichhla hafta'].map((n, i) => <button key={n} type="button" onClick={() => setBack(i)} className={`flex-1 rounded-md py-1 ${back === i ? 'bg-amber-200' : 'bg-neutral-100'}`}>{n}</button>)}</div>
-        {r.total === 0 ? <div className="py-4 text-center">Is hafte mein koi trade nahi mila.</div> : <>
-          {row('Trades (P&L wale)', `${r.total} (${r.closed})`)}
-          {row('Win rate', r.rate === null ? '—' : `${r.rate}%`)}
-          {row('Net P&L', money(r.net))}
-          {row('Best din', r.best && r.best[1] > 0 ? `${r.best[0]} (${money(r.best[1])})` : '—')}
-          {row('Sabse badi galti', r.missed ? `"${r.missed.name}" tick nahi tha: ${r.losses} mein se ${r.missed.n} loss trades` : r.worst ? `Sabse bada loss: ${money(Number(r.worst.pnl))} (${r.worst.pair || r.worst.name || 'trade'})` : 'Koi loss nahi 🎉')}
-        </>}
-      </motion.div>
-    </div>,
-    document.body,
-  )
+export function reportText() {
+  const { trades, validationRules } = useTradeAnalysisStore.getState()
+  const r = weekStats(trades, validationRules || [], 0)
+  if (!r.total) return null
+  return [`📊 Is hafte: ${r.total} trade`, `Win rate ${r.rate === null ? '—' : `${r.rate}%`}, net ${money(r.net)}`,
+    r.best && r.best[1] > 0 && `Best din: ${r.best[0]}`,
+    r.missed ? `Galti: "${r.missed.name}" ${r.missed.n} loss trade mein tick nahi` : r.worst && `Bada loss: ${money(Number(r.worst.pnl))}`].filter(Boolean).join(' · ')
 }

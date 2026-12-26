@@ -101,6 +101,13 @@ export default function StrategyTester() {
   const pickedId = tableStrategyId
   const shareStrategyId = (visible.find((st) => st.id === pickedId) || visible[0])?.id
   useStrategyShareSync(isOpen)
+  // Paint the empty screen first and mount the heavy table after the fade, so opening never stalls.
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const t = setTimeout(() => setReady(true), 180)
+    return () => clearTimeout(t)
+  }, [isOpen])
   const viewDir = activeView === 'analysis' ? 1 : -1
 
   useEffect(() => {
@@ -119,13 +126,13 @@ export default function StrategyTester() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={() => setReady(false)}>
       {isOpen && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.985 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.985, transition: { duration: 0.14, ease: EASE_OUT } }}
-          transition={{ duration: 0.24, ease: EASE_OUT }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }}
+          transition={{ duration: 0.16, ease: EASE_OUT }}
           data-ta-theme={theme}
           data-ta-density="dense"
           className={`fixed inset-0 z-[60] flex flex-col ${themeBackdropClass(theme)}`}
@@ -133,9 +140,7 @@ export default function StrategyTester() {
         >
           {/* Top bar */}
           <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, delay: 0.05, ease: EASE_OUT }}
+            initial={false}
             className="st-topbar ta-scroll flex h-8 shrink-0 items-center gap-1.5 overflow-x-auto overflow-y-hidden border-b px-2"
             style={{ backgroundColor: 'var(--ta-surface)', borderColor: 'var(--ta-slate)' }}
           >
@@ -177,9 +182,9 @@ export default function StrategyTester() {
 
           {/* Body */}
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.09, ease: EASE_OUT }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: ready ? 1 : 0 }}
+            transition={{ duration: 0.18, ease: EASE_OUT }}
             className="min-h-0 flex-1 overflow-hidden p-2"
           >
             <AnimatePresence mode="wait" initial={false} custom={viewDir}>
@@ -193,7 +198,7 @@ export default function StrategyTester() {
                 transition={{ duration: 0.16, ease: EASE_OUT }}
                 className="h-full"
               >
-                {activeView === 'table' ? (
+                {!ready ? null : activeView === 'table' ? (
                   entriesView === 'cards' ? <StrategyTesterCards /> : <StrategyTesterTable />
                 ) : (
                   <StrategyTesterAnalysis />

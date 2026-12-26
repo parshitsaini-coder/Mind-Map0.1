@@ -6,7 +6,8 @@ import JuggleGame from './JuggleGame'
 import { Friend, Weather, useWeather, useSessionAlert } from './dostKit'
 import { useSnowHeap, Heap, SnowFight, Snowman } from './barfKit'
 import { HideSeek, Football } from './khelKit'
-import { Fishing, ReportCard } from './naya'
+import { Fishing, reportText } from './naya'
+import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 
 const INK = '#4a2c0a'
 const TAPS = ['happy', 'wink', 'love', 'laugh', 'wow', 'cool']
@@ -122,8 +123,12 @@ export default function EmojiBuddy() {
   const tickle = useRef({ x: 0, dir: 0, n: 0, at: 0 })
   const sfx = (k) => cfg.sound && beep(k)
   const openMenu = () => { const b = me(); setMenu({ x: b.left + b.width / 2, y: b.top + b.height / 2 }) }
-  const talk = (text) => { if (!slot.current || !text) return; const b = me(); setSay({ text, x: b.left + b.width / 2, y: b.bottom }); later('say', () => setSay(null), 3500) }
+  const talk = (text, ms = 3500) => { if (!slot.current || !text || coveredRef.current) return; const b = me(); setSay({ text, x: b.left + b.width / 2, y: b.bottom }); later('say', () => setSay(null), ms) }
   const moodRef = useRef(mood); moodRef.current = mood
+  // another full screen is on top of the toolbar: stay completely quiet
+  const covered = useStrategyTesterStore((s) => s.isOpen)
+  const coveredRef = useRef(false); coveredRef.current = covered
+  useEffect(() => { if (covered) { setPlay(null); setSay(null); setMenu(null) } }, [covered])
   const quietRef = useRef(false); quietRef.current = cfg.quiet
   const group = useRef(null), hover = useRef(false)
   const roam = useAnimationControls()
@@ -144,7 +149,22 @@ export default function EmojiBuddy() {
   const weather = useWeather(cfg.quiet ? 'off' : cfg.weather || 'off')
   const heap = useSnowHeap(weather === 'snow', mood)
   const [play, setPlay] = useState(null) // 'fight' | 'man'
-  const snow = (kind) => { setMenu(null); if (['man', 'fight', 'football'].includes(kind)) set({ friend: true, quiet: false }); else if (kind !== 'report') set({ quiet: false }); setPlay(kind); talk({ man: 'Chalo snowman banate hain! ⛄', fight: 'Snowball fight! ❄️', hide: 'Mujhe dhoondo! 🙈', football: 'Match shuru! ⚽', fish: 'Fishing time! 🎣' }[kind] || null) }
+  const turn = useRef(0)
+  const auto = useRef(null)
+  // one activity at a time, in turn, only when nothing else is going on
+  auto.current = () => {
+    if (coveredRef.current || play || pop || menu || game || cfg.quiet || cfg.hidden || reduce || document.hidden || moodRef.current === 'sleepy') return
+    const list = ['fish', 'football', 'man', 'hide', 'fight', 'report']
+    const kind = list[turn.current++ % list.length]
+    if (kind === 'report') { const text = reportText(); if (text) { feel('cool', 2400); talk(text, 9000) } return }
+    if (kind === 'football' && slot.current.clientWidth < 120) return
+    setSay(null); setPlay(kind)
+    talk({ man: 'Chalo snowman banate hain! ⛄', fight: 'Snowball fight! ❄️', hide: 'Mujhe dhoondo! 🙈', football: 'Match shuru! ⚽', fish: 'Fishing time! 🎣' }[kind])
+  }
+  useEffect(() => {
+    const first = setTimeout(() => auto.current(), 30000), id = setInterval(() => auto.current(), 75000)
+    return () => { clearTimeout(first); clearInterval(id) }
+  }, [])
   const away = play === 'hide' || play === 'football'
   const endGame = (text) => { setPlay(null); feel('party', 2400); burst('party'); talk(text); sfx('win') }
   const timer = useFocusTimer(cfg.focus, () => { set({ focus: 0 }); react('party', 'Focus poora! Shabaash 🎉', 'win', true) })
@@ -174,7 +194,7 @@ export default function EmojiBuddy() {
 
   useEffect(() => {
     const look = (e) => {
-      if (!slot.current || reduce) return
+      if (!slot.current || reduce || coveredRef.current) return
       if (moodRef.current === 'sleepy' || quietRef.current) { lx.set(0); ly.set(0); return }
       const r = me()
       lx.set(Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / 220)))
@@ -237,7 +257,7 @@ export default function EmojiBuddy() {
   }
 
   // wander the empty toolbar space and show off; freeze while busy or asleep
-  const busy = Boolean(pop || menu || play || game || cfg.hidden || cfg.quiet || reduce || mood === 'sleepy')
+  const busy = Boolean(pop || menu || play || game || cfg.hidden || cfg.quiet || covered || reduce || mood === 'sleepy')
   useEffect(() => {
     if (mood === 'sleepy') { lx.set(0); ly.set(0) }
   }, [mood])
@@ -283,9 +303,9 @@ export default function EmojiBuddy() {
         <Heap {...heap} />
         <Hands mood={pop ? 'idle' : mood} />
       </motion.button>
-      {cfg.friend && !cfg.quiet && <Friend Face={Face} size={cfg.size} talk={talk} onFive={() => { if (!g.current?.off && moodRef.current !== 'sleepy') { feel('party', 1200); sfx('pop') } }} />}
-      {play === 'man' && cfg.friend && <Snowman onBuilt={() => { feel('party', 2400); talk('Snowman ready! 🎉'); sfx('win') }} done={() => setPlay(null)} />}
-      {play === 'fight' && cfg.friend && createPortal(<SnowFight slot={slot} done={() => setPlay(null)} onHit={(who) => { sfx('pop'); if (!g.current?.off) feel(who === 'buddy' ? 'wow' : 'laugh', 700) }} />, document.body)}
+      {(cfg.friend || play === 'fight') && !cfg.quiet && <Friend Face={Face} size={cfg.size} talk={talk} onFive={() => { if (!g.current?.off && moodRef.current !== 'sleepy') { feel('party', 1200); sfx('pop') } }} />}
+      {play === 'man' && <Snowman onBuilt={() => { feel('party', 2400); talk('Snowman ready! 🎉'); sfx('win') }} done={() => setPlay(null)} />}
+      {play === 'fight' && createPortal(<SnowFight slot={slot} done={() => setPlay(null)} onHit={(who) => { sfx('pop'); if (!g.current?.off) feel(who === 'buddy' ? 'wow' : 'laugh', 700) }} />, document.body)}
       {timer && <span className="ml-3 text-[10px] font-bold tabular-nums">{timer}</span>}
       {bits.map((b) => (
         <motion.span key={b.id} className="pointer-events-none absolute z-50 text-xs"
@@ -299,8 +319,7 @@ export default function EmojiBuddy() {
       {play === 'football' && <Football Face={Face} costume={cfg.costume} slot={slot} onGoal={() => sfx('win')}
         onEnd={(who) => (who ? endGame(who === 'a' ? 'Buddy jeet gaya! 🏆' : 'Dost jeet gaya! 🏆') : (setPlay(null), talk('Football ke liye jagah kam hai, window badi karo 🙂')))} />}
       {play === 'fish' && slot.current && <Fishing at={{ x: me().left + me().width / 2, y: me().bottom }} done={() => setPlay(null)} onCatch={([, text, m]) => { feel(m, 1800); talk(text); sfx(m === 'sad' ? 'sad' : 'win') }} />}
-      {play === 'report' && <ReportCard close={() => setPlay(null)} />}
-      {menu && createPortal(<Menu at={menu} cfg={cfg} set={set} timer={timer} close={() => setMenu(null)} play={() => setGame(true)} snow={snow} />, document.body)}
+      {menu && createPortal(<Menu at={menu} cfg={cfg} set={set} timer={timer} close={() => setMenu(null)} play={() => setGame(true)} preview={(c) => <Face mood="happy" lx={lx} ly={ly} costume={c} />} />, document.body)}
       {game && createPortal(<JuggleGame Face={Face} costume={cfg.costume} sound={cfg.sound} close={() => setGame(false)} />, document.body)}
       {say && !pop && !menu && createPortal(
         <motion.div key={say.text} className="pointer-events-none fixed z-[9997] w-max max-w-56 -translate-x-1/2 rounded-xl bg-white px-3 py-1.5 text-xs font-medium text-neutral-800 shadow-lg"
