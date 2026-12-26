@@ -9,7 +9,6 @@ import NodeLibraryPanel from './components/panels/NodeLibraryPanel'
 import ChecklistPanel from './components/panels/ChecklistPanel'
 import AuthPanel from './components/auth/AuthPanel'
 import ShareModal from './components/toolbar/ShareModal'
-import BuddyPlayground from './components/buddies/BuddyPlayground'
 import BackupModal from './components/toolbar/BackupModal'
 import ImageLightbox from './components/common/ImageLightbox'
 import Whiteboard from './components/whiteboard/Whiteboard'
@@ -445,7 +444,6 @@ export default function App() {
       )}
       <AuthPanel />
       <ShareModal />
-      <BuddyPlayground />
       <BackupModal />
       <ProjectsDashboard />
       <StyleLibraryPanel />
