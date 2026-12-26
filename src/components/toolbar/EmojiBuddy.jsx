@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform, useAnimationControls, useAnimationFrame, useReducedMotion, animate } from 'framer-motion'
 import { load, save, beep, COSTUMES, useBuddyEvents, useFocusTimer, Hands, Menu } from './buddyKit'
 import JuggleGame from './JuggleGame'
+import { Friend, Weather, useWeather, useSessionAlert } from './dostKit'
+import { useSnowHeap, Heap, SnowFight, Snowman } from './barfKit'
 
 const INK = '#4a2c0a'
 const TAPS = ['happy', 'wink', 'love', 'laugh', 'wow', 'cool']
@@ -131,6 +133,11 @@ export default function EmojiBuddy() {
 
   const react = (m, text, sound) => { if (cfg.hidden || g.current?.off) return; feel(m, 2400); burst(m); talk(text); if (sound) sfx(sound) }
   useBuddyEvents(react)
+  useSessionAlert(react)
+  const weather = useWeather(cfg.weather || 'off')
+  const heap = useSnowHeap(weather === 'snow', mood)
+  const [play, setPlay] = useState(null) // 'fight' | 'man'
+  const snow = (kind) => { setMenu(null); set({ friend: true }); setPlay(kind); talk(kind === 'man' ? 'Chalo snowman banate hain! ⛄' : 'Snowball fight! ❄️') }
   const timer = useFocusTimer(cfg.focus, () => { set({ focus: 0 }); react('party', 'Focus poora! Shabaash 🎉', 'win') })
   const rub = (e) => {
     const t = tickle.current, d = Math.sign(e.clientX - t.x), now = Date.now()
@@ -229,17 +236,23 @@ export default function EmojiBuddy() {
     <div ref={slot} className="relative flex h-full min-w-10 flex-1 items-center justify-center">
       <motion.button
         type="button" aria-label="Emoji buddy — tap to react, hold and shake to make it dizzy"
-        onPointerDown={down} onClick={(e) => e.detail === 0 && tap()} onContextMenu={(e) => { e.preventDefault(); if (e.nativeEvent.pointerType !== 'touch') openMenu() }} onDoubleClick={openMenu} onPointerMove={rub}
+        onPointerDown={down} onClick={(e) => e.detail === 0 && tap()} onContextMenu={(e) => { e.preventDefault(); if (e.nativeEvent.pointerType !== 'touch') openMenu() }} onPointerMove={rub}
         onPointerEnter={(e) => e.pointerType === 'mouse' && mood === 'idle' && feel('happy', 900)}
         animate={squash} whileHover={reduce ? undefined : { scale: 1.12 }}
         className="relative cursor-grab touch-none select-none rounded-full"
         style={{ width: cfg.size, height: cfg.size, opacity: pop ? 0 : 1, filter: 'drop-shadow(0 2px 2px rgba(120,70,0,.4))' }}
       >
         <Face mood={mood} lx={lx} ly={ly} blink={blink} costume={cfg.costume} />
+        <Weather kind={weather} />
+        <Heap {...heap} />
         <Hands mood={pop ? 'idle' : mood} />
       </motion.button>
+      {cfg.friend && <Friend Face={Face} size={cfg.size} talk={talk} onFive={() => { if (!g.current?.off) { feel('party', 1200); sfx('pop') } }} />}
+      <button type="button" aria-label="Emoji menu" onClick={openMenu} className="ml-0.5 shrink-0 px-1 text-sm leading-none opacity-50">⋮</button>
+      {play === 'man' && cfg.friend && <Snowman onBuilt={() => { feel('party', 2400); talk('Snowman ready! 🎉'); sfx('win') }} done={() => setPlay(null)} />}
+      {play === 'fight' && cfg.friend && createPortal(<SnowFight slot={slot} done={() => setPlay(null)} onHit={(who) => { sfx('pop'); if (!g.current?.off) feel(who === 'buddy' ? 'wow' : 'laugh', 700) }} />, document.body)}
       {timer && <span className="ml-3 text-[10px] font-bold tabular-nums">{timer}</span>}
-      {menu && createPortal(<Menu at={menu} cfg={cfg} set={set} timer={timer} close={() => setMenu(null)} play={() => setGame(true)} />, document.body)}
+      {menu && createPortal(<Menu at={menu} cfg={cfg} set={set} timer={timer} close={() => setMenu(null)} play={() => setGame(true)} snow={snow} />, document.body)}
       {game && createPortal(<JuggleGame Face={Face} costume={cfg.costume} sound={cfg.sound} close={() => setGame(false)} />, document.body)}
       {say && !pop && !menu && createPortal(
         <motion.div key={say.text} className="pointer-events-none fixed z-[9997] w-max max-w-56 -translate-x-1/2 rounded-xl bg-white px-3 py-1.5 text-xs font-medium text-neutral-800 shadow-lg"
@@ -261,6 +274,8 @@ export default function EmojiBuddy() {
               <motion.div className="relative h-full w-full" style={{ x: px, y: py, rotate: reduce ? 0 : tilt }}>
                 <motion.div className="relative z-[1] h-full w-full" style={{ scaleX: reduce ? 1 : stretchX, scaleY: reduce ? 1 : stretchY, filter: 'drop-shadow(0 12px 10px rgba(90,50,0,.35))' }}>
                   <Face mood={mood} lx={lx} ly={ly} blink={blink} costume={cfg.costume} />
+                  <Weather kind={weather} />
+                  <Heap {...heap} />
                   <Hands mood={mood} />
                 </motion.div>
                 {mood === 'dizzy' && !reduce && <Stars size={64} />}

@@ -74,7 +74,7 @@ export function Hands({ mood }) {
   )) ?? null
 }
 
-export function Menu({ at, cfg, set, timer, close, play }) {
+export function Menu({ at, cfg, set, timer, close, play, snow }) {
   const btn = 'rounded-md border border-black/10 px-2 py-1 hover:bg-amber-100'
   return (
     <>
@@ -83,6 +83,9 @@ export function Menu({ at, cfg, set, timer, close, play }) {
         style={{ left: Math.min(at.x - 104, window.innerWidth - 216), top: at.y + 18, transformOrigin: 'top center' }} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.16 }}>
         <div className="flex flex-wrap gap-1">{Object.keys(COSTUMES).map((c) => <button key={c} className={`${btn} ${cfg.costume === c ? 'bg-amber-200' : ''}`} onClick={() => set({ costume: c })}>{c}</button>)}</div>
         <div className="flex gap-1">{[['S', 24], ['M', 28], ['L', 31]].map(([n, v]) => <button key={n} className={`${btn} flex-1 ${cfg.size === v ? 'bg-amber-200' : ''}`} onClick={() => set({ size: v })}>{n}</button>)}</div>
+        <button className={`${btn} w-full`} onClick={() => set({ friend: !cfg.friend })}>👯 Emoji dost: {cfg.friend ? 'ON' : 'OFF'}</button>
+        <div className="flex flex-wrap gap-1">{[['off', '🚫'], ['auto', '📍 Auto'], ['rain', '🌧'], ['snow', '❄️'], ['sun', '☀️']].map(([v, n]) => <button key={v} aria-label={`Mausam ${v}`} className={`${btn} ${(cfg.weather || 'off') === v ? 'bg-amber-200' : ''}`} onClick={() => set({ weather: v })}>{n}</button>)}</div>
+        <div className="flex gap-1"><button className={`${btn} flex-1`} onClick={() => snow('fight')}>⚔️ Snowball</button><button className={`${btn} flex-1`} onClick={() => snow('man')}>⛄ Snowman</button></div>
         <button className={`${btn} w-full`} onClick={() => { play(); close() }}>🎮 Juggle game</button>
         <button className={`${btn} w-full`} onClick={() => set({ sound: !cfg.sound })}>{cfg.sound ? '🔊 Sound ON' : '🔇 Sound OFF'}</button>
         <button className={`${btn} w-full`} onClick={() => set({ focus: timer ? 0 : Date.now() + 25 * 60000 })}>{timer ? `⏹ Stop focus (${timer})` : '⏱ 25 min focus'}</button>
