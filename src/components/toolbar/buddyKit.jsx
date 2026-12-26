@@ -50,7 +50,7 @@ export function useBuddyEvents(react) {
       else if (n < 0) fn.current('sad', 'Koi nahi, agla setup better hoga 💪', 'sad')
     })
     const chat = setInterval(() => !document.hidden && fn.current('wink', LINES[Math.floor(Math.random() * LINES.length)]), 8 * 60000)
-    const rest = setInterval(() => !document.hidden && fn.current('sleepy', 'Break lo: paani piyo, aankhon ko aaram do 💧'), 45 * 60000)
+    const rest = setInterval(() => !document.hidden && fn.current('sleepy', 'Break lo: paani piyo, aankhon ko aaram do 💧', undefined, true), 45 * 60000)
     return () => { offMap(); offTrade(); clearInterval(chat); clearInterval(rest) }
   }, [])
 }
@@ -86,6 +86,9 @@ export function Menu({ at, cfg, set, timer, close, play, snow }) {
         <button className={`${btn} w-full`} onClick={() => set({ friend: !cfg.friend })}>👯 Emoji dost: {cfg.friend ? 'ON' : 'OFF'}</button>
         <div className="flex flex-wrap gap-1">{[['off', '🚫'], ['auto', '📍 Auto'], ['rain', '🌧'], ['snow', '❄️'], ['sun', '☀️']].map(([v, n]) => <button key={v} aria-label={`Mausam ${v}`} className={`${btn} ${(cfg.weather || 'off') === v ? 'bg-amber-200' : ''}`} onClick={() => set({ weather: v })}>{n}</button>)}</div>
         <div className="flex gap-1"><button className={`${btn} flex-1`} onClick={() => snow('fight')}>⚔️ Snowball</button><button className={`${btn} flex-1`} onClick={() => snow('man')}>⛄ Snowman</button></div>
+        <div className="flex gap-1"><button className={`${btn} flex-1`} onClick={() => snow('hide')}>🙈 Chhupan</button><button className={`${btn} flex-1`} onClick={() => snow('football')}>⚽ Football</button></div>
+        <div className="flex gap-1"><button className={`${btn} flex-1`} onClick={() => snow('fish')}>🎣 Fishing</button><button className={`${btn} flex-1`} onClick={() => snow('report')}>📊 Report</button></div>
+        <button className={`${btn} w-full ${cfg.quiet ? 'bg-amber-200' : ''}`} onClick={() => { set({ quiet: !cfg.quiet }); close() }}>🤫 Focus mode: {cfg.quiet ? 'ON' : 'OFF'}</button>
         <button className={`${btn} w-full`} onClick={() => { play(); close() }}>🎮 Juggle game</button>
         <button className={`${btn} w-full`} onClick={() => set({ sound: !cfg.sound })}>{cfg.sound ? '🔊 Sound ON' : '🔇 Sound OFF'}</button>
         <button className={`${btn} w-full`} onClick={() => set({ focus: timer ? 0 : Date.now() + 25 * 60000 })}>{timer ? `⏹ Stop focus (${timer})` : '⏱ 25 min focus'}</button>
