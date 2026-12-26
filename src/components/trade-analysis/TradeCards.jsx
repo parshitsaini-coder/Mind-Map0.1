@@ -11,6 +11,7 @@ import { TYPE_BADGE_STYLE, TIMEFRAME_BADGE_STYLE, TIMEFRAME_DEFAULT_STYLE } from
 import { symbolForType } from '../../utils/currency'
 import { applyFilters } from '../../utils/tradeFilters'
 import { openTradeGallery } from '../../lib/imageGallery'
+import { useProgressiveCount } from '../../lib/perfMode'
 
 // A small image slot (Order details / Final P&L): thumbnail when filled,
 // dashed "add" box otherwise. Click to pick, drag & drop, right-click to
@@ -441,6 +442,9 @@ export default function TradeCards() {
     })
   }, [trades, filters])
 
+  // Mount the cards in small batches so the journal paints right away.
+  const shown = useProgressiveCount(filteredTrades.length, 'journal', true)
+
   const celebrate = useCallback((id) => {
     setCelebrateId(id)
     setTimeout(() => setCelebrateId((cur) => (cur === id ? null : cur)), 900)
@@ -526,7 +530,7 @@ export default function TradeCards() {
   return (
     <div className="ta-scroll-area h-full w-full overflow-auto p-2.5">
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {filteredTrades.map((trade) => (
+        {filteredTrades.slice(0, shown).map((trade) => (
           <TradeCard
             key={trade.id}
             trade={trade}

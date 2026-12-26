@@ -2987,13 +2987,6 @@ tr:nth-child(n + 6) > td:has(.st-text-cell, .ssv-text) :is(.st-text-cell, .ssv-t
   /* Thumbnails: never let a half-decoded image show a broken frame. */
   .st-thumb img { background: color-mix(in srgb, var(--ta-slate) 12%, transparent); }
 
-  /* The mind map underneath the Tester overlay: fully covered, so hide it
-     and pause its looping edge / node animations (set by StrategyTester.jsx
-     ~300 ms after the overlay has faded in, removed the moment it closes). */
-  html[data-st-open='1'] .react-flow { visibility: hidden; }
-  html[data-st-open='1'] .react-flow,
-  html[data-st-open='1'] .react-flow * { animation-play-state: paused !important; }
-
   /* Shared strategy link (?strategyShare=) */
   .ssv-scroll {
     -webkit-overflow-scrolling: touch;
@@ -3157,3 +3150,10 @@ tr:hover .row-no {
 @media (hover: none), (max-width: 1024px) {
   .st-group-lead { position: static; }
 }
+
+/* The mind map is fully covered by the Trade Journal / Strategy Tester, so hide
+   it and pause its looping animations while either one is open. */
+html[data-st-open='1'] main .react-flow,
+html[data-ta-open='1'] main .react-flow { visibility: hidden; }
+html[data-st-open='1'] main .react-flow *,
+html[data-ta-open='1'] main .react-flow * { animation-play-state: paused !important; }

@@ -40,6 +40,7 @@ import {
 import { useState, useRef } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import HoverTip from './HoverTip'
+import EmojiBuddy from './EmojiBuddy'
 import FxBtn from './FxBtn'
 import { useMapStore } from '../../store/mapStore'
 import { useUiStore } from '../../store/uiStore'
@@ -206,7 +207,7 @@ export default function TopToolbar() {
           toolbar (11 icons). On narrow/mobile viewports it scrolls
           horizontally instead of wrapping or clipping, so the undo/redo/
           focus/presentation cluster on the right stays reachable. */}
-      <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto max-md:min-w-max max-md:flex-none max-md:overflow-visible">
+      <div className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto max-md:min-w-max max-md:flex-none max-md:overflow-visible">
         <BrandLogo onClick={() => useLaunchStore.getState().show()} />
         <div className="mx-0.5 hidden h-4 w-px shrink-0 sm:block" style={{ backgroundColor: 'var(--color-sage)' }} />
         <IconBtn icon={LayoutDashboard} label="My mind maps (new / open projects)" onClick={openProjectsDashboard} />
@@ -286,6 +287,8 @@ export default function TopToolbar() {
           onClick={() => useUiStore.getState().toggleBackupModal()}
         />
       </div>
+
+      <EmojiBuddy />
 
       <div className="flex shrink-0 items-center gap-1">
         <IconBtn plain icon={Search} label="Search & replace" active={searchOpen} onClick={toggleSearch} />

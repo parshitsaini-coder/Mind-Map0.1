@@ -165,7 +165,7 @@ export default function ImageCell({ value, onChange, strategyId, fieldId, dk, ro
           style={{ borderColor: dragOver ? 'var(--ta-accent)' : 'var(--tad-border)' }}
           title="View image"
         >
-          <img src={thumbUrl(value, 96, 68)} onError={fallbackToOriginal(value)} alt="" width={28} height={20} draggable={false} {...liteImgProps} className="h-full w-full object-cover" />
+          <img src={thumbUrl(value, 96, 68)} onError={fallbackToOriginal(value)} alt="" width={28} height={20} draggable={false} loading="lazy" decoding="async" {...liteImgProps} className="h-full w-full object-cover" />
         </button>
       ) : !value && LITE ? (
         <button

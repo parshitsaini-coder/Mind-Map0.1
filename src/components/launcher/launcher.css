@@ -112,7 +112,7 @@
 .lx-root.lx-picked .lx-blob, .lx-root.lx-picked .lx-flow, .lx-root.lx-picked .lx-node { animation-play-state: paused; }
 .lx-root.lx-leave {
   pointer-events: none; will-change: transform, opacity;
-  animation: lx-leave .46s cubic-bezier(.4, 0, .2, 1) forwards;
+  animation: lx-leave .28s cubic-bezier(.4, 0, .2, 1) forwards;
 }
 @keyframes lx-leave { to { opacity: 0; transform: scale(1.05); } }
 

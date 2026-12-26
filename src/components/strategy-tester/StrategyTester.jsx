@@ -77,14 +77,14 @@ export default function StrategyTester() {
   // first frame of each swipe — exactly the frame that must not drop. So the
   // flag only runs on desktop.
   useScrollingFlag(isOpen && !LITE)
-  // Phone / tablet: once the overlay has faded in, park the mind-map canvas
+  // Once the overlay is up, park the mind-map canvas
   // underneath it (hidden + its looping edge / node animations paused, see
   // `html[data-st-open]` in index.css). It is fully covered anyway, but it was
   // still being animated and painted every frame behind the table.
   useEffect(() => {
-    if (!LITE || !isOpen) return undefined
+    if (!isOpen) return undefined
     const root = document.documentElement
-    const t = setTimeout(() => { root.dataset.stOpen = '1' }, 320)
+    const t = setTimeout(() => { root.dataset.stOpen = '1' }, 50)
     return () => {
       clearTimeout(t)
       delete root.dataset.stOpen
@@ -122,20 +122,18 @@ export default function StrategyTester() {
     <AnimatePresence>
       {isOpen && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.985 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.985, transition: { duration: 0.14, ease: EASE_OUT } }}
-          transition={{ duration: 0.24, ease: EASE_OUT }}
+          // No enter animation: mounting the grid is heavy, and a fade / scale
+          // freezes half-way while it runs (see-through, gaps at the edges).
+          initial={false}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_OUT } }}
           data-ta-theme={theme}
           data-ta-density="dense"
           className={`fixed inset-0 z-[60] flex flex-col ${themeBackdropClass(theme)}`}
           style={hasThemedBackdrop(theme) ? { ...tradeThemeCssVars(theme), ...tradeHeaderCssVars(theme) } : { backgroundColor: '#ffffff', ...tradeThemeCssVars(theme), ...tradeHeaderCssVars(theme) }}
         >
           {/* Top bar */}
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, delay: 0.05, ease: EASE_OUT }}
+          <div
             className="st-topbar ta-scroll flex h-8 shrink-0 items-center gap-1.5 overflow-x-auto overflow-y-hidden border-b px-2"
             style={{ backgroundColor: 'var(--ta-surface)', borderColor: 'var(--ta-slate)' }}
           >
@@ -173,13 +171,10 @@ export default function StrategyTester() {
               )}
               {activeView === 'table' && entriesView === 'list' && <AddStrategyButton />}
             </div>
-          </motion.div>
+          </div>
 
           {/* Body */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.09, ease: EASE_OUT }}
+          <div
             className="min-h-0 flex-1 overflow-hidden p-2"
           >
             <AnimatePresence mode="wait" initial={false} custom={viewDir}>
@@ -200,7 +195,7 @@ export default function StrategyTester() {
                 )}
               </motion.div>
             </AnimatePresence>
-          </motion.div>
+          </div>
           <StrategyShareModal open={shareOpen} strategyId={shareStrategyId} onClose={() => setShareOpen(false)} />
         </motion.div>
       )}

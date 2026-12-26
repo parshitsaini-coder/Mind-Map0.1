@@ -254,7 +254,7 @@ function StrategyGroupHeader({ strategy, isOnly, isNew, statRows, statCats }) {
 const TableRow = memo(function TableRow({ strategy: st, dk, baseKey, id, n, day, wd, rowIdx, serial, isToday, rowData, showDate, fresh, onMenu, plain }) {
   const rowLabel = plain ? `Row ${serial}` : n === 0 ? `${day} ${WEEKDAY_SHORT[wd]}` : `${day} ${WEEKDAY_SHORT[wd]} · entry ${n + 1}`
   return (
-    <tr className={`st-row-in ${isToday ? 'st-today' : ''} ${n > 0 ? 'st-row-extra' : ''}`} style={{ '--i': rowIdx }}>
+    <tr className={`${isToday ? 'st-today' : ''} ${n > 0 ? 'st-row-extra' : ''}`} style={{ '--i': rowIdx }}>
       <td
         className="st-td-date"
         style={{ '--wk': plain ? 'var(--ta-accent)' : WEEKDAY_COLORS[wd] }}
@@ -589,8 +589,8 @@ export default function StrategyTesterTable() {
     if (el.dataset.stX !== x) el.dataset.stX = x
   }
 
-  // Re-keying the body replays the row cascade whenever the month or the
-  // weekday filter changes.
+  // Re-keying the body restarts the batched mount whenever the month or
+  // the weekday filter changes.
   // A strategy without dates has numbered rows. They are stored under the
   // 1st of the month (date#r1, date#r2, …) so analysis still counts them.
   const plain = activeStrategy?.rowCount > 0
@@ -644,7 +644,7 @@ export default function StrategyTesterTable() {
                 />
               )
   }).filter(Boolean)
-  const visibleCount = useProgressiveCount(bodyRows.length, bodyKey)
+  const visibleCount = useProgressiveCount(bodyRows.length, bodyKey, true)
 
   return (
     <div className="flex h-full min-h-0 flex-col">

@@ -7,7 +7,6 @@ import { Friend, Weather, useWeather, useSessionAlert } from './dostKit'
 import { useSnowHeap, Heap, SnowFight, Snowman } from './barfKit'
 import { HideSeek, Football } from './khelKit'
 import { Fishing, reportText } from './naya'
-import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 
 const INK = '#4a2c0a'
 const TAPS = ['happy', 'wink', 'love', 'laugh', 'wow', 'cool']
@@ -123,12 +122,8 @@ export default function EmojiBuddy() {
   const tickle = useRef({ x: 0, dir: 0, n: 0, at: 0 })
   const sfx = (k) => cfg.sound && beep(k)
   const openMenu = () => { const b = me(); setMenu({ x: b.left + b.width / 2, y: b.top + b.height / 2 }) }
-  const talk = (text, ms = 3500) => { if (!slot.current || !text || coveredRef.current) return; const b = me(); setSay({ text, x: b.left + b.width / 2, y: b.bottom }); later('say', () => setSay(null), ms) }
+  const talk = (text, ms = 3500) => { if (!slot.current || !text) return; const b = me(); setSay({ text, x: b.left + b.width / 2, y: b.bottom }); later('say', () => setSay(null), ms) }
   const moodRef = useRef(mood); moodRef.current = mood
-  // another full screen is on top of the toolbar: stay completely quiet
-  const covered = useStrategyTesterStore((s) => s.isOpen)
-  const coveredRef = useRef(false); coveredRef.current = covered
-  useEffect(() => { if (covered) { setPlay(null); setSay(null); setMenu(null) } }, [covered])
   const quietRef = useRef(false); quietRef.current = cfg.quiet
   const group = useRef(null), hover = useRef(false)
   const roam = useAnimationControls()
@@ -153,7 +148,7 @@ export default function EmojiBuddy() {
   const auto = useRef(null)
   // one activity at a time, in turn, only when nothing else is going on
   auto.current = () => {
-    if (coveredRef.current || play || pop || menu || game || cfg.quiet || cfg.hidden || reduce || document.hidden || moodRef.current === 'sleepy') return
+    if (play || pop || menu || game || cfg.quiet || cfg.hidden || reduce || document.hidden || moodRef.current === 'sleepy') return
     const list = ['fish', 'football', 'man', 'hide', 'fight', 'report']
     const kind = list[turn.current++ % list.length]
     if (kind === 'report') { const text = reportText(); if (text) { feel('cool', 2400); talk(text, 9000) } return }
@@ -194,7 +189,7 @@ export default function EmojiBuddy() {
 
   useEffect(() => {
     const look = (e) => {
-      if (!slot.current || reduce || coveredRef.current) return
+      if (!slot.current || reduce) return
       if (moodRef.current === 'sleepy' || quietRef.current) { lx.set(0); ly.set(0); return }
       const r = me()
       lx.set(Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / 220)))
@@ -257,7 +252,7 @@ export default function EmojiBuddy() {
   }
 
   // wander the empty toolbar space and show off; freeze while busy or asleep
-  const busy = Boolean(pop || menu || play || game || cfg.hidden || cfg.quiet || covered || reduce || mood === 'sleepy')
+  const busy = Boolean(pop || menu || play || game || cfg.hidden || cfg.quiet || reduce || mood === 'sleepy')
   useEffect(() => {
     if (mood === 'sleepy') { lx.set(0); ly.set(0) }
   }, [mood])

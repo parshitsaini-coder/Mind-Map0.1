@@ -250,9 +250,9 @@ export default function LaunchScreen() {
       mode.action()
       // 3) wait until it has actually painted, then dissolve the launcher away
       raf2(() => {
-        const wait = Math.max(0, 860 - (performance.now() - t0))
+        const wait = Math.max(0, 420 - (performance.now() - t0))
         later(() => setLeaving(true), wait)
-        later(() => hide(), wait + 480)
+        later(() => hide(), wait + 300)
       })
     }, 300)
   }

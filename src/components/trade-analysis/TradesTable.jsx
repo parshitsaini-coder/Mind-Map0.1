@@ -8,6 +8,7 @@ import StatusDropdown from './StatusDropdown'
 import { symbolForType } from '../../utils/currency'
 import { applyFilters } from '../../utils/tradeFilters'
 import { openTradeGallery } from '../../lib/imageGallery'
+import { useProgressiveCount } from '../../lib/perfMode'
 
 // Step 10 (polish pass) note: status pill colors now live in
 // StatusDropdown.jsx alongside the custom animated menu that replaced the
@@ -99,6 +100,14 @@ export default function TradesTable() {
         return (b.createdAt || 0) - (a.createdAt || 0)
       })
   }, [trades, filters])
+
+  // Mount the rows in small batches so the journal paints right away.
+  const shown = useProgressiveCount(filteredTrades.length, 'journal', true)
+  // Rows from those first batches appear without animation; later ones animate.
+  const settledRef = useRef(false)
+  useEffect(() => {
+    if (shown >= filteredTrades.length) settledRef.current = true
+  }, [shown, filteredTrades.length])
 
   const toggleNotes = (id) =>
     setExpandedNotes((prev) => {
@@ -210,7 +219,7 @@ export default function TradesTable() {
         </thead>
         <tbody>
           <AnimatePresence initial={false}>
-            {filteredTrades.map((trade, idx) => {
+            {filteredTrades.slice(0, shown).map((trade, idx) => {
               const notesExpanded = expandedNotes.has(trade.id)
               const checkedRules = (trade.validationRuleIds || [])
                 .map((id) => {
@@ -223,8 +232,9 @@ export default function TradesTable() {
               return (
                 <motion.tr
                   key={trade.id}
-                  layout
-                  initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                  // layout animation measures every row, so only for short lists
+                  layout={filteredTrades.length <= 40}
+                  initial={settledRef.current ? { opacity: 0, y: 8, scale: 0.98 } : false}
                   animate={{
                     opacity: 1,
                     y: 0,

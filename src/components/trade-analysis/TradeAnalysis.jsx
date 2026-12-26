@@ -201,6 +201,16 @@ function StatsPills({ trades }) {
 export default function TradeAnalysis() {
   const isOpen = useTradeAnalysisStore((s) => s.isOpen)
   useScrollingFlag(isOpen)
+  // Park the mind-map canvas while it is fully covered (see index.css).
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const root = document.documentElement
+    const t = setTimeout(() => { root.dataset.taOpen = '1' }, 50)
+    return () => {
+      clearTimeout(t)
+      delete root.dataset.taOpen
+    }
+  }, [isOpen])
   const sidebarOpen = useTradeAnalysisStore((s) => s.sidebarOpen)
   const filters = useTradeAnalysisStore((s) => s.filters)
   const theme = useTradeAnalysisStore((s) => s.theme)
@@ -334,10 +344,11 @@ export default function TradeAnalysis() {
       <AnimatePresence>
         {isOpen && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.98 }}
-          transition={{ duration: 0.18, ease: 'easeOut' }}
+          // No enter animation: it froze half-way while the table mounted.
+          initial={false}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.12, ease: 'easeOut' }}
           data-ta-theme={theme}
           className={`fixed inset-0 z-[60] flex flex-col ${themeBackdropClass(theme)}`}
           style={hasThemedBackdrop(theme) ? { ...tradeThemeCssVars(theme) } : { backgroundColor: '#ffffff', ...tradeThemeCssVars(theme) }}

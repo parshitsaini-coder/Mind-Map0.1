@@ -42,16 +42,18 @@ export const liteImgProps = LITE ? { loading: 'lazy', decoding: 'async' } : {}
 // Infinity = render everything at once, as before.
 const FIRST = 16
 const NEXT = 10
-export function useProgressiveCount(total, resetKey) {
-  const [st, setSt] = useState(() => ({ key: resetKey, n: LITE ? FIRST : Infinity }))
-  if (LITE && st.key !== resetKey) setSt({ key: resetKey, n: FIRST })
+// `always` turns batching on for desktop too (used when a workspace opens).
+export function useProgressiveCount(total, resetKey, always = false) {
+  const on = LITE || always
+  const [st, setSt] = useState(() => ({ key: resetKey, n: on ? FIRST : Infinity }))
+  if (on && st.key !== resetKey) setSt({ key: resetKey, n: FIRST })
   const n = st.key === resetKey ? st.n : FIRST
   useEffect(() => {
-    if (!LITE || n >= total) return undefined
+    if (!on || n >= total) return undefined
     const id = requestAnimationFrame(() => setSt((p) => ({ key: p.key, n: p.n + NEXT })))
     return () => cancelAnimationFrame(id)
-  }, [n, total])
-  return LITE ? n : Infinity
+  }, [on, n, total])
+  return on ? n : Infinity
 }
 
 // Phone / tablet only: zustand's `persist` re-serialises the WHOLE store and
