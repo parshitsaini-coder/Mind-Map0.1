@@ -7,13 +7,14 @@ import { computeStats } from '../../utils/strategyStats'
 import { Card, Grid, Stat, HBar, SectionHeader, EmptyHint, fmtPct } from '../trade-analysis/analysis/primitives'
 import StrategyCalendar from './StrategyCalendar'
 import StrategyCompare from './StrategyCompare'
+import AnalysisLaunchers from './AnalysisLaunchers'
 
 export default function StrategyTesterAnalysis() {
   const strategies = useStrategyTesterStore((s) => s.strategies)
   const entries = useStrategyTesterStore((s) => s.entries)
   const year = useStrategyTesterStore((s) => s.year)
   const month = useStrategyTesterStore((s) => s.month)
-  const analysisStrategyId = useStrategyTesterStore((s) => s.analysisStrategyId)
+  const tableStrategyId = useStrategyTesterStore((s) => s.tableStrategyId)
 
   // Hidden strategies are hidden everywhere in Analysis too — they never
   // show up in the picker, and a strategy hidden while it was the active
@@ -21,10 +22,7 @@ export default function StrategyTesterAnalysis() {
   // rendering stale data for something the person just tucked away.
   const visibleStrategies = strategies.filter((st) => !st.hidden)
 
-  const activeId =
-    analysisStrategyId && visibleStrategies.some((s) => s.id === analysisStrategyId)
-      ? analysisStrategyId
-      : visibleStrategies[0]?.id
+  const activeId = visibleStrategies.some((s) => s.id === tableStrategyId) ? tableStrategyId : visibleStrategies[0]?.id
   const strategy = visibleStrategies.find((s) => s.id === activeId)
 
   const stats = useMemo(() => {
@@ -44,34 +42,19 @@ export default function StrategyTesterAnalysis() {
 
   return (
     <div className="h-full overflow-y-auto ta-scroll px-1 pb-6">
-      {/* Strategy picker — same segmented-pill idea as Trade Journal's
-          ViewSwitch, just driven by the strategy list instead of a fixed
-          pair of tabs. */}
-      <div className="mb-3 flex flex-wrap items-center gap-1 pt-1">
-        {visibleStrategies.map((st) => {
-          const active = st.id === activeId
-          return (
-            <motion.button
-              key={st.id}
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.94 }}
-              transition={{ type: 'spring', stiffness: 520, damping: 26 }}
-              onClick={() => useStrategyTesterStore.getState().setAnalysisStrategyId(st.id)}
-              className="relative rounded-full px-2.5 py-1 text-[10px] font-semibold"
-              style={{ backgroundColor: active ? 'transparent' : 'var(--ta-bg)', color: active ? '#fffcf2' : 'var(--ta-ink)', transition: 'color 0.18s ease' }}
-            >
-              {active && (
-                <motion.span
-                  layoutId="st-analysis-strategy-pill"
-                  transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                  className="absolute inset-0 rounded-full"
-                  style={{ backgroundColor: 'var(--ta-accent)' }}
-                />
-              )}
-              <span className="relative">{st.name}</span>
-            </motion.button>
-          )
-        })}
+      {/* Only the strategy picked in the Table view. */}
+      <div className="mb-3 flex flex-wrap items-center gap-2 pt-1">
+        <motion.span
+          key={activeId}
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+          className="rounded-full px-3 py-1 text-[10px] font-semibold"
+          style={{ backgroundColor: 'var(--ta-accent)', color: '#fffcf2' }}
+        >
+          {strategy.name}
+        </motion.span>
+        <AnalysisLaunchers key={`launch-${activeId}`} strategy={strategy} strategyEntries={entries?.[strategy.id]} year={year} month={month} />
       </div>
 
       {/* Content re-fades when the active strategy changes (opacity only — the

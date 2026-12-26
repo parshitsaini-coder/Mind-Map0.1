@@ -3150,3 +3150,10 @@ tr:hover .row-no {
 .ta-lg input.st-cell-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):focus {
   box-shadow: inset 0 -2px 0 0 var(--ta-ink);
 }
+
+/* Tablet / phone: the strategy header (name, images, stats) scrolls sideways
+   with its columns. Pinned, it was wider than the screen and its right end
+   could not be swiped into view. */
+@media (hover: none), (max-width: 1024px) {
+  .st-group-lead { position: static; }
+}

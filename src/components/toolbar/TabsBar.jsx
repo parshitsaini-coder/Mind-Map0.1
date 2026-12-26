@@ -1,5 +1,5 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import { Plus, X, LayoutGrid } from 'lucide-react'
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
+import { Plus, X, LayoutGrid, Waypoints } from 'lucide-react'
 import { useProjectsStore } from '../../store/projectsStore'
 import { useMapStore } from '../../store/mapStore'
 
@@ -36,58 +36,79 @@ export default function TabsBar() {
   if (openTabs.length === 0) return null
 
   return (
-    <div
-      className="no-scrollbar flex h-6 shrink-0 items-center gap-1 overflow-x-auto border-b px-2"
-      style={{ backgroundColor: 'var(--color-sage)', borderColor: '#b8c4bd' }}
-    >
-      <button
-        onClick={openDashboard}
-        data-tip="All projects"
-        className="flex shrink-0 items-center justify-center rounded-md p-1 hover:bg-white/50"
+    <MotionConfig reducedMotion="user">
+      <div
+        className="no-scrollbar flex h-9 shrink-0 items-center gap-1.5 overflow-x-auto border-b px-2"
+        style={{ backgroundColor: 'var(--color-sage)', borderColor: '#b8c4bd' }}
       >
-        <LayoutGrid size={13} color="var(--color-ink)" />
-      </button>
-      <AnimatePresence initial={false}>
-        {openTabs.map((id) => {
-          const project = byId[id]
-          if (!project) return null
-          const active = id === activeProjectId
-          return (
-            <motion.button
-              key={id}
-              layout
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              transition={{ duration: 0.14 }}
-              onClick={() => handleSwitch(id)}
-              data-tip={project.name}
-              className={`group flex shrink-0 items-center gap-1 rounded-t-md px-2 py-0.5 text-[10px] transition-colors ${
-                active ? 'font-medium' : 'text-[var(--color-slate)]/70 hover:bg-white/40'
-              }`}
-              style={active ? { backgroundColor: 'var(--color-cream)', color: 'var(--color-ink)' } : undefined}
-            >
-              <span className="max-w-[120px] truncate">{project.name}</span>
-              <span
-                role="button"
-                tabIndex={-1}
-                onClick={(e) => handleClose(e, id)}
-                className="rounded-sm p-0.5 opacity-0 hover:bg-black/10 group-hover:opacity-100"
-                data-tip="Close tab"
+        <motion.button
+          onClick={openDashboard}
+          data-tip="All projects"
+          aria-label="All projects"
+          whileHover={{ y: -1 }}
+          whileTap={{ scale: 0.92 }}
+          className="group flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-cream)] text-[var(--color-ink)] shadow-sm transition-colors hover:bg-[var(--color-ink)] hover:text-[var(--color-cream)]"
+        >
+          <LayoutGrid size={13} className="transition-transform duration-200 group-hover:rotate-90" />
+        </motion.button>
+        <AnimatePresence initial={false}>
+          {openTabs.map((id) => {
+            const project = byId[id]
+            if (!project) return null
+            const active = id === activeProjectId
+            return (
+              <motion.button
+                key={id}
+                layout
+                initial={{ opacity: 0, scale: 0.9, y: 6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.14 } }}
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.96 }}
+                transition={{ type: 'spring', duration: 0.35, bounce: 0.18 }}
+                onClick={() => handleSwitch(id)}
+                data-tip={project.name}
+                aria-current={active ? 'page' : undefined}
+                className={`group relative flex h-7 shrink-0 items-center gap-1.5 rounded-full py-0.5 pl-1 pr-1.5 text-[11px] font-semibold text-[var(--color-ink)] transition-colors ${active ? '' : 'hover:bg-[var(--color-cream)]/70'}`}
               >
-                <X size={11} />
-              </span>
-            </motion.button>
-          )
-        })}
-      </AnimatePresence>
-      <button
-        onClick={openDashboard}
-        data-tip="New project"
-        className="flex shrink-0 items-center justify-center rounded-md p-1 hover:bg-white/50"
-      >
-        <Plus size={13} color="var(--color-ink)" />
-      </button>
-    </div>
+                {active && (
+                  <motion.span
+                    layoutId="project-tab-pill"
+                    transition={{ type: 'spring', duration: 0.4, bounce: 0.18 }}
+                    className="absolute inset-0 rounded-full bg-[var(--color-cream)] shadow-md"
+                  />
+                )}
+                <span
+                  className={`relative flex h-5 w-5 items-center justify-center rounded-full transition-transform duration-200 group-hover:-rotate-12 ${active ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-cream)]/80'}`}
+                >
+                  <Waypoints size={11} strokeWidth={2.5} />
+                </span>
+                <span className={`relative max-w-[140px] truncate ${active ? '' : 'opacity-70 group-hover:opacity-100'}`}>{project.name}</span>
+                <span
+                  role="button"
+                  tabIndex={-1}
+                  onClick={(e) => handleClose(e, id)}
+                  className={`relative rounded-full p-0.5 transition duration-200 hover:rotate-90 hover:bg-[var(--color-ink)] hover:text-[var(--color-cream)] group-hover:opacity-100 ${active ? 'opacity-60' : 'opacity-0'}`}
+                  data-tip="Close tab"
+                >
+                  <X size={11} />
+                </span>
+              </motion.button>
+            )
+          })}
+        </AnimatePresence>
+        <motion.button
+          layout
+          onClick={openDashboard}
+          data-tip="New project"
+          aria-label="New project"
+          whileHover={{ y: -1 }}
+          whileTap={{ scale: 0.92 }}
+          className="group flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-dashed border-[var(--color-slate)] text-[var(--color-ink)] transition-colors hover:border-solid hover:bg-[var(--color-accent)]"
+        >
+          <Plus size={13} className="transition-transform duration-200 group-hover:rotate-90" />
+        </motion.button>
+      </div>
+    </MotionConfig>
   )
 }

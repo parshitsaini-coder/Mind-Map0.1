@@ -3,7 +3,7 @@ import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
 import Link from '@tiptap/extension-link'
-import { Bold, Italic, Underline as UnderlineIcon, Link2, Paperclip, Mic, Square, Video as VideoIcon, X } from 'lucide-react'
+import { Bold, Italic, Underline as UnderlineIcon, Link2, Mic, Square, Video as VideoIcon, X } from 'lucide-react'
 import { useMapStore } from '../../store/mapStore'
 
 function extractYoutubeId(url) {
@@ -62,19 +62,6 @@ export default function NotesEditor({ nodeId, data }) {
     if (url) editor?.chain().focus().setLink({ href: url }).run()
   }
 
-  const handleAttachment = async (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const dataUrl = await fileToDataUrl(file)
-    const attachments = [...(data.attachments || []), { name: file.name, size: file.size, dataUrl }]
-    updateNodeData(nodeId, { attachments })
-  }
-
-  const removeAttachment = (idx) => {
-    const attachments = (data.attachments || []).filter((_, i) => i !== idx)
-    updateNodeData(nodeId, { attachments })
-  }
-
   const toggleRecording = async () => {
     if (recording) {
       mediaRecorderRef.current?.stop()
@@ -124,23 +111,6 @@ export default function NotesEditor({ nodeId, data }) {
           </div>
           <EditorContent editor={editor} className="prose-sm max-h-32 min-h-[60px] overflow-y-auto px-2 py-1 text-[11px] [&_.ProseMirror]:outline-none [&_a]:text-blue-600 [&_a]:underline" />
         </div>
-      </div>
-
-      {/* File attachments */}
-      <div>
-        <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-[var(--color-slate)]">Attachments</p>
-        <label className="flex w-fit cursor-pointer items-center gap-1 rounded-md border border-dashed border-[var(--color-slate)] px-2 py-1 text-[10px] hover:bg-[var(--color-sage)]/30">
-          <Paperclip size={10} /> Attach file
-          <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx" onChange={handleAttachment} className="hidden" />
-        </label>
-        <ul className="mt-1 flex flex-col gap-1">
-          {(data.attachments || []).map((att, i) => (
-            <li key={i} className="flex items-center justify-between rounded bg-[var(--color-sage)]/30 px-1.5 py-0.5 text-[10px]">
-              <a href={att.dataUrl} download={att.name} className="truncate hover:underline">{att.name}</a>
-              <button onClick={() => removeAttachment(i)}><X size={10} /></button>
-            </li>
-          ))}
-        </ul>
       </div>
 
       {/* Audio note */}

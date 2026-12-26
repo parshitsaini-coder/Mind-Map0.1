@@ -251,7 +251,7 @@ function StrategyGroupHeader({ strategy, isOnly, isNew, statRows, statCats }) {
 // One grid row. Memoised: a cell edit only changes that row's `rowData`
 // object (the store copies just the touched row), so every other row skips
 // rendering — picking an option stays instant even with hundreds of rows.
-const TableRow = memo(function TableRow({ strategy: st, dk, baseKey, id, n, day, wd, rowIdx, serial, isToday, rowData, showDate, fresh, showAddStrategy, onMenu }) {
+const TableRow = memo(function TableRow({ strategy: st, dk, baseKey, id, n, day, wd, rowIdx, serial, isToday, rowData, showDate, fresh, onMenu }) {
   const rowLabel = n === 0 ? `${day} ${WEEKDAY_SHORT[wd]}` : `${day} ${WEEKDAY_SHORT[wd]} · entry ${n + 1}`
   return (
     <tr className={`st-row-in ${isToday ? 'st-today' : ''} ${n > 0 ? 'st-row-extra' : ''}`} style={{ '--i': rowIdx }}>
@@ -288,7 +288,6 @@ const TableRow = memo(function TableRow({ strategy: st, dk, baseKey, id, n, day,
         ) : (
           <td key={st.id} />
         ))}
-      {showAddStrategy && <td />}
       <td />
     </tr>
   )
@@ -497,7 +496,6 @@ export default function StrategyTesterTable() {
   const entries = useStrategyTesterStore((s) => s.entries)
   const year = useStrategyTesterStore((s) => s.year)
   const month = useStrategyTesterStore((s) => s.month)
-  const showAddStrategy = useStrategyTesterStore((s) => s.showAddStrategy)
   const visibleWeekdays = useStrategyTesterStore((s) => s.visibleWeekdays) || [0, 1, 2, 3, 4, 5, 6]
   const [dateMenuAt, setDateMenuAt] = useState(null)
   const [monthPickAt, setMonthPickAt] = useState(null)
@@ -642,7 +640,6 @@ export default function StrategyTesterTable() {
                   rowData={rowData}
                   showDate={filterActive}
                   fresh={freshStable}
-                  showAddStrategy={showAddStrategy}
                   onMenu={setRowMenu}
                 />
               )
@@ -677,10 +674,9 @@ export default function StrategyTesterTable() {
             st.fields.length > 0 ? (
               st.fields.map((f) => <col key={f.id} data-col={f.id} style={{ width: f.width || defaultFieldWidth(f.type) }} />)
             ) : (
-              <col key={st.id} style={{ width: 120 }} />
+              <col key={st.id} style={{ width: 340 }} />
             )
           )}
-          {showAddStrategy && <col style={{ width: 104 }} />}
           {/* filler: soaks up leftover width so the table still fills the screen */}
           <col />
         </colgroup>
@@ -740,22 +736,6 @@ export default function StrategyTesterTable() {
             {visibleStrategies.map((st) => (
               <StrategyGroupHeader key={st.id} strategy={st} isOnly={strategies.length === 1} isNew={fresh.has(st.id)} statRows={statRows} statCats={filterCats} />
             ))}
-            {showAddStrategy && (
-              <th rowSpan={2} className="st-th-group px-1 text-center align-middle">
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.94 }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 24 }}
-                  onClick={() => useStrategyTesterStore.getState().addStrategy()}
-                  title="Add another strategy to test"
-                  className="whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-semibold"
-                  style={{ backgroundColor: 'var(--ta-accent)', color: '#fffcf2' }}
-                >
-                  + Strategy
-                </motion.button>
-              </th>
-            )}
             <th rowSpan={2} className="st-th-group" />
           </tr>
           <tr>

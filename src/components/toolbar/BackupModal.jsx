@@ -29,15 +29,15 @@ const STAT_KEY = { maps: 'maps', trades: 'trades', whiteboard: 'whiteboard', str
 function Check3({ on }) {
   return (
     <motion.span
-      animate={{ backgroundColor: on ? '#111111' : 'rgba(0,0,0,0)', scale: on ? [1, 1.18, 1] : 1 }}
+      animate={{ backgroundColor: on ? 'var(--color-ink)' : 'transparent', scale: on ? [1, 1.18, 1] : 1 }}
       transition={{ duration: 0.22 }}
       className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border"
-      style={{ borderColor: '#111' }}
+      style={{ borderColor: 'var(--color-ink)' }}
     >
       <AnimatePresence initial={false}>
         {on && (
           <motion.span initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={SPRING}>
-            <Check size={11} strokeWidth={3.5} color="#f6ecd0" />
+            <Check size={11} strokeWidth={3.5} color="var(--color-cream)" />
           </motion.span>
         )}
       </AnimatePresence>
@@ -56,13 +56,13 @@ function Row({ item, on, onToggle, countText, disabled, late }) {
       whileHover={disabled ? undefined : { x: 3 }}
       whileTap={disabled ? undefined : { scale: 0.98 }}
       className="flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left disabled:opacity-40"
-      style={{ borderColor: on ? '#111' : 'rgba(17,17,17,0.18)', backgroundColor: on ? 'rgba(17,17,17,0.05)' : 'transparent' }}
+      style={{ borderColor: on ? 'var(--color-ink)' : 'color-mix(in srgb, var(--color-ink) 18%, transparent)', backgroundColor: on ? 'color-mix(in srgb, var(--color-ink) 5%, transparent)' : 'transparent' }}
     >
       <Check3 on={on} />
-      <Icon size={15} color="#111" />
+      <Icon size={15} color="var(--color-ink)" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[12px] font-semibold" style={{ color: '#111' }}>{item.label}</span>
-        <span className="block text-[10px]" style={{ color: '#6b655a' }}>{countText}</span>
+        <span className="block text-[12px] font-semibold" style={{ color: 'var(--color-ink)' }}>{item.label}</span>
+        <span className="block text-[10px]" style={{ color: 'var(--color-slate)' }}>{countText}</span>
       </span>
     </motion.button>
   )
@@ -141,14 +141,14 @@ function Body({ onClose }) {
       transition={SPRING}
       onClick={(e) => e.stopPropagation()}
       className="relative flex max-h-[88vh] w-full max-w-[460px] flex-col overflow-clip rounded-2xl border shadow-2xl"
-      style={{ backgroundColor: '#fbf4df', borderColor: '#111', color: '#111' }}
+      style={{ backgroundColor: 'var(--color-cream)', borderColor: 'var(--color-ink)', color: 'var(--color-ink)' }}
     >
       {/* Header */}
-      <div className="relative shrink-0 overflow-clip px-4 py-3" style={{ background: 'linear-gradient(135deg, #0b0b0b, #2a2620)' }}>
+      <div className="relative shrink-0 overflow-clip px-4 py-3" style={{ background: 'linear-gradient(135deg, var(--color-ink), color-mix(in srgb, var(--color-ink) 78%, var(--color-slate)))' }}>
         <motion.span
           aria-hidden
           className="pointer-events-none absolute inset-y-0 w-1/3"
-          style={{ background: 'linear-gradient(100deg, transparent, rgba(246,236,208,0.16), transparent)' }}
+          style={{ background: 'linear-gradient(100deg, transparent, color-mix(in srgb, var(--color-cream) 16%, transparent), transparent)' }}
           animate={{ x: ['-120%', '420%'] }}
           transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut', repeatDelay: 1.4 }}
         />
@@ -158,23 +158,23 @@ function Body({ onClose }) {
             animate={{ rotate: 0, scale: 1 }}
             transition={SPRING}
             className="flex h-8 w-8 items-center justify-center rounded-xl"
-            style={{ backgroundColor: '#f6ecd0' }}
+            style={{ backgroundColor: 'var(--color-cream)' }}
           >
-            <DatabaseBackup size={17} color="#111" />
+            <DatabaseBackup size={17} color="var(--color-ink)" />
           </motion.span>
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-bold" style={{ color: '#f6ecd0' }}>Backup &amp; Restore</p>
-            <p className="text-[10px]" style={{ color: 'rgba(246,236,208,0.65)' }}>Saari mind maps ki ek file apne PC par</p>
+            <p className="text-[13px] font-bold" style={{ color: 'var(--color-cream)' }}>Backup &amp; Restore</p>
+            <p className="text-[10px]" style={{ color: 'color-mix(in srgb, var(--color-cream) 65%, transparent)' }}>Saari mind maps ki ek file apne PC par</p>
           </div>
           <motion.button whileHover={{ rotate: 90, scale: 1.1 }} whileTap={{ scale: 0.85 }} onClick={onClose} aria-label="Close" className="rounded-md p-1">
-            <X size={16} color="#f6ecd0" />
+            <X size={16} color="var(--color-cream)" />
           </motion.button>
         </div>
       </div>
 
       <motion.div variants={stagger} initial="hidden" animate="show" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
         {/* Weekly reminder */}
-        <motion.div variants={rise} className="flex items-center gap-2 rounded-xl px-3 py-2 text-[10.5px]" style={{ backgroundColor: stale || !last ? 'rgba(217,119,6,0.14)' : 'rgba(17,17,17,0.06)' }}>
+        <motion.div variants={rise} className="flex items-center gap-2 rounded-xl px-3 py-2 text-[10.5px]" style={{ backgroundColor: stale || !last ? 'rgba(217,119,6,0.14)' : 'color-mix(in srgb, var(--color-ink) 6%, transparent)' }}>
           <CalendarClock size={14} />
           <span className="flex-1">
             {last ? <>Aakhri backup: <b>{ago(last)}</b>{stale ? ' — hafta ho gaya, naya download karo.' : '.'}</> : <>Abhi tak koi backup download nahi kiya. Har hafte ek karna achha rehta hai.</>}
@@ -198,9 +198,9 @@ function Body({ onClose }) {
           onClick={handleDownload}
           disabled={busy}
           className="relative flex items-center justify-center gap-2 overflow-clip rounded-xl py-2.5 text-[12px] font-bold disabled:opacity-70"
-          style={{ background: 'linear-gradient(135deg, #0b0b0b, #2a2620)', color: '#f6ecd0' }}
+          style={{ background: 'linear-gradient(135deg, var(--color-ink), color-mix(in srgb, var(--color-ink) 78%, var(--color-slate)))', color: 'var(--color-cream)' }}
         >
-          <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 w-1/4" style={{ background: 'linear-gradient(100deg, transparent, rgba(246,236,208,0.2), transparent)' }} animate={{ x: ['-150%', '500%'] }} transition={{ duration: 2.6, repeat: Infinity, repeatDelay: 1.2 }} />
+          <motion.span aria-hidden className="pointer-events-none absolute inset-y-0 w-1/4" style={{ background: 'linear-gradient(100deg, transparent, color-mix(in srgb, var(--color-cream) 20%, transparent), transparent)' }} animate={{ x: ['-150%', '500%'] }} transition={{ duration: 2.6, repeat: Infinity, repeatDelay: 1.2 }} />
           {busy && !file ? <Loader2 size={14} className="animate-spin" /> : <FileJson size={14} />}
           {busy && !file ? 'Bana raha hoon…' : 'Download backup (.json)'}
         </motion.button>
@@ -212,7 +212,7 @@ function Body({ onClose }) {
           )}
         </AnimatePresence>
 
-        <div className="h-px" style={{ backgroundColor: 'rgba(17,17,17,0.18)' }} />
+        <div className="h-px" style={{ backgroundColor: 'color-mix(in srgb, var(--color-ink) 18%, transparent)' }} />
 
         {/* Import */}
         <motion.div variants={rise} className="flex items-center gap-1.5">
@@ -225,14 +225,14 @@ function Body({ onClose }) {
           onDragLeave={() => setDragging(false)}
           onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files?.[0]) }}
           onClick={() => fileRef.current?.click()}
-          animate={{ scale: dragging ? 1.02 : 1, borderColor: dragging ? '#111' : 'rgba(17,17,17,0.35)' }}
+          animate={{ scale: dragging ? 1.02 : 1, borderColor: dragging ? 'var(--color-ink)' : 'color-mix(in srgb, var(--color-ink) 35%, transparent)' }}
           className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed px-3 py-4 text-center"
         >
           <motion.span animate={{ y: dragging ? -3 : [0, -3, 0] }} transition={dragging ? {} : { duration: 2.2, repeat: Infinity }}>
             <Upload size={18} />
           </motion.span>
           <span className="text-[11px] font-semibold">{file ? file.name : 'Backup file yahan drop karo ya click karo'}</span>
-          <span className="text-[9.5px]" style={{ color: '#6b655a' }}>Sirf add hota hai — jo pehle se hai wo kabhi overwrite ya delete nahi hota</span>
+          <span className="text-[9.5px]" style={{ color: 'var(--color-slate)' }}>Sirf add hota hai — jo pehle se hai wo kabhi overwrite ya delete nahi hota</span>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; pickFile(f) }} />
         </motion.div>
 
@@ -247,7 +247,7 @@ function Body({ onClose }) {
         <AnimatePresence>
           {file && (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="flex flex-col gap-1.5 overflow-hidden">
-              <p className="text-[10.5px]" style={{ color: '#6b655a' }}>File me ye mila — jo chahiye wahi chuno:</p>
+              <p className="text-[10.5px]" style={{ color: 'var(--color-slate)' }}>File me ye mila — jo chahiye wahi chuno:</p>
               {ITEMS.map((it) => {
                 const n = file.summary[STAT_KEY[it.key]]
                 if (!n) return null
@@ -260,7 +260,7 @@ function Body({ onClose }) {
                 onClick={handleImport}
                 disabled={busy || !anyImp}
                 className="mt-1 flex items-center justify-center gap-2 rounded-xl py-2.5 text-[12px] font-bold disabled:opacity-50"
-                style={{ backgroundColor: '#111', color: '#f6ecd0' }}
+                style={{ backgroundColor: 'var(--color-ink)', color: 'var(--color-cream)' }}
               >
                 {busy ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
                 {busy ? 'Add ho raha hai…' : 'Add to my data'}

@@ -1,7 +1,8 @@
 import { memo, useState, useCallback } from 'react'
+import { attachFilesToNode } from '../../lib/nodeFiles'
 import { Handle, Position } from '@xyflow/react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Plus, Trash2, Star, FileText, CheckSquare, Square, ChevronRight, ChevronDown, Link2, Pin, TrendingUp, ListChecks, Lock, CalendarDays, EyeOff } from 'lucide-react'
+import { Plus, Trash2, Star, FileText, CheckSquare, Square, ChevronRight, ChevronDown, Link2, Pin, TrendingUp, ListChecks, Lock, CalendarDays, EyeOff, Loader2, UploadCloud } from 'lucide-react'
 import { useMapStore } from '../../store/mapStore'
 import { useUiStore } from '../../store/uiStore'
 import { useTradeAnalysisStore } from '../../store/tradeAnalysisStore'
@@ -98,6 +99,11 @@ function CustomNode({ id, data, selected }) {
     updateNodeData(id, { label })
   }, [id, label, updateNodeData])
 
+  // Drop files from the computer straight onto a node.
+  const [fileDrag, setFileDrag] = useState(false)
+  const [uploading, setUploading] = useState(0)
+  const takesFiles = (e) => !data.locked && e.dataTransfer.types.includes('Files')
+
   const IconComp = data.icon ? ICONS[data.icon] : null
   const badges = data.badges || {}
   const hasNotes = (data.notes || '').replace(/<[^>]*>/g, '').trim().length > 0
@@ -167,7 +173,19 @@ function CustomNode({ id, data, selected }) {
         className="group relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-dashed shadow-sm"
         style={{ borderColor: 'var(--color-slate)', backgroundColor: 'var(--color-cream)' }}
       >
-        <Handle type="target" position={Position.Left} className="!bg-slate-600 !w-1.5 !h-1.5" />
+        {(fileDrag || uploading > 0) && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.15 }}
+          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-1 rounded-md border-2 border-dashed text-[10px] font-bold"
+          style={{ borderColor: 'var(--color-ink)', backgroundColor: 'var(--color-accent)', color: 'var(--color-ink)' }}
+        >
+          {uploading > 0 ? <Loader2 size={13} className="animate-spin" /> : <UploadCloud size={13} />}
+          {uploading > 0 ? 'Uploading…' : 'Drop file'}
+        </motion.div>
+      )}
+      <Handle type="target" position={Position.Left} className="!bg-slate-600 !w-1.5 !h-1.5" />
         <Handle type="target" position={Position.Top} id="top" className="!bg-slate-600 !w-1.5 !h-1.5" />
         <Handle type="source" position={Position.Bottom} id="bottom" className="!bg-slate-600 !w-1.5 !h-1.5" />
         <EyeOff size={12} className="text-[var(--color-slate)]" />
@@ -207,6 +225,22 @@ function CustomNode({ id, data, selected }) {
         textAlign: 'center',
         opacity: data.opacity != null ? data.opacity : undefined,
         borderRadius: data.borderRadius != null ? `${data.borderRadius}px` : undefined,
+      }}
+      onDragOver={(e) => {
+        if (!takesFiles(e)) return
+        e.preventDefault()
+        e.stopPropagation()
+        setFileDrag(true)
+      }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFileDrag(false) }}
+      onDrop={async (e) => {
+        if (!takesFiles(e)) return
+        e.preventDefault()
+        e.stopPropagation()
+        setFileDrag(false)
+        setUploading((n) => n + 1)
+        await attachFilesToNode(id, e.dataTransfer.files)
+        setUploading((n) => n - 1)
       }}
       onClick={() => {
         // Section — Numbers-only node type. Skip the double-click step for

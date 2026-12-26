@@ -1,5 +1,5 @@
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
-import { LineChart, PanelRightClose, PanelRightOpen, Share2, Table2 } from 'lucide-react'
+import { LineChart, Share2, Table2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 import { useScrollingFlag } from '../../hooks/useScrollingFlag'
@@ -11,7 +11,7 @@ import StrategyTesterAnalysis from './StrategyTesterAnalysis'
 import StrategyShareModal from './StrategyShareModal'
 import { useStrategyShareSync } from '../../hooks/useStrategyShareSync'
 import { EASE_OUT } from './motionBits'
-import { BackButton, StrategyTitle, MonthNav, EntriesViewSwitch } from './HeaderControls'
+import { BackButton, StrategyTitle, MonthNav, EntriesViewSwitch, AddStrategyButton } from './HeaderControls'
 import { LITE } from '../../lib/perfMode'
 
 // Body cross-slide between Table and Analysis (direction follows the tab order).
@@ -93,14 +93,12 @@ export default function StrategyTester() {
   const theme = useStrategyTesterStore((s) => s.theme)
   const activeView = useStrategyTesterStore((s) => s.activeView)
   const entriesView = useStrategyTesterStore((s) => s.entriesView) || 'list'
-  const showAddStrategy = useStrategyTesterStore((s) => s.showAddStrategy)
   const tableStrategyId = useStrategyTesterStore((s) => s.tableStrategyId)
-  const analysisStrategyId = useStrategyTesterStore((s) => s.analysisStrategyId)
   const strategies = useStrategyTesterStore((s) => s.strategies)
   const [shareOpen, setShareOpen] = useState(false)
   // The strategy the person is looking at right now — what Share targets.
   const visible = strategies.filter((st) => !st.hidden)
-  const pickedId = activeView === 'analysis' ? analysisStrategyId : tableStrategyId
+  const pickedId = tableStrategyId
   const shareStrategyId = (visible.find((st) => st.id === pickedId) || visible[0])?.id
   useStrategyShareSync(isOpen)
   const viewDir = activeView === 'analysis' ? 1 : -1
@@ -173,39 +171,7 @@ export default function StrategyTester() {
                   Share
                 </motion.button>
               )}
-              {activeView === 'table' && entriesView === 'list' && (
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.12 }}
-                  whileTap={{ scale: 0.9 }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 24 }}
-                  onClick={() => useStrategyTesterStore.getState().toggleAddStrategyPanel()}
-                  title={showAddStrategy ? 'Hide "+ Strategy" panel' : 'Show "+ Strategy" panel'}
-                  aria-pressed={showAddStrategy}
-                  className="flex shrink-0 items-center justify-center rounded-full p-1"
-                  style={{
-                    backgroundColor: showAddStrategy ? 'var(--ta-accent)' : 'var(--ta-bg)',
-                    color: showAddStrategy ? '#fffcf2' : 'var(--ta-ink)',
-                  }}
-                >
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.span
-                      key={showAddStrategy ? 'close' : 'open'}
-                      initial={{ opacity: 0, transform: 'rotate(-60deg) scale(0.6)' }}
-                      animate={{ opacity: 1, transform: 'rotate(0deg) scale(1)' }}
-                      exit={{ opacity: 0, transform: 'rotate(60deg) scale(0.6)' }}
-                      transition={{ duration: 0.14, ease: EASE_OUT }}
-                      className="flex"
-                    >
-                      {showAddStrategy ? <PanelRightClose size={12} /> : <PanelRightOpen size={12} />}
-                    </motion.span>
-                  </AnimatePresence>
-                </motion.button>
-              )}
-              <div className="hidden text-[9px] sm:block" style={{ color: 'var(--ta-slate)' }}>
-                One row per day — click a strategy's <span style={{ color: 'var(--ta-accent)', fontWeight: 700 }}>+</span> to add
-                a field
-              </div>
+              {activeView === 'table' && entriesView === 'list' && <AddStrategyButton />}
             </div>
           </motion.div>
 

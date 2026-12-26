@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, FlaskConical, LayoutGrid, List } from 'lucide-react'
+import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, FlaskConical, LayoutGrid, List, Plus } from 'lucide-react'
 import { useStrategyTesterStore } from '../../store/strategyTesterStore'
 import { MONTH_NAMES } from '../../utils/strategyTesterFields'
 import { EASE_OUT, useNavDirection } from './motionBits'
@@ -101,5 +101,24 @@ export function EntriesViewSwitch({ view, onChange }) {
         )
       })}
     </div>
+  )
+}
+
+export function AddStrategyButton() {
+  return (
+    <motion.button
+      type="button"
+      onClick={() => useStrategyTesterStore.getState().addStrategy()}
+      title="Add another strategy to test"
+      whileTap={{ scale: 0.94 }}
+      transition={{ type: 'spring', duration: 0.3, bounce: 0.2 }}
+      className="sth-pill sth-tab group cursor-pointer text-[10.5px] font-extrabold"
+      style={{ paddingRight: 11, gap: 6 }}
+    >
+      <span className="sth-badge group-hover:rotate-90">
+        <Plus size={13} strokeWidth={3} />
+      </span>
+      Strategy
+    </motion.button>
   )
 }

@@ -1,4 +1,5 @@
 import 'motion-icons-react/style.css'
+import BrandLogo from './BrandLogo'
 import { MotionIcon } from 'motion-icons-react'
 import {
   Plus,
@@ -203,15 +204,7 @@ export default function TopToolbar() {
           horizontally instead of wrapping or clipping, so the undo/redo/
           focus/presentation cluster on the right stays reachable. */}
       <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto max-md:min-w-max max-md:flex-none max-md:overflow-visible">
-        <button
-          type="button"
-          onClick={() => useLaunchStore.getState().show()}
-          title="Home — choose a workspace"
-          className="hidden shrink-0 rounded-md px-1.5 py-0.5 text-xs font-semibold transition-colors hover:bg-black/5 sm:inline"
-          style={{ color: 'var(--color-ink)' }}
-        >
-          🧠 MindMap
-        </button>
+        <BrandLogo onClick={() => useLaunchStore.getState().show()} />
         <div className="mx-0.5 hidden h-4 w-px shrink-0 sm:block" style={{ backgroundColor: 'var(--color-sage)' }} />
         <IconBtn icon={LayoutDashboard} label="My mind maps (new / open projects)" onClick={openProjectsDashboard} />
         <IconBtn

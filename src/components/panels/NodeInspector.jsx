@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import NodeFiles from './NodeFiles'
 import { lazy, Suspense, useState, useEffect, useRef } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Star, X as XIcon, Bold, Italic, Underline, Minus, Plus, Link2, ArrowUpRight, PenSquare, Pin, TrendingUp } from 'lucide-react'
@@ -630,13 +631,15 @@ export default function NodeInspector() {
           </div>
         </div>
 
+        <NodeFiles key={selectedNode.id} nodeId={selectedNode.id} data={selectedNode.data} />
+
         {/* Section 4.4 — rich text notes, hyperlinks, attachments, audio, video */}
         <div>
           <button
             onClick={() => setShowNotes((v) => !v)}
             className="mb-1 flex w-full items-center justify-between text-[10px] font-medium uppercase tracking-wide text-[var(--color-slate)]"
           >
-            <span>Notes & attachments</span>
+            <span>Notes & audio</span>
             <span>{showNotes ? '−' : '+'}</span>
           </button>
           <AnimatePresence initial={false}>
