@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { motion, AnimatePresence, useMotionValue, useSpring, useTransform, useAnimationControls, useAnimationFrame, useReducedMotion } from 'framer-motion'
+import { motion, AnimatePresence, useMotionValue, useSpring, useTransform, useAnimationControls, useAnimationFrame, useReducedMotion, animate } from 'framer-motion'
+import { load, save, beep, COSTUMES, useBuddyEvents, useFocusTimer, Hands, Menu } from './buddyKit'
+import JuggleGame from './JuggleGame'
 
 const INK = '#4a2c0a'
 const TAPS = ['happy', 'wink', 'love', 'laugh', 'wow', 'cool']
@@ -23,6 +25,9 @@ const EYES = {
   angry: [<path d="M25 33l18 8M75 33l-18 8" {...S} />, dot(36, 5), dot(64, 5)],
   sleepy: [arc(35), arc(65)],
   dizzy: [spiral(35), spiral(65)],
+  sad: [dot(35, 6), <g>{dot(65, 6)}<path d="M72 52q9 14 0 16t0-16" fill="#4db8ff" /></g>],
+  money: [35, 65].map((n) => <text x={n} y="52" textAnchor="middle" fontSize="26" fontWeight="900" fill="#15803d">$</text>),
+  party: [arc(35, true), arc(65, true)],
 }
 const MOUTH = {
   idle: <path d="M34 64q16 14 32 0" {...S} />,
@@ -34,10 +39,13 @@ const MOUTH = {
   cool: <path d="M36 67q18 10 30-4" {...S} />,
   angry: <path d="M35 73q15-14 30 0" {...S} />,
   sleepy: <ellipse cx="50" cy="69" rx="5" ry="6" fill={INK} />,
+  sad: <path d="M36 72q14-13 28 0" {...S} />,
+  money: <path d="M30 60q20 30 40 0Z" fill={INK} />,
+  party: <path d="M27 58q23 42 46 0Z" fill={INK} />,
   dizzy: <path d="M30 70q7-9 13 0t13 0 13 0" {...S} />,
 }
 
-function Face({ mood, lx, ly, blink }) {
+function Face({ mood, lx, ly, blink, costume }) {
   const x = useTransform(lx, [-1, 1], [-7, 7])
   const y = useTransform(ly, [-1, 1], [-5, 5])
   return (
@@ -56,6 +64,7 @@ function Face({ mood, lx, ly, blink }) {
           {EYES[mood].map((e, i) => <g key={i}>{e}</g>)}
         </g>
         {MOUTH[mood]}
+        {COSTUMES[costume]}
       </motion.g>
     </svg>
   )
@@ -94,6 +103,22 @@ export default function EmojiBuddy() {
   const x = useSpring(dx, { stiffness: 380, damping: 22 })
   const tilt = useTransform(() => Math.max(-35, Math.min(35, (dx.get() - x.get()) * 0.9)))
 
+  const dy = useMotionValue(0)
+  const y = useSpring(dy, { stiffness: 380, damping: 22 })
+  const bx = useMotionValue(0), by = useMotionValue(0)
+  const px = useTransform(() => x.get() + bx.get()), py = useTransform(() => y.get() + by.get())
+  const stretchX = useTransform(() => 1 + Math.min(0.5, Math.abs(dx.get() - x.get()) / 130) - Math.min(0.3, Math.abs(dy.get() - y.get()) / 200))
+  const stretchY = useTransform(() => 1 + Math.min(0.5, Math.abs(dy.get() - y.get()) / 130) - Math.min(0.3, Math.abs(dx.get() - x.get()) / 200))
+  const [cfg, setCfg] = useState(load)
+  const set = (v) => setCfg((c) => { const n = { ...c, ...v }; save(n); return n })
+  const [menu, setMenu] = useState(null)
+  const [say, setSay] = useState(null)
+  const [game, setGame] = useState(false)
+  const raf = useRef(0)
+  const tickle = useRef({ x: 0, dir: 0, n: 0, at: 0 })
+  const sfx = (k) => cfg.sound && beep(k)
+  const openMenu = () => { const b = slot.current.getBoundingClientRect(); setMenu({ x: b.left + b.width / 2, y: b.top + b.height / 2 }) }
+  const talk = (text) => { const b = slot.current?.getBoundingClientRect(); if (!b) return; setSay({ text, x: b.left + b.width / 2, y: b.bottom }); later('say', () => setSay(null), 3500) }
   const later = (key, fn, ms) => { clearTimeout(timers.current[key]); timers.current[key] = setTimeout(fn, ms) }
   const nap = () => later('nap', () => { setMood('sleepy'); burst('sleepy') }, 15000)
   const feel = (m, ms = 1600) => { setMood(m); later('mood', () => setMood('idle'), ms); nap() }
@@ -102,6 +127,33 @@ export default function EmojiBuddy() {
     const id = Date.now()
     setBits(Array.from({ length: m === 'sleepy' ? 2 : 6 }, (_, i) => ({ id: id + i, i, c: FX[m] })))
     later('bits', () => setBits([]), 1000)
+  }
+
+  const react = (m, text, sound) => { if (cfg.hidden || g.current?.off) return; feel(m, 2400); burst(m); talk(text); if (sound) sfx(sound) }
+  useBuddyEvents(react)
+  const timer = useFocusTimer(cfg.focus, () => { set({ focus: 0 }); react('party', 'Focus poora! Shabaash 🎉', 'win') })
+  const rub = (e) => {
+    const t = tickle.current, d = Math.sign(e.clientX - t.x), now = Date.now()
+    t.x = e.clientX
+    if (g.current?.off || !d || d === t.dir) return
+    t.n = now - t.at < 350 ? t.n + 1 : 1; t.dir = d; t.at = now
+    if (t.n >= 5) { t.n = 0; feel('laugh'); burst('laugh'); talk('Hahaha, gudgudi! 🤣'); sfx('pop'); if (!reduce) squash.start({ rotate: [0, -18, 18, -14, 14, 0] }) }
+  }
+  const land = (wait) => later('pop', () => setPop(null), wait)
+  const fly = (vx, vy, origin) => {
+    let last = performance.now(); const start = last
+    const step = (now) => {
+      const k = Math.min(32, now - last); last = now
+      vy += 0.0022 * k; vx *= 0.995
+      let nx = bx.get() + vx * k, ny = by.get() + vy * k
+      const ax = origin.x + x.get() + nx, ay = origin.y + 56 + y.get() + ny
+      if ((ax < 36 && vx < 0) || (ax > innerWidth - 36 && vx > 0)) { vx *= -0.8; sfx('boing') }
+      if ((ay < 36 && vy < 0) || (ay > innerHeight - 36 && vy > 0)) { vy *= -0.78; sfx('boing') }
+      bx.set(nx); by.set(ny)
+      if (now - start < 3000) raf.current = requestAnimationFrame(step)
+      else { const o = { type: 'spring', duration: 0.6, bounce: 0.2 }; dx.set(0); dy.set(0); animate(bx, 0, o); animate(by, 0, o); feel('dizzy', 2200); land(2000) }
+    }
+    raf.current = requestAnimationFrame(step)
   }
 
   useEffect(() => {
@@ -115,7 +167,7 @@ export default function EmojiBuddy() {
     const b = setInterval(() => { setBlink(true); setTimeout(() => setBlink(false), 130) }, 3400)
     nap()
     const t = timers.current
-    return () => { window.removeEventListener('pointermove', look); clearInterval(b); Object.values(t).forEach(clearTimeout); g.current?.off?.() }
+    return () => { window.removeEventListener('pointermove', look); clearInterval(b); Object.values(t).forEach(clearTimeout); cancelAnimationFrame(raf.current); g.current?.off?.() }
   }, [reduce])
 
   const tap = () => {
@@ -123,35 +175,41 @@ export default function EmojiBuddy() {
     t.n = now - t.at < 500 ? t.n + 1 : 1
     t.at = now
     const m = t.n >= 5 ? 'angry' : TAPS[t.i++ % TAPS.length]
-    feel(m); burst(m)
+    feel(m); burst(m); sfx('pop')
+    if (t.n === 1 && Math.random() < 0.25) talk('Hello! 😄')
     if (!reduce) squash.start({ scaleX: [1, 1.3, 0.85, 1.08, 1], scaleY: [1, 0.7, 1.2, 0.94, 1], y: [0, 3, -5, 1, 0] }, { duration: 0.55 })
   }
 
   const down = (e) => {
     if (e.button !== 0 || g.current?.off) return
     e.preventDefault()
+    cancelAnimationFrame(raf.current); bx.set(0); by.set(0); setSay(null)
     const r = slot.current.getBoundingClientRect()
-    const s = { sx: e.clientX, last: e.clientX, dir: 0, turns: 0, lifted: false, dizzy: false }
+    const s = { sx: e.clientX, sy: e.clientY, vx: 0, vy: 0, px: e.clientX, py: e.clientY, t: performance.now(), last: e.clientX, dir: 0, turns: 0, lifted: false, dizzy: false }
     g.current = s
     clearTimeout(timers.current.mood); clearTimeout(timers.current.pop)
     const lift = () => { if (s.lifted) return; s.lifted = true; setPop({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); setHeld(true); setMood('wow') }
     later('hold', lift, 220)
     const move = (ev) => {
       if (ev.pointerId !== e.pointerId) return
-      if (Math.abs(ev.clientX - s.sx) > 6) lift()
+      if (Math.hypot(ev.clientX - s.sx, ev.clientY - s.sy) > 6) lift()
       if (!s.lifted) return
-      dx.set(Math.max(-160, Math.min(160, ev.clientX - s.sx)))
+      dx.set(ev.clientX - s.sx); dy.set(ev.clientY - s.sy)
+      const now = performance.now(), k = Math.max(8, now - s.t)
+      s.vx = (ev.clientX - s.px) / k; s.vy = (ev.clientY - s.py) / k; s.px = ev.clientX; s.py = ev.clientY; s.t = now
       const step = ev.clientX - s.last
       if (Math.abs(step) < 4) return
       const dir = Math.sign(step)
-      if (s.dir && dir !== s.dir && ++s.turns >= 2 && !s.dizzy) { s.dizzy = true; setMood('dizzy'); navigator.vibrate?.(30) }
+      if (s.dir && dir !== s.dir && ++s.turns >= 2 && !s.dizzy) { s.dizzy = true; setMood('dizzy'); sfx('dizzy'); navigator.vibrate?.(30) }
       s.dir = dir; s.last = ev.clientX
     }
     const up = (ev) => {
       if (ev.pointerId !== e.pointerId) return
       s.off(); clearTimeout(timers.current.hold)
       if (!s.lifted) return ev.type === 'pointerup' && tap()
-      setHeld(false); dx.set(0)
+      setHeld(false)
+      if (!reduce && ev.type === 'pointerup' && performance.now() - s.t < 90 && Math.hypot(s.vx, s.vy) > 0.9) { setMood('wow'); return fly(s.vx, s.vy, { x: r.left + r.width / 2, y: r.top + r.height / 2 }) }
+      dx.set(0); dy.set(0)
       feel(s.dizzy ? 'dizzy' : 'happy', s.dizzy ? 2600 : 1200)
       later('pop', () => setPop(null), s.dizzy ? 2600 : 450)
     }
@@ -161,18 +219,31 @@ export default function EmojiBuddy() {
     window.addEventListener('pointercancel', up)
   }
 
+  if (cfg.hidden) return (
+    <div ref={slot} className="flex h-full min-w-10 flex-1 items-center justify-center">
+      <button type="button" aria-label="Show emoji buddy" className="h-3 w-3 rounded-full bg-amber-400" onClick={() => set({ hidden: false })} />
+    </div>
+  )
+
   return (
     <div ref={slot} className="relative flex h-full min-w-10 flex-1 items-center justify-center">
       <motion.button
         type="button" aria-label="Emoji buddy — tap to react, hold and shake to make it dizzy"
-        onPointerDown={down} onClick={(e) => e.detail === 0 && tap()} onContextMenu={(e) => e.preventDefault()}
+        onPointerDown={down} onClick={(e) => e.detail === 0 && tap()} onContextMenu={(e) => { e.preventDefault(); if (e.nativeEvent.pointerType !== 'touch') openMenu() }} onDoubleClick={openMenu} onPointerMove={rub}
         onPointerEnter={(e) => e.pointerType === 'mouse' && mood === 'idle' && feel('happy', 900)}
         animate={squash} whileHover={reduce ? undefined : { scale: 1.12 }}
-        className="relative h-7 w-7 cursor-grab touch-none select-none rounded-full"
-        style={{ opacity: pop ? 0 : 1, filter: 'drop-shadow(0 2px 2px rgba(120,70,0,.4))' }}
+        className="relative cursor-grab touch-none select-none rounded-full"
+        style={{ width: cfg.size, height: cfg.size, opacity: pop ? 0 : 1, filter: 'drop-shadow(0 2px 2px rgba(120,70,0,.4))' }}
       >
-        <Face mood={mood} lx={lx} ly={ly} blink={blink} />
+        <Face mood={mood} lx={lx} ly={ly} blink={blink} costume={cfg.costume} />
+        <Hands mood={pop ? 'idle' : mood} />
       </motion.button>
+      {timer && <span className="ml-3 text-[10px] font-bold tabular-nums">{timer}</span>}
+      {menu && createPortal(<Menu at={menu} cfg={cfg} set={set} timer={timer} close={() => setMenu(null)} play={() => setGame(true)} />, document.body)}
+      {game && createPortal(<JuggleGame Face={Face} costume={cfg.costume} sound={cfg.sound} close={() => setGame(false)} />, document.body)}
+      {say && !pop && !menu && createPortal(
+        <motion.div key={say.text} className="pointer-events-none fixed z-[9997] w-max max-w-56 -translate-x-1/2 rounded-xl bg-white px-3 py-1.5 text-xs font-medium text-neutral-800 shadow-lg"
+          style={{ left: Math.max(120, Math.min(say.x, window.innerWidth - 120)), top: say.y + 6 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{say.text}</motion.div>, document.body)}
 
       {bits.map((b) => (
         <motion.span key={b.id} className="pointer-events-none absolute z-50 text-xs"
@@ -187,10 +258,11 @@ export default function EmojiBuddy() {
             <motion.div className="pointer-events-none fixed z-[9999] h-16 w-16" style={{ left: pop.x - 32, top: pop.y - 32 }}
               initial={{ scale: 0.45, y: 0, opacity: 1 }} animate={{ scale: held ? 1.15 : 1, y: 56, opacity: 1 }}
               exit={{ scale: 0.45, y: 0, opacity: 0 }} transition={{ type: 'spring', duration: 0.45, bounce: 0.3 }}>
-              <motion.div className="relative h-full w-full" style={{ x, rotate: reduce ? 0 : tilt }}>
-                <div className="relative z-[1] h-full w-full" style={{ filter: 'drop-shadow(0 12px 10px rgba(90,50,0,.35))' }}>
-                  <Face mood={mood} lx={lx} ly={ly} blink={blink} />
-                </div>
+              <motion.div className="relative h-full w-full" style={{ x: px, y: py, rotate: reduce ? 0 : tilt }}>
+                <motion.div className="relative z-[1] h-full w-full" style={{ scaleX: reduce ? 1 : stretchX, scaleY: reduce ? 1 : stretchY, filter: 'drop-shadow(0 12px 10px rgba(90,50,0,.35))' }}>
+                  <Face mood={mood} lx={lx} ly={ly} blink={blink} costume={cfg.costume} />
+                  <Hands mood={mood} />
+                </motion.div>
                 {mood === 'dizzy' && !reduce && <Stars size={64} />}
               </motion.div>
             </motion.div>
